@@ -7,5 +7,6 @@ services:
       - ./dev/configuration.yaml:/config/configuration.yaml:ro
       - ./dev/dashboard.yaml:/config/dashboard.yaml:ro
       - ./dist:/config/www/dev:ro
+      - ./dev/loader.js:/config/www/dev-loader.js:ro
     environment: ["TZ=Europe/London"]
     restart: unless-stopped

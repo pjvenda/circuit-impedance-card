@@ -3,7 +3,7 @@ demo:
 
 frontend:
   extra_module_url:
-    - /local/dev/circuit-impedance-card.js
+    - /local/dev-loader.js
 
 lovelace:
   dashboards:

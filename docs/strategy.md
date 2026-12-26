@@ -28,7 +28,7 @@ Every calculated value is an estimate. None of this replaces inspection and test
 | Area | Status |
 | --- | --- |
 | Static Zs map with limits and details panel | **Built** (v0.1.0, not released) |
-| Impedance view styling | Decided |
+| Impedance view styling | **Built** (not released) |
 | Load and Voltage views, with a selector | Decided |
 | Board card | Decided |
 | Setting up circuits visually | Decided, in the integration's setup dialogs |
@@ -45,10 +45,14 @@ Impedance, Load and Voltage show the same tree in one pane, switched with a sele
 **Impedance**
 
 - Nodes show Zs, with an arc for the share of the limit used. Links show the R1+R2 they add.
-- A ring final is drawn as a double line.
+- A ring final is drawn as a double line, with a visible note explaining it whenever the tree contains one. Keep this in all views (owner decision, 2026-12-26).
 - Nodes showing a measured Zs carry a small "M", which is also in the accessible label.
-- Dark theme fix: neutral lines are too faint. Use `--secondary-text-color` instead of `--disabled-color` for `.none`.
-- Links with no cable data are a constant 2px wide, so the supply link does not change thickness partway along.
+- Nodes close to or over the limit carry a "!" or "✕", so status does not depend on colour alone.
+- Link width is proportional to the R1+R2 the link adds, relative to the largest in the tree. The other views do the same with their own quantity: current in Load, drop in Voltage.
+- A node and the link feeding it select the same thing, because each link feeds exactly one node.
+- Selecting a node outlines the links back to the supply, not the nodes, and the details panel shows what each step adds. The other views should do the same.
+- Neutral lines use `--secondary-text-color`, because `--disabled-color` is too faint in dark themes.
+- Links that add nothing are drawn at the minimum width.
 
 **Load**
 
@@ -110,9 +114,7 @@ Open: baseline period, alert thresholds, minimum load, and whether the trend app
 
 ## Order of work
 
-Stages 1 and 2 are independent and can run in parallel.
-
-1. **Impedance view:** the two fixes, then the "M" badge, arcs, link labels and double-line ring.
+1. ~~**Impedance view.**~~ Built.
 2. **Resistance estimator:** Python with tests and no Home Assistant code, then a trial on exported history from real meters.
 3. **Integration,** starting with the incomer only. Refine its specification from the trial results first.
 4. **Selector, Voltage and Load views,** starting with sensor readings. Then load totals and estimated drop in `src/model.ts`, with tests.

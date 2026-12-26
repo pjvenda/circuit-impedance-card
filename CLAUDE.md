@@ -9,13 +9,15 @@ This repo is public. `README.md` documents the options and calculations; keep it
 - Development happens in a GitHub Codespace. There is no local clone.
 - `npm run dev` rebuilds `dist/circuit-impedance-card.js` on change. It is normally already running in another terminal.
 - `docker compose up -d` starts Home Assistant on port 8123. The test dashboard is **Impedance dev**, defined in `dev/dashboard.yaml`.
-- `dist/` is mounted into the container, so a rebuild plus a page reload with the browser cache disabled shows the change.
-- `npm test` runs the calculation tests. `npm run build` type-checks and bundles.
+- `dist/` is mounted into the container, so a rebuild plus a page reload shows the change. `dev/loader.js` avoids the browser cache, because Home Assistant lets browsers keep `/local` files for 31 days.
+- After changing `compose.yaml` or `dev/configuration.yaml`, run `docker compose up -d --force-recreate`.
+- `npm test` runs the calculation and link route tests. `npm run build` type-checks and bundles.
+- `npm run build` fails while `npm run dev` is running, because Vite allows one build at a time. Do not stop the watcher. Check with `npx tsc --noEmit && npx vite build --bypass-lock --outDir <folder outside the repo>`.
 
 ## Code
 
 - `src/model.ts`: validation and all electrical calculations. No rendering.
-- `src/layout.ts`: tree layout, left to right, one row per leaf.
+- `src/layout.ts`: tree layout, left to right, one row per leaf, and the rounded link routes.
 - `src/circuit-impedance-card.ts`: Lit element, SVG rendering and details panel.
 - `src/types.ts`: config and tree types.
 - Lit with TypeScript, bundled by Vite. Reactive properties use `static properties` with `declare`, not decorators.
@@ -42,6 +44,7 @@ This repo is public. `README.md` documents the options and calculations; keep it
 - A measured Zs replaces the calculated value on its own node only and is compared with 80% of the limit.
 - The layout is a fixed tree, not force-directed, so nodes stay in the same place between loads.
 - Circuits, sensors and optional cable data are set up visually, in the integration's dialogs. The card also accepts circuits in YAML, using the same field names, and must work without the integration.
+- Link width shows the value of the current view, not the cable size.
 - Cable length and conductor size (CSA) are both optional. The rules for inferring them are in [docs/strategy.md](docs/strategy.md).
 - Impedance, Load and Voltage are views of the same tree in one pane, switched with a selector (decided 2026-12-26).
 - The Board view (consumer unit schematic) is a separate card type in the same bundle, sharing the model and circuit config format.
@@ -66,7 +69,7 @@ Monitoring resistance over time and alerting when it drifts is a core purpose, b
 
 ## Status
 
-v0.1.0 scaffold, not yet released. It renders correctly in Home Assistant.
+v0.1.0, not yet released. The Impedance view is built. The owner has viewed it in Home Assistant.
 
 ## Next
 

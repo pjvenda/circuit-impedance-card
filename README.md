@@ -30,6 +30,14 @@ nodes:
     measured: { zs: 0.86 }
 ```
 
+## Reading the card
+
+- Each circle shows Zs in Ω. The arc and percentage show how much of the limit is used.
+- **M** marks a measured value, which is compared with 80% of the maximum. Values without it are estimates.
+- **!** means close to the limit and **✕** means over it.
+- Each link shows the R1+R2 it adds at operating temperature, then its protection and cable. Links get thicker as the resistance they add rises, compared with the largest in the tree. A double line is a ring final, whose cable goes out and back as two legs.
+- Select a circle, or the link feeding it, for details. The links back to the supply are highlighted, and a table shows what each step adds.
+
 ## Options
 
 | Option | Default | Description |
@@ -75,7 +83,7 @@ docker compose up -d   # Home Assistant at http://localhost:8123
 npm run dev            # rebuilds on change
 ```
 
-Create a throwaway user, then open **Impedance dev** in the sidebar. The example lives in `dev/dashboard.yaml`. Reload the page after each rebuild with the browser cache disabled in dev tools.
+Create a throwaway user, then open **Impedance dev** in the sidebar. The example lives in `dev/dashboard.yaml`. Reload the page after each rebuild. After changing `compose.yaml` or `dev/configuration.yaml`, run `docker compose up -d --force-recreate`.
 
 Run `npm test` for the calculation tests.
 
