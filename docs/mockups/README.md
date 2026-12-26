@@ -7,8 +7,8 @@ Zs values come from `src/model.ts`. Current and voltage drop are rough illustrat
 ## Decision (2026-12-26)
 
 - Impedance, Load and Voltage share one pane, with a selector to switch between them.
-- The Board view will also be built, but kept separate from that pane and its selector.
-- Still open: whether Board is a second card type in the same bundle or an option on this card.
+- The Board view will be a separate card type in the same bundle, using the same circuit config format.
+- Sensors are optional and set per node, because they differ between installations. The views work with whatever is configured.
 
 ## Views
 
@@ -30,7 +30,7 @@ Nodes show current against the device rating. Link width and dot speed follow cu
 
 Nodes show voltage: **M** for a sensor reading, **≈** for an estimate. Links show the drop along each one. Where both exist, the details panel compares them. [Dark](voltage-dark.svg).
 
-### Board (separate from the selector)
+### Board (separate card)
 
 ![Board view](board-light.svg)
 
@@ -54,7 +54,8 @@ Not taken: `vis-network` (a new runtime dependency for a tree the card can alrea
 2. Impedance, Load and Voltage selector, then the Voltage view with sensor readings only.
 3. Load accumulation and estimated voltage drop in `src/model.ts`, with tests.
 4. Load view, with moving dots.
-5. Board view, separately.
+5. Visual editor and inferred cable data (see `CLAUDE.md`).
+6. Board card.
 
 ## Assumptions to confirm before building
 
@@ -62,4 +63,4 @@ Not taken: `vis-network` (a new runtime dependency for a tree the card can alrea
 - **Drop calculation:** neutral the same size as line, ring load lumped at the midpoint, the same 1.2 temperature factor as Zs, and no drop between the supply and the consumer unit.
 - **Current** is taken as power ÷ 236 V, ignoring power factor. A current sensor would be better.
 - **Spurs** show the ring's device rating, which says nothing about what the spur cable can carry.
-- **Sensors:** which circuits have power, current or voltage readings. A smart plug reads voltage at its own socket, not at the far end of the circuit.
+- **Voltage readings:** a smart plug reads voltage at its own socket, not at the far end of the circuit.
