@@ -72,6 +72,17 @@ For a circuit measured with a smart plug, use steps in the **plug's own current*
 
 Where a meter reports active power, `ΔP / V` is the better current. In small cables the voltage drop follows the resistive part of the load, and RMS currents with different power factors do not subtract exactly.
 
+**Several sources**
+
+- **Incomer:** use signed grid current. Import lowers the voltage and export raises it, so the same formula works in both directions.
+- **A battery can hide load steps.** When it covers the house load, grid current hardly moves, so the incomer sees few usable steps. Expect fewer readings, not wrong ones.
+- **A battery can also provide steps.** Starting to charge or discharge is often a large step. A fixed tariff start time is still a poor moment, because neighbours do the same.
+- **Ramps are not steps.** Batteries respond over seconds and solar drifts with cloud. If the battery answers a load step part way through, the before and after readings no longer match. Reject any pair where a source changed during the settling time.
+- **Circuits are less affected.** The plug method compares the plug with the voltage at the consumer unit, so it works whichever source is feeding the house. The upstream voltage must be measured at the consumer unit.
+- **A source's own link** can be measured the same way, using the inverter's AC voltage and current against the consumer unit.
+- **Separate inverters:** read each inverter's own current. Rejecting a pair needs to know that either one changed.
+- **Grid disconnected:** stop collecting incomer steps, because the readings would describe the inverter and not the supply.
+
 ## Expected accuracy
 
 Synthetic test, 1,000 trials per case, showing the range that holds 90% of the median estimates. It assumes voltage and current are perfectly paired, so real results will be worse. Incomer cases include random supply movement, with a larger shift in 10% of steps.
@@ -126,7 +137,8 @@ The integration is approved. The details below are a starting point and may chan
 
 **Setup**
 
-- One config entry per installation (supply, incomer voltage and current sensors).
+- One config entry per installation (grid supply, incomer voltage and signed current sensors).
+- One config subentry per other source, such as solar or a battery.
 - One config subentry per circuit, with a reconfigure flow. The form is built on the server, so the parent list can offer the current circuits.
 - Match `NodeConfig` field names so both sources feed the same `buildTree`.
 
@@ -153,7 +165,7 @@ The integration is approved. The details below are a starting point and may chan
 5. Set the baseline only when the user confirms it. Allow a reset after electrical work.
 6. Alert only on a sustained rise beyond the temperature allowance.
 
-Keep it in a module with no Home Assistant imports and test it on synthetic data: noise, coarse resolution, delayed samples, a neighbour's step, a load elsewhere on the circuit, two loads switching together, and a slow rise.
+Keep it in a module with no Home Assistant imports and test it on synthetic data: noise, coarse resolution, delayed samples, a neighbour's step, a load elsewhere on the circuit, two loads switching together, a battery that responds part way through a step, export, and a slow rise.
 
 Every result is an estimate and does not replace inspection and testing.
 

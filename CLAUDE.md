@@ -44,6 +44,8 @@ This repo is public. `README.md` documents the options and calculations; keep it
 - A measured Zs replaces the calculated value on its own node only and is compared with 80% of the limit.
 - The layout is a fixed tree, not force-directed, so nodes stay in the same place between loads.
 - Circuits, sensors and optional cable data are set up visually, in the integration's dialogs. The card also accepts circuits in YAML, using the same field names, and must work without the integration.
+- The card is mainly for live data, as current as the sensors allow (owner, 2026-12-26). Mark old readings.
+- An installation can have several sources: grid, solar and battery, with separate inverters (owner, 2026-12-26). Grid and battery flow both ways, and what the battery feeds in a power cut is configurable. Never treat grid import as house load, and never apply grid Zs figures when running disconnected from the grid. The proposed design is in [docs/strategy.md](docs/strategy.md).
 - Link width shows the value of the current view, not the cable size.
 - Cable length and conductor size (CSA) are both optional. The rules for inferring them are in [docs/strategy.md](docs/strategy.md).
 - Impedance, Load and Voltage are views of the same tree in one pane, switched with a selector (decided 2026-12-26).
