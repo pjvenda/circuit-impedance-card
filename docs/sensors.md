@@ -1,0 +1,203 @@
+# Impedance sensors
+
+For agents working on `circuit-impedance-card`. Read after `CLAUDE.md` and the [strategy](strategy.md), which holds the overall plan. First written 2026-12-26 against commit `f36d922`; keep it up to date as decisions are made and code is written.
+
+These notes cover how to derive resistance from live voltage and current, and where that code should live. They contain no real house data, and none should be added: this repo is public.
+
+## Status of each point
+
+| Point | Status |
+| --- | --- |
+| Voltage change ÷ current change gives a usable source resistance | Worked through by hand with the owner. Not coded |
+| Creating and maintaining sensors is part of the project's own setup, not left to the user | **Owner decision, 2026-12-26** |
+| Do that in a companion integration that also ships the card | **Approved by the owner, 2026-12-26.** The specification may still be refined |
+| Using the plug's own current for circuits | Proposal, from reasoning and arithmetic. Not tested on real meters |
+| Architecture details, setup flow, estimator details, thresholds, entity names | Proposal |
+| Calculator project notes mentioned in `CLAUDE.md` | **Owner decision, 2026-12-26:** these notes replace them |
+| Resistance calculation and monitoring logic lives in this repo | **Owner decision, 2026-12-26** |
+
+Do not treat a recommendation or proposal here as an owner decision.
+
+## What was worked out
+
+**Source resistance from a load step**
+
+    R = -(V_after - V_before) / (I_after - I_before)
+
+Example with made-up figures: a 50 A step that lowers the voltage by 5 V gives 0.10 Ω.
+
+- At the incomer, R is the line-neutral resistance of everything upstream: meter tails, service cable, street main and transformer.
+- It mostly shows resistance, not reactance, because household loads are mostly resistive.
+- It is **not** Ze or Zs. On TN-C-S the two can be close, because neutral and earth share a conductor outside the house, but never fill in `supply.ze` from it.
+- It does not show spare transformer capacity. That is a thermal limit set by everyone's load, while resistance is nearly constant.
+- Cable length can be inferred only roughly (a factor of two or three), because conductor sizes are unknown. Do not offer this as a feature.
+
+**What spoils a reading**
+
+- **Resolution.** ±1 V on a 5 V drop is ±20%. A joint adding 0.02 Ω changes a 50 A drop by only 1 V, so one step cannot reveal it. Combine many steps.
+- **Other loads.** Neighbours' loads and upstream voltage changes move the reading too. Loads that start at a fixed time, such as a cheap-rate period, coincide across many homes and bias the result. Switching a load off and on mid-session is a better test.
+- **Wrong current.** Use the current through the segment being measured. At the incomer that is grid import, not house load: batteries and solar make them differ.
+- **Meter position.** The result includes all wiring between the source and the point where voltage is sensed.
+- **Timing.** Voltage and current must be sampled together. Slow or separate polling can pair values from before and after a step.
+- **Loads switching together.** Another load on the same circuit switching at the same moment adds a voltage change that the measured current does not explain.
+- **Temperature.** Copper changes by about 0.4% per °C, so a 30 °C rise adds about 12%.
+
+**Extending it to a circuit inside the house**
+
+    R_segment = -Δ(V_downstream - V_upstream) / ΔI
+
+ΔI must be a step that flows through the whole segment.
+
+Subtracting the upstream voltage removes supply movement, and using changes removes fixed offsets between the two meters. Scale errors remain. This needs:
+
+- a voltage reading at each end of the segment
+- the current of a load at or beyond the downstream voltage reading
+
+A smart plug reads voltage at its own socket, so the result covers the wiring up to that socket only. A circuit with only a power sensor can feed the Load view but cannot produce a resistance.
+
+The result is line plus neutral resistance. It says nothing about the CPC.
+
+**Which current to use**
+
+Current measured at the breaker is only right when the load that switched is at or beyond the downstream voltage reading. If a load elsewhere on the circuit switches, its current passes through only part of the cable. With a load halfway along, 0.37 Ω would read as about 0.19 Ω.
+
+For a circuit measured with a smart plug, use steps in the **plug's own current**, while the rest of the circuit is steady:
+
+    R = -Δ(V_plug - V_incomer) / ΔI_plug
+
+- The circuit then needs only a plug reporting voltage and current (or power), plus the incomer voltage. A meter at the breaker is optional.
+- If there is a breaker meter, use it as a check: accept the step only when the breaker and plug currents change by about the same amount.
+- The same rule applies to a sub-board: use steps that flow through the whole segment.
+- On a ring final, the result depends on where the plug is on the ring, so compare a plug only with its own baseline. Moving the plug to another socket needs a new baseline.
+
+Where a meter reports active power, `ΔP / V` is the better current. In small cables the voltage drop follows the resistive part of the load, and RMS currents with different power factors do not subtract exactly.
+
+## Expected accuracy
+
+Synthetic test, 1,000 trials per case, showing the range that holds 90% of the median estimates. It assumes voltage and current are perfectly paired, so real results will be worse. Incomer cases include random supply movement, with a larger shift in 10% of steps.
+
+| Case | Voltage resolution | 20 steps | 100 steps |
+| --- | --- | --- | --- |
+| Incomer, true 0.10 Ω, 10–40 A steps | 1 V | 0.085–0.113 | 0.093–0.105 |
+| Incomer, true 0.10 Ω, 10–40 A steps | 0.1 V | 0.090–0.110 | 0.096–0.105 |
+| Incomer, true 0.10 Ω, 3–15 A steps | 1 V | 0.050–0.144 | 0.084–0.119 |
+| Circuit, true 0.37 Ω, 2–13 A steps | 1 V | 0.343–0.398 | 0.357–0.384 |
+| Circuit, true 0.37 Ω, 2–13 A steps | 0.1 V | 0.364–0.377 | 0.367–0.373 |
+
+- A joint adding 0.05 Ω to a circuit looks detectable from tens of good steps. A joint adding 0.02 Ω at the incomer needs large steps and many of them.
+- The median did about as well as current-weighted and least-squares fits, which supports using it.
+- With enough steps, temperature becomes the larger problem: 30 °C adds about 0.044 Ω to 0.37 Ω, close to the size of that joint.
+- Pairing error was not simulated and is the main unknown. Many meters report voltage and current separately, or only after a set change.
+
+## Where sensors should be created
+
+| Option | Assessment |
+| --- | --- |
+| User creates template sensors | Works today, but is error-prone, repeated per circuit, and the maths is awkward in templates |
+| Card creates helpers from its editor | Possible in principle by calling Home Assistant's config flow API. Not recommended |
+| **Companion integration creates them, and ships the card** | **Chosen** |
+
+**Why not the card itself**
+
+- The config flow endpoints need an admin user (checked in core, `components/config/config_entries.py`).
+- A card runs only while a dashboard is open, so it cannot collect steps or raise alerts.
+- It has no dependable lifecycle. Copying a card could duplicate its sensors, and deleting it would leave them orphaned.
+- The template helper's UI flow has no triggers option (checked in core), so a helper created that way cannot hold the paired history an estimator needs.
+
+**Why the integration**
+
+- It runs continuously, can restore its state after a restart, and owns its entities.
+- Setup and maintenance happen in Home Assistant's own dialogs, which is what the owner asked for in substance.
+- Alerts work through ordinary automations.
+
+## Proposed architecture
+
+The integration is approved. The details below are a starting point and may change.
+
+    custom_components/circuit_impedance/   Python: setup, estimator, entities
+      frontend/circuit-impedance-card.js   built card, copied in at release
+    src/                                   TypeScript card, unchanged role
+
+**Responsibilities**
+
+- **Integration:** circuit list, source sensors, estimation, baseline, drift, alerts.
+- **Card:** layout, views, static Zs from cable data, and showing the integration's entities.
+- Zs maths stays only in `src/model.ts`. Do not copy it into Python.
+
+**Setup**
+
+- One config entry per installation (supply, incomer voltage and current sensors).
+- One config subentry per circuit, with a reconfigure flow. The form is built on the server, so the parent list can offer the current circuits.
+- Match `NodeConfig` field names so both sources feed the same `buildTree`.
+
+**Card config: exactly one of**
+
+- `entry: <id>`: circuits come from the integration, through a WebSocket command it provides.
+- `nodes: [...]`: manual YAML, as now. Keep this working without any sensors.
+
+**Entities, only where the inputs exist**
+
+| Entity | Purpose |
+| --- | --- |
+| `sensor.<circuit>_loop_resistance` | Line-neutral resistance, Ω. Never name it Zs or impedance |
+| `sensor.<circuit>_resistance_change` | Change from baseline, % |
+| `binary_sensor.<circuit>_resistance_high` | Problem state for automations |
+| Diagnostic: accepted steps, last accepted step, rejected steps by reason | Shows whether the estimate can be trusted |
+
+**Estimator, first version**
+
+1. Detect a step: the plug's current (or grid import, at the incomer) changes by more than a set minimum, then settles.
+2. Pair voltage and current from just before and just after. Reject the pair if the readings are stale or not aligned.
+3. Reject negative or implausible results. Count rejected steps by reason: "no steps large enough" and "readings not aligned" need different fixes.
+4. Record the current level and time of each accepted step, so results can be compared at similar load and temperature. Report the median of recent accepted steps, and unknown until there are enough.
+5. Set the baseline only when the user confirms it. Allow a reset after electrical work.
+6. Alert only on a sustained rise beyond the temperature allowance.
+
+Keep it in a module with no Home Assistant imports and test it on synthetic data: noise, coarse resolution, delayed samples, a neighbour's step, a load elsewhere on the circuit, two loads switching together, and a slow rise.
+
+Every result is an estimate and does not replace inspection and testing.
+
+## What the integration changes
+
+These are reflected in the [strategy](strategy.md) and `CLAUDE.md`:
+
+- **Setting up circuits:** circuit editing moves to the integration. The card editor shrinks to choosing the installation and view, so the undocumented `ha-form` dependency may not be needed. YAML-only users have no visual circuit editor.
+- **Design decisions, "must have a visual editor":** met by the integration's setup dialogs.
+- **Design decisions, "estimating from live sensors is out of scope":** still true for the card, in scope for the project.
+- **Drift monitoring:** the source of the values is settled (the integration). Thresholds and minimum load stay open.
+- **Inferred cable data, "never infer from live sensors":** unchanged.
+- **Publishing:** the HACS type becomes Integration instead of Dashboard. Nothing has been released, so this is the cheapest time to change.
+
+Consequences to handle:
+
+- HACS allows one integration per repo, under `custom_components/<name>/`.
+- Installing needs a Home Assistant restart.
+- The integration can register the card automatically only for storage-mode dashboards. YAML-mode users add the resource by hand.
+- Browsers and the mobile apps can keep an old card after an update, so check the card and integration versions match.
+- `dist/` is not committed, so the release must package the built card inside the integration. Check HACS's zip release support.
+- CI needs the `integration` category, `hassfest` and Python tests.
+
+## Suggested order
+
+This is the detail for the sensor work. The [strategy](strategy.md) has the order for the whole project.
+
+1. ~~Owner approves or rejects the integration.~~ Approved 2026-12-26.
+2. Finish the static Impedance view. This does not depend on the integration, so it can go ahead in parallel with steps 3 and 4.
+3. Write the estimator and its tests, with no Home Assistant code.
+4. Run the estimator on exported history from real meters. This shows within days whether they are good enough, and the results should refine the specification before the integration is built. Home Assistant keeps full-detail history for 10 days by default; long-term statistics are hourly and no use for finding steps. **Exports are real house data. Never store them in the repo.**
+5. Integration with the incomer only: one resistance sensor. It needs one meter, so it tests the idea cheaply. Run it for a few weeks and look at the spread before choosing thresholds.
+6. Circuit subentries and per-segment resistance.
+7. Card reads from the integration, then Load and Voltage views.
+8. Baseline, drift and alerts.
+9. Board card.
+
+## Questions for the owner
+
+1. Which meters give voltage **and** current, how often do they update, and to what resolution? Check the entities themselves: a figure shown in a vendor's app may not reach Home Assistant.
+
+## Sources
+
+- [Config subentries](https://developers.home-assistant.io/blog/2025/02/16/config-subentries)
+- [HACS integration requirements](https://hacs.xyz/docs/publish/integration/)
+- [Community guide: embedding a card in an integration](https://community.home-assistant.io/t/developer-guide-embedded-lovelace-card-in-a-home-assistant-integration/974909)
+- [Home Assistant core](https://github.com/home-assistant/core), development branch, read 2026-12-26

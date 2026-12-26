@@ -62,6 +62,10 @@ nodes:
 
 Only copper conductors are supported. Reactance is ignored, which matters mainly for conductors above 35 mm².
 
+## Plans
+
+See [Strategy and planned functionality](docs/strategy.md) for what is coming, including live load and voltage views and resistance monitoring. None of that is available yet.
+
 ## Development
 
 ```sh

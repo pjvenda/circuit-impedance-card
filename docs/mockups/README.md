@@ -48,14 +48,9 @@ The Wiser card has no README, so its row comes from reading its source. No code 
 
 Not taken: `vis-network` (a new runtime dependency for a tree the card can already lay out), and draggable positions (could come later with a UI editor).
 
-## Suggested order
+## Order of work
 
-1. Impedance view styling: arcs, link labels, ring drawn as a double line, **M** badge.
-2. Impedance, Load and Voltage selector, then the Voltage view with sensor readings only.
-3. Load accumulation and estimated voltage drop in `src/model.ts`, with tests.
-4. Load view, with moving dots.
-5. Visual editor and inferred cable data (see `CLAUDE.md`).
-6. Board card.
+See the [strategy](../strategy.md).
 
 ## Assumptions to confirm before building
 
