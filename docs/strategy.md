@@ -32,7 +32,7 @@ Every calculated value is an estimate. None of this replaces inspection and test
 | Static Zs map with limits and details panel | **Built** (v0.1.0, not released) |
 | Impedance view styling | **Built** (not released) |
 | Load view, live sensors and the view selector | **Built** (not released) |
-| Voltage view | Decided |
+| Voltage view | **Built** (not released) |
 | Fault current view | Possible, not scheduled |
 | Live data as the main use of the card | Decided (owner, 2026-12-26) |
 | Multiple sources, two-way flow, configurable backup | **Built** (not released) |
@@ -55,17 +55,18 @@ Impedance, Load and Voltage show the same tree in one pane, switched with a sele
 - Nodes showing a measured Zs carry a small "M", which is also in the accessible label.
 - Nodes close to or over the limit carry a "!" or "✕", so status does not depend on colour alone.
 - Link width is proportional to the R1+R2 the link adds, relative to the largest in the tree. The other views do the same with their own quantity: current in Load, drop in Voltage.
+- Breaker and cable are not shown permanently (owner decision, 2026-12-26). They appear along the selected route in a short form, such as "B32 · 6 mm² · 8 m", and in the hover text. The details panel gives every conductor size. The same applies to all views.
 - A node and the link feeding it select the same thing, because each link feeds exactly one node.
 - Selecting a node outlines the links back to the supply, not the nodes, and the details panel shows what each step adds. The other views should do the same.
 - Neutral lines use `--secondary-text-color`, because `--disabled-color` is too faint in dark themes.
-- Links that add nothing are drawn at the minimum width.
+- Links that add nothing are drawn at the minimum width. A link without cable data says so and never shows zero.
 
 - If a node's voltage sensor fails, its Zs is not shown (owner decision, 2026-12-26). A missing reading affects that node only. No voltage also affects the nodes below it.
 - The links leading only to that node lose their R1+R2 too and are drawn dashed. They end at the last working voltage sensor or where something else joins, so links shared with healthy circuits stay. Points along those links lose their Zs as well, because they have no working sensor of their own (owner decision, 2026-12-26).
 
 **Load**
 
-- Nodes show current against the device rating. Link width and the speed of the moving dots follow current.
+- Nodes show the power each circuit uses, as for the sources. Links show the current above the line and the power lost as heat in the cable, I²R, below it (owner decision, 2026-12-26). Colour and arc show current against the breaker rating. Link width and the speed of the moving dots follow current.
 - A node's own reading takes priority. Otherwise load is added up from the circuits below.
 - If only some of the circuits below have sensors, the total is a minimum. It is shown as "≥".
 
@@ -73,7 +74,11 @@ Impedance, Load and Voltage show the same tree in one pane, switched with a sele
 
 - Nodes show voltage, marked "M" for a sensor or "≈" for an estimate. Links show the drop. The details panel compares the two where both exist.
 - Drop uses line and neutral resistance, not R1+R2, so cables need an optional neutral size that defaults to the line size.
-- Limits are 3% for lighting and 5% for other circuits on a public supply. Secondary sources agree and attribute them to BS 7671 Appendix 4. They have not been checked against the standard itself. The config needs a way to mark lighting circuits.
+- Limits are 3% for lighting and 5% for other circuits on a public supply. Secondary sources agree and attribute them to BS 7671 Appendix 4. They have not been checked against the standard itself. Lighting circuits are marked with `lighting: true`.
+
+- Without a voltage reading at the consumer unit, nominal voltage is assumed there, with a notice. Readings are never compared with an assumed voltage.
+- A failed voltage sensor is treated as in the Impedance view: nothing is estimated there or along the links leading only to it.
+- Selecting a node outlines the links as in the Impedance view. With the grid off, the outline ends at the consumer unit, where drop is measured from.
 
 **Fault current (possible later view)**
 
@@ -113,7 +118,7 @@ How it is built:
 **Voltage view**
 
 - Exporting raises the voltage towards the source. Show a rise as "+" and do not count it against the drop limit.
-- Drop is measured from the consumer unit, not from "the supply", because there may be several.
+- Drop is measured from the consumer unit, or from the supply if the consumer unit has a cable of its own. With the grid off it is always measured from the consumer unit.
 
 **Impedance view**
 
@@ -186,7 +191,7 @@ Open: baseline period, alert thresholds, minimum load, and whether the trend app
 ## Order of work
 
 1. ~~**Impedance view.**~~ Built.
-2. **Live data.** The simulator, sources, live sensors, selector and Load view are built. Next is the Voltage view, with estimated drop in tested code with no rendering.
+2. **Live data.** Built: the simulator, sources, live sensors, the selector and the Load and Voltage views. Next is step 3.
 3. **Resistance estimator:** Python with tests and no Home Assistant code, then a trial on exported history from real meters.
 4. **Integration,** starting with the incomer only. Refine its specification from the trial results first.
 5. **Circuit setup** in the integration.

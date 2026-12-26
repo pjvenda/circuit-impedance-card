@@ -22,7 +22,7 @@ Round nodes show Zs, and the arc shows the share of the limit used. Links show t
 
 ![Load view](load-light.svg)
 
-Nodes show current against the device rating. Link width and dot speed follow current. Needs a power or current sensor per circuit. [Dark](load-dark.svg).
+Nodes show current against the breaker rating. The built view shows power on the nodes and current on the links instead. Link width and dot speed follow current. Needs a power or current sensor per circuit. [Dark](load-dark.svg).
 
 ### Voltage
 
@@ -54,8 +54,8 @@ See the [strategy](../strategy.md).
 
 ## Assumptions to confirm before building
 
-- **Drop limits** of 3% for lighting and 5% for other circuits, from BS 7671 Appendix 4. Quoted from memory and not checked against the publication. The config would need a way to mark lighting circuits.
+- **Drop limits** of 3% for lighting and 5% for other circuits, from BS 7671 Appendix 4. Not checked against the publication. Lighting circuits are marked with `lighting: true`.
 - **Drop calculation:** neutral the same size as line, ring load lumped at the midpoint, the same 1.2 temperature factor as Zs, and no drop between the supply and the consumer unit.
 - **Current** is taken as power ÷ 236 V, ignoring power factor. A current sensor would be better.
-- **Spurs** show the ring's device rating, which says nothing about what the spur cable can carry.
+- **Spurs** show the ring's breaker rating, which says nothing about what the spur cable can carry.
 - **Voltage readings:** a smart plug reads voltage at its own socket, not at the far end of the circuit.

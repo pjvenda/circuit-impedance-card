@@ -35,19 +35,29 @@ nodes:
 - Each circle shows Zs in Ω. The arc and percentage show how much of the limit is used.
 - **M** marks a measured value, which is compared with 80% of the maximum. Values without it are estimates.
 - **!** means close to the limit and **✕** means over it.
-- Each link shows the R1+R2 it adds at operating temperature, then its protection and cable. Links get thicker as the resistance they add rises, compared with the largest in the tree. A double line is a ring final, whose cable goes out and back as two legs.
-- Select a circle, or the link feeding it, for details. The links back to the supply are highlighted, and a table shows what each step adds.
+- Each link shows the R1+R2 it adds at operating temperature. Links get thicker as the resistance they add rises, compared with the largest in the tree. A double line is a ring final, whose cable goes out and back as two legs.
+- "no cable data" means neither `cable` nor `r1_r2` is set for that link, so what it adds or loses is unknown. For the link from the supply, set `cable` on the consumer unit, but only if your `ze` does not already include that cable.
+- Select a circle, or the link feeding it, for details. The links back to the supply are highlighted and labelled with their breaker and cable, by line conductor size. The details give every conductor size, and a table shows what each step adds.
 
 ### Load view
 
 The card opens on this view when it has live sensors. Use the buttons at the top to switch.
 
-- Circles show current against the device rating, or power where there is no rating. The arc shows the share of the rating.
+- Circles show the power each circuit uses, or what a source supplies.
+- Links show the current in the cable above the line, and the power the cable loses as heat below it. The colour and the arc show that current as a share of the breaker rating.
 - Dots move the way power flows. They go faster, and links get thicker, as current rises.
 - **≈** marks a total added up from other circuits. **≥** means some of those have no reading, so the real figure is higher.
 - "–" means there is no reading. It is never shown as zero.
 - "Updating" means the readings do not agree, usually because they were taken at different moments.
 - Select a circuit to highlight the way back to every source supplying at that moment.
+
+### Voltage view
+
+- Circles show the voltage at each point. **M** marks a sensor and **≈** an estimate from the current and the cable.
+- The percentage is the change in voltage from the consumer unit, or from the supply if the consumer unit has a `cable`, and the arc shows how much of the drop limit is used. The limit is 3% for lighting and 5% for other circuits.
+- Links show the volts lost or gained along them, and get thicker as that rises. "+" is a rise, as happens towards solar panels or a battery that is supplying. A rise does not count against the limit.
+- Select a circuit to compare the measured and estimated voltage and see the change at each step.
+- Without a `voltage` sensor at the consumer unit, the nominal voltage is assumed at the supply and a notice says so. The drops are still worked out.
 
 ## Options
 
@@ -63,7 +73,7 @@ The card opens on this view when it has live sensors. Use the buttons at the top
 | `supply.invert` | `false` | Set to `true` if your grid sensor is positive when exporting |
 | `sources` | none | Solar, batteries and other sources |
 | `grid_status` | none | Entity that is `off` when the grid is disconnected. Without it, the card never assumes a power cut |
-| `default_view` | see above | `load` or `impedance` |
+| `default_view` | see above | `load`, `voltage` or `impedance` |
 | `stale_after` | none | Seconds after which a reading is faded as old. Many meters report only when a value changes, so a steady load can look old |
 
 ### Nodes
@@ -73,10 +83,11 @@ The card opens on this view when it has live sensors. Use the buttons at the top
 | `id` | Required, unique |
 | `name` | Label. Defaults to `id` |
 | `parent` | `id` of the upstream node. Omit to connect directly to the supply |
-| `cable` | `live` and `cpc` in mm², `length` in metres. Set `ring: true` for a ring final and give the full loop length |
+| `cable` | `live` and `cpc` in mm², `length` in metres. Set `ring: true` for a ring final and give the full loop length. `neutral` in mm² is optional and defaults to `live` |
 | `r1_r2` | R1+R2 of this link in Ω at 20 °C, used instead of `cable`. For a ring, use the value at the sockets |
 | `protection` | `type` (B, C or D) and `rating` in amps, or `max_zs` in Ω for anything else. Applies to this link and is inherited by child nodes |
 | `measured.zs` | Test result in Ω |
+| `lighting` | Set to `true` for a lighting circuit, which has a lower voltage drop limit. Inherited by child nodes |
 | `power`, `current` | Sensor for this circuit, or a list to add up. If both are set, power gives the direction |
 | `voltage` | Voltage sensor at this point, or a list to use the lowest |
 | `invert` | Reverses the sign of `power` and `current` |
@@ -122,13 +133,17 @@ A hybrid inverter is one source. Use a list for `power` only if its sensors add 
 - While `grid_status` is off, Zs is worked out from the source with `backup` that feeds the node: its `ze`, its cable, then the circuit. If several do, the highest Zs is shown. Test results are not used, because they were taken on the grid.
 - That Zs has no percentage or status, because the usual limits assume a grid supply. An inverter supplies much less current into a fault, so a low Zs does not show that a breaker would trip.
 - Load is grid plus all sources, with export and charging negative. Current is power ÷ measured voltage, or the nominal voltage without a sensor, and ignores power factor.
-- Load turns amber above 80% of the device rating and red above 100%.
+- Load turns amber above 80% of the breaker rating and red above 100%.
+- Power lost in a cable is current² × line and neutral resistance, multiplied by `temperature_factor`. It is not shown for a link with only `r1_r2`.
+- Voltage drop is current × line and neutral resistance, multiplied by `temperature_factor`. Cables are often cooler than that, so the real drop is usually a little smaller. It is not estimated for a link with only `r1_r2`, or when part of its current is unknown.
+- Where both ends of a link have a voltage based on readings, the link shows the difference between them.
+- Voltage is not estimated where a `voltage` sensor has failed or reads below 50 V, or along the links leading only to it.
 
 Only copper conductors are supported. Reactance is ignored, which matters mainly for conductors above 35 mm².
 
 ## Plans
 
-See [Strategy and planned functionality](docs/strategy.md) for what is coming, including a voltage view and resistance monitoring. None of that is available yet.
+See [Strategy and planned functionality](docs/strategy.md) for what is coming, including resistance monitoring and setting up circuits visually. None of that is available yet.
 
 ## Development
 

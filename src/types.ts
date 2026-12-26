@@ -3,6 +3,8 @@ export interface CableConfig {
   live: number;
   /** Circuit protective conductor size, mm² */
   cpc: number;
+  /** Neutral size, mm². Defaults to the line conductor's. */
+  neutral?: number;
   /** Metres. For a ring final, the full length of the loop. */
   length: number;
   /** Ring final circuit: R1+R2 at the sockets is (r1+r2)/4 */
@@ -39,6 +41,8 @@ export interface NodeConfig extends SensorConfig {
   /** Device at the supply end of this link. Inherited by child nodes. */
   protection?: ProtectionConfig;
   measured?: { zs?: number };
+  /** Lighting has a lower voltage drop limit. Inherited by child nodes. */
+  lighting?: boolean;
 }
 
 export const SOURCE_TYPES = ["solar", "battery", "generator", "other"] as const;
@@ -59,7 +63,7 @@ export interface SourceConfig extends SensorConfig {
   backup?: "all" | string[];
 }
 
-export const VIEWS = ["impedance", "load"] as const;
+export const VIEWS = ["impedance", "load", "voltage"] as const;
 export type View = (typeof VIEWS)[number];
 
 export interface CardConfig {
@@ -101,6 +105,13 @@ export interface TreeNode {
   linkCold: number;
   /** Link R1+R2, ohms at operating temperature */
   linkHot: number;
+  /**
+   * Line plus neutral resistance of the link, ohms at operating temperature.
+   * Unknown when only R1+R2 was entered.
+   */
+  linkLoop?: number;
+  /** Permitted voltage drop as a fraction of nominal. Not set for sources. */
+  dropLimit?: number;
   /** Calculated Zs, ohms at 20 °C */
   zsCold: number;
   /** Calculated Zs, ohms at operating temperature */

@@ -34,6 +34,12 @@ export const MEASURED_LIMIT_FACTOR = 0.8;
 
 const WARN_RATIO = 0.8;
 
+/**
+ * Permitted voltage drop on a public supply, as a fraction of nominal.
+ * Attributed to BS 7671 Appendix 4, not checked against the standard itself.
+ */
+const DROP_LIMIT = { lighting: 0.03, other: 0.05 } as const;
+
 function requirePositive(value: unknown, label: string): number {
   if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
     throw new Error(`${label} must be a number greater than 0`);
@@ -69,6 +75,13 @@ export function cableResistance(cable: CableConfig, label = "cable"): number {
   return cable.ring ? total / 4 : total;
 }
 
+/** Line plus neutral resistance of a cable, in ohms at 20 °C */
+export function cableLoop(cable: CableConfig, label = "cable"): number {
+  const cpc = cable.neutral ?? cable.live;
+  conductor(cpc, `${label}.neutral`);
+  return cableResistance({ ...cable, cpc }, label);
+}
+
 /** Maximum Zs in ohms at operating temperature */
 export function maxZs(
   protection: ProtectionConfig,
@@ -90,7 +103,7 @@ function protectionLabel(p: ProtectionConfig): string {
   return p.type && p.rating ? `${p.type}${p.rating}` : "Custom limit";
 }
 
-function statusFor(ratio: number | undefined): Status {
+export function statusFor(ratio: number | undefined): Status {
   if (ratio === undefined) return "none";
   if (ratio > 1) return "over";
   return ratio > WARN_RATIO ? "warn" : "ok";
@@ -185,6 +198,7 @@ export function buildTree(config: CardConfig): TreeNode {
     node: NodeConfig,
     parent: TreeNode,
     inherited?: ProtectionConfig,
+    parentLighting = false,
   ): TreeNode => {
     visited++;
     let linkCold = 0;
@@ -194,6 +208,10 @@ export function buildTree(config: CardConfig): TreeNode {
       linkCold = cableResistance(node.cable, `${node.id}.cable`);
     }
     const linkHot = linkCold * factor;
+    let linkLoop: number | undefined = 0;
+    if (node.cable) linkLoop = cableLoop(node.cable, `${node.id}.cable`) * factor;
+    else if (linkCold > 0) linkLoop = undefined;
+    const lighting = node.lighting ?? parentLighting;
     const zsHot = parent.zsHot + linkHot;
 
     const protection = node.protection ?? inherited;
@@ -221,6 +239,8 @@ export function buildTree(config: CardConfig): TreeNode {
       sources: [],
       linkCold,
       linkHot,
+      linkLoop,
+      dropLimit: lighting ? DROP_LIMIT.lighting : DROP_LIMIT.other,
       zsCold: parent.zsCold + linkCold,
       zsHot,
       measured,
@@ -231,7 +251,7 @@ export function buildTree(config: CardConfig): TreeNode {
       rating: protection?.rating,
     };
     result.children = (childrenOf.get(node.id) ?? []).map((child) =>
-      build(child, result, protection),
+      build(child, result, protection, lighting),
     );
     // Like a circuit, a source has a cable and a Zs at its far end. It does
     // not inherit protection, because its own device is usually separate.
@@ -244,7 +264,7 @@ export function buildTree(config: CardConfig): TreeNode {
         ...rest
       } = source;
       visited--;
-      return { ...build(rest, result), source };
+      return { ...build(rest, result), source, dropLimit: undefined };
     });
     return result;
   };

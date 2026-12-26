@@ -98,10 +98,21 @@ describe("readLive", () => {
     expect(at("kitchen").amps).toBeCloseTo(10);
     expect(at("kitchen").ratio).toBeCloseTo(0.5);
   });
-  it("compares current with the device rating", () => {
+  it("compares current with the breaker rating", () => {
     expect(run({ "sensor.kitchen": 2300 }).at("kitchen").status).toBe("ok");
     expect(run({ "sensor.kitchen": 4000 }).at("kitchen").status).toBe("warn");
     expect(run({ "sensor.kitchen": 5000 }).at("kitchen").status).toBe("over");
+  });
+  it("estimates the heat lost in a cable from line and neutral resistance", () => {
+    const cable = { live: 2.5, cpc: 1.5, length: 25 };
+    const c = {
+      ...config,
+      nodes: config.nodes.map((n) => (n.id === "kitchen" ? { ...n, cable } : n)),
+    };
+    const { at } = run({ "sensor.kitchen": 2300 }, c);
+    expect(at("kitchen").loss).toBeCloseTo(10 ** 2 * ((2 * 7.41 * 25 * 1.2) / 1000));
+    expect(at("cu").loss).toBeUndefined();
+    expect(run({ "sensor.kitchen": "unavailable" }, c).at("kitchen").loss).toBeUndefined();
   });
   it("sums several sensors and can invert them", () => {
     const c = {

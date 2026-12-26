@@ -23,6 +23,8 @@ export interface LiveNode {
   /** Watts used at or below the node, including power from sources joining there */
   load?: number;
   amps?: number;
+  /** Watts lost as heat in the link's line and neutral conductors, estimated */
+  loss?: number;
   /** Measured volts at the node */
   volts?: number;
   /**
@@ -39,7 +41,7 @@ export interface LiveNode {
   remainder?: number;
   /** Readings disagree, usually because they were taken at different moments */
   settling: boolean;
-  /** Share of the protective device's rating */
+  /** Share of the breaker's rating */
   ratio?: number;
   status: Status;
   /** False when the grid is off and no backup source feeds the node */
@@ -200,6 +202,7 @@ export function readLive(
       settling: false,
       ...rest,
       amps,
+      loss: amps !== undefined && node.linkLoop ? amps ** 2 * node.linkLoop : undefined,
       ratio,
       status,
       supplied,

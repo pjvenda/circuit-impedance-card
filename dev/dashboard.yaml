@@ -31,6 +31,7 @@ views:
               - id: cu
                 name: Consumer unit
                 voltage: sensor.sim_consumer_unit_voltage
+                cable: { live: 25, cpc: 16, length: 3 }
               - id: sockets
                 name: Ground floor sockets
                 parent: cu
@@ -67,6 +68,7 @@ views:
                 parent: cu
                 power: sensor.sim_lights_power
                 protection: { type: B, rating: 6 }
+                lighting: true
                 cable: { live: 1.5, cpc: 1, length: 35 }
           - type: grid
             columns: 2

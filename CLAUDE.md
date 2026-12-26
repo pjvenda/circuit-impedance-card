@@ -20,6 +20,7 @@ This repo is public. `README.md` documents the options and calculations; keep it
 
 - `src/model.ts`: validation and all electrical calculations. No rendering.
 - `src/live.ts`: load, flow direction and routes from live sensors. No rendering.
+- `src/voltage.ts`: voltage and drop at each node, measured or estimated. No rendering.
 - `src/layout.ts`: tree layout, left to right, one row per leaf, and the rounded link routes.
 - `src/circuit-impedance-card.ts`: Lit element, SVG rendering and details panel.
 - `src/types.ts`: config and tree types.
@@ -74,7 +75,7 @@ Monitoring resistance over time and alerting when it drifts is a core purpose, b
 
 ## Status
 
-v0.1.0, not yet released. The Impedance and Load views are built, with sources and live sensors.
+v0.1.0, not yet released. The Impedance, Load and Voltage views are built, with sources and live sensors.
 
 ## Next
 
