@@ -55,11 +55,6 @@ export interface SourceConfig extends SensorConfig {
   protection?: ProtectionConfig;
   /** Impedance of the source itself, ohms, when it runs without the grid */
   ze?: number;
-  /**
-   * RMS amps it can keep supplying into a fault, for as long as the breaker
-   * needs. Inverters limit this, however low the loop impedance is.
-   */
-  fault_current?: number;
   /** What it feeds when the grid is off. Each node includes those below it. */
   backup?: "all" | string[];
 }

@@ -176,9 +176,6 @@ export function buildTree(config: CardConfig): TreeNode {
     }
     checkSensors(source, source.id);
     if (source.ze !== undefined) requireNonNegative(source.ze, `${source.id}.ze`);
-    if (source.fault_current !== undefined) {
-      requirePositive(source.fault_current, `${source.id}.fault_current`);
-    }
     sourcesAt.set(at, [...(sourcesAt.get(at) ?? []), source]);
   }
 
@@ -244,7 +241,6 @@ export function buildTree(config: CardConfig): TreeNode {
         backup: _backup,
         type: _type,
         ze: _ze,
-        fault_current: _fault,
         ...rest
       } = source;
       visited--;
@@ -288,28 +284,16 @@ export interface IslandResult {
   source: TreeNode;
   /** Ohms at operating temperature */
   zs: number;
-  /** Amps the protective device needs to trip in time */
-  needed?: number;
-  /** Amps available, limited by the loop and by the source */
-  available?: number;
-  /** Needed current as a share of the available current */
-  ratio?: number;
-  status: Status;
   /** From the source to the node */
   route: IslandStep[];
 }
 
 /**
  * Results with the grid disconnected, for every node that a source with
- * `backup` feeds. Where several do, the worst result is kept. There is no
- * status unless the source's fault current is known, because an inverter
- * limits it and a low impedance alone does not show that a breaker trips.
+ * `backup` feeds. Where several do, the highest Zs is kept. It is
+ * not compared with the breaker's limit, which assumes a grid supply.
  */
-export function islandResults(
-  root: TreeNode,
-  config: CardConfig,
-): Map<string, IslandResult> {
-  const minVoltage = (config.supply.voltage ?? 230) * C_MIN;
+export function islandResults(root: TreeNode): Map<string, IslandResult> {
   const results = new Map<string, IslandResult>();
   const parents = new Map<TreeNode, TreeNode>();
   const all: TreeNode[] = [];
@@ -354,25 +338,9 @@ export function islandResults(
       const route = covered ? routeBetween(source, target) : undefined;
       if (!route) continue;
       const zs = route.reduce((total, step) => total + step.adds, 0);
-      const limit = target === source ? undefined : target.limit;
-      const needed = limit === undefined ? undefined : minVoltage / limit;
-      const fault = source.source?.fault_current;
-      const available =
-        fault === undefined ? undefined : zs > 0 ? Math.min(fault, minVoltage / zs) : fault;
-      const ratio =
-        needed === undefined || available === undefined ? undefined : needed / available;
       const old = results.get(target.id);
-      const isWorse =
-        !old ||
-        target === source ||
-        (old.source !== target &&
-          (ratio === undefined
-            ? old.ratio !== undefined || zs > old.zs
-            : old.ratio !== undefined && ratio > old.ratio));
-      if (isWorse) {
-        results.set(target.id, {
-          source, zs, needed, available, ratio, status: statusFor(ratio), route,
-        });
+      if (!old || target === source || (old.source !== target && zs > old.zs)) {
+        results.set(target.id, { source, zs, route });
       }
     }
   }

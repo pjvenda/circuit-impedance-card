@@ -81,13 +81,6 @@ interface NodeView {
 /** Shown as a badge, so that status does not depend on colour alone */
 const STATUS_MARK = { ok: "", warn: "!", over: "✕", none: "", flow: "" } as const;
 
-const ISLAND_STATUS_TEXT = {
-  ok: "Enough fault current to trip",
-  warn: "Barely enough fault current to trip",
-  over: "Not enough fault current to trip",
-  none: "Tripping not checked",
-} as const;
-
 const LOAD_STATUS_TEXT = {
   ok: "Within device rating",
   warn: "Close to device rating",
@@ -135,6 +128,7 @@ class CircuitImpedanceCard extends LitElement {
   private _live?: Live;
   /** Results by node while the grid is off */
   private _island = new Map<string, IslandResult>();
+  private _unprobed = new Set<string>();
   private _views = new Map<string, NodeView>();
   private _maxLink = 0;
 
@@ -188,20 +182,17 @@ class CircuitImpedanceCard extends LitElement {
         ? readLive(this._tree, this._config, this.hass?.states ?? {}, Date.now())
         : undefined;
     this._island = this._live?.gridOff
-      ? islandResults(this._tree, this._config)
+      ? islandResults(this._tree)
       : new Map();
+    this._unprobed = this._live
+      ? unprobedLinks(this._tree, this._live)
+      : new Set();
     this._views = new Map(
       this._layout.nodes.map(({ node }) => [
         node.id,
         this._view === "load" ? this._loadView(node) : this._impedanceView(node),
       ]),
     );
-    if (this._view === "impedance" && this._live) {
-      for (const id of unprobedLinks(this._tree, this._live)) {
-        const view = this._views.get(id)!;
-        this._views.set(id, { ...view, size: 0, top: undefined, unprobed: true });
-      }
-    }
     const largest = Math.max(...[...this._views.values()].map((v) => v.size));
     this._maxLink =
       this._view === "load" ? Math.max(largest, MIN_SCALE_AMPS) : largest;
@@ -217,6 +208,7 @@ class CircuitImpedanceCard extends LitElement {
         description: fault.text,
         size: 0,
         bottom: linkText(node),
+        unprobed: true,
       };
     }
     if (this._live?.gridOff) return this._islandView(node);
@@ -248,7 +240,7 @@ class CircuitImpedanceCard extends LitElement {
     };
   }
 
-  /** Why Zs is not shown for a node whose voltage sensor has failed */
+  /** Why Zs is not shown for a node whose voltage nothing confirms */
   private _voltageFault(node: TreeNode): { short: string; text: string } | undefined {
     switch (this._live?.nodes.get(node.id)?.voltage) {
       case "missing":
@@ -256,7 +248,9 @@ class CircuitImpedanceCard extends LitElement {
       case "dead":
         return { short: "no voltage", text: "No voltage here, so Zs is not shown" };
       default:
-        return undefined;
+        return this._unprobed.has(node.id)
+          ? { short: "no reading", text: "Voltage not confirmed here or beyond, so Zs is not shown" }
+          : undefined;
     }
   }
 
@@ -274,18 +268,11 @@ class CircuitImpedanceCard extends LitElement {
     if (!result) {
       return { ...common, value: "–", sub: "no backup", status: "none", description: "No backup supply", faded: true };
     }
-    const { zs, ratio, status } = result;
-    const percent = ratio === undefined ? undefined : `${Math.round(ratio * 100)}%`;
     return {
       ...common,
-      value: zs.toFixed(2),
-      sub: percent,
-      ratio,
-      status,
-      description: [
-        `estimated Zs from ${result.source.name} ${ohms(zs)}`,
-        ISLAND_STATUS_TEXT[status],
-      ].join(", "),
+      value: result.zs.toFixed(2),
+      status: "none",
+      description: `estimated Zs from ${result.source.name} ${ohms(result.zs)}`,
     };
   }
 
@@ -452,13 +439,7 @@ class CircuitImpedanceCard extends LitElement {
     const sources = [...new Set([...this._island.values()].map((r) => r.source))];
     if (sources.length === 0) return "No source is set to provide backup.";
     const names = sources.map((s) => s.name).join(" and ");
-    const unknown = sources.filter((s) => s.source?.fault_current === undefined);
-    return (
-      `Zs is worked out from ${names}.` +
-      (unknown.length > 0
-        ? ` Set fault_current for ${unknown.map((s) => s.name).join(" and ")} to check whether breakers would trip.`
-        : " Percentages show the current a breaker needs against what is available.")
-    );
+    return `Zs is worked out from ${names} and is not compared with a limit.`;
   }
 
   private _renderSelector() {
@@ -718,17 +699,11 @@ class CircuitImpedanceCard extends LitElement {
         ${this._renderRows([["Status", text]])}
       </div>`;
     }
-    const { source, needed, available } = result;
-    const rows: [string, string][] = [];
-    if (needed !== undefined) rows.push(["Status", ISLAND_STATUS_TEXT[result.status]]);
-    rows.push([`Calculated Zs from ${source.name}`, ohms(result.zs)]);
-    if (needed !== undefined) {
-      rows.push([`Current needed to trip (${node.protectionLabel})`, `${needed.toFixed(needed < 10 ? 2 : 0)} A`]);
-      rows.push([
-        `Fault current available from ${source.name}`,
-        available === undefined ? "Not set" : `${available.toFixed(0)} A`,
-      ]);
-    }
+    const { source, zs } = result;
+    const rows: [string, string][] = [
+      [`Calculated Zs from ${source.name}`, ohms(zs)],
+      ["Status", "Not compared with a limit"],
+    ];
     let running = 0;
     return html`
       <div class="details">

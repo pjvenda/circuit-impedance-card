@@ -33,6 +33,7 @@ Every calculated value is an estimate. None of this replaces inspection and test
 | Impedance view styling | **Built** (not released) |
 | Load view, live sensors and the view selector | **Built** (not released) |
 | Voltage view | Decided |
+| Fault current view | Possible, not scheduled |
 | Live data as the main use of the card | Decided (owner, 2026-12-26) |
 | Multiple sources, two-way flow, configurable backup | **Built** (not released) |
 | Board card | Decided |
@@ -60,7 +61,7 @@ Impedance, Load and Voltage show the same tree in one pane, switched with a sele
 - Links that add nothing are drawn at the minimum width.
 
 - If a node's voltage sensor fails, its Zs is not shown (owner decision, 2026-12-26). A missing reading affects that node only. No voltage also affects the nodes below it.
-- The links leading only to that node lose their R1+R2 too and are drawn dashed. They end at the last working voltage sensor or where something else joins, so links shared with healthy circuits stay.
+- The links leading only to that node lose their R1+R2 too and are drawn dashed. They end at the last working voltage sensor or where something else joins, so links shared with healthy circuits stay. Points along those links lose their Zs as well, because they have no working sensor of their own (owner decision, 2026-12-26).
 
 **Load**
 
@@ -72,7 +73,13 @@ Impedance, Load and Voltage show the same tree in one pane, switched with a sele
 
 - Nodes show voltage, marked "M" for a sensor or "≈" for an estimate. Links show the drop. The details panel compares the two where both exist.
 - Drop uses line and neutral resistance, not R1+R2, so cables need an optional neutral size that defaults to the line size.
-- Limits of 3% for lighting and 5% for other circuits are quoted from memory of BS 7671 Appendix 4. The owner will check them. The config needs a way to mark lighting circuits.
+- Limits are 3% for lighting and 5% for other circuits on a public supply. Secondary sources agree and attribute them to BS 7671 Appendix 4. They have not been checked against the standard itself. The config needs a way to mark lighting circuits.
+
+**Fault current (possible later view)**
+
+- Suggested by the owner on 2026-12-26 as another view beside Impedance and Load. Not agreed in detail and not scheduled.
+- It would show the current available in an earth fault at each point against the current the breaker needs to trip, in amps, for the grid or the backup source.
+- To settle first: where a source's fault current figure comes from, and how to treat circuits with an RCD, which trips at a far lower current.
 
 ### Multiple sources
 
@@ -112,7 +119,7 @@ How it is built:
 
 - Zs is worked out for the grid connection only, using its `ze`, and the route highlight runs back to the grid. Solar and battery links show their cable, and their Zs limit where protection is set.
 - **With the grid disconnected, Zs is worked out from the source providing backup** (owner decision, 2026-12-26): its own impedance and cable, then the circuit. The route highlight starts there too.
-- **A low Zs is not a pass in that case.** An inverter limits its fault current, so status compares the current the breaker needs with what the source can supply (`fault_current`). Without that figure, show Zs but never a green status.
+- **Show Zs only in that case, with no percentage or status** (owner decision, 2026-12-26). The usual limits assume a grid supply, and an inverter supplies much less current into a fault. Whether breakers would trip on a backup source belongs in a separate view, if it is built. See **Fault current** under Views.
 - Assumes the neutral is earthed at the installation while running alone, and that the inverter cable's R1+R2 is part of the loop. The owner should confirm both against BS 7671 and the inverter documentation.
 
 **Backup operation**

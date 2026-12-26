@@ -350,7 +350,7 @@ export function feedingLinks(root: TreeNode, id: string, live: Live): Set<string
  * Links that lead only to a node whose voltage sensor has failed, so nothing
  * confirms them. Going back from that node, they end at a working voltage
  * sensor or where something else joins. Given as the id of the node each link
- * belongs to.
+ * belongs to. None of those nodes has a working sensor, so none shows a Zs.
  */
 export function unprobedLinks(root: TreeNode, live: Live): Set<string> {
   const links = new Set<string>();

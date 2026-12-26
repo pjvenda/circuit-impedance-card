@@ -25,7 +25,6 @@ views:
                 power: sensor.sim_battery_power
                 backup: all
                 ze: 0.05
-                fault_current: 45
                 protection: { type: B, rating: 32 }
                 cable: { live: 6, cpc: 2.5, length: 8 }
             nodes:

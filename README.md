@@ -93,7 +93,6 @@ A meter covering several circuits goes on a node with those circuits below it.
 | `power`, `current`, `invert` | Positive is supplying, negative is charging |
 | `cable`, `r1_r2`, `protection` | As for nodes. Protection is not inherited |
 | `ze` | Impedance of the source itself in Ω, when running without the grid. Default 0 |
-| `fault_current` | Amps the source can keep supplying into a fault for as long as the breaker needs, from the inverter's documentation. Needed to check tripping without the grid |
 | `backup` | What it feeds when the grid is off: `all`, or a list of node ids, each including the nodes below it. Default is nothing |
 
 ```yaml
@@ -118,10 +117,10 @@ A hybrid inverter is one source. Use a list for `power` only if its sensors add 
 - A measured value replaces the calculated one on that node and is compared with 80% of the maximum. It does not change the nodes below it.
 - Green is up to 80% of the applicable limit, amber is 80–100%, red is over.
 
-- If a node has a `voltage` sensor that stops reporting, its Zs is not shown. If the sensor reads below 50 V, Zs is also hidden for the nodes below it, unless they have a working sensor of their own. The links leading only to that node are dashed and show no resistance, back to the last working voltage sensor or the point where another circuit or source joins.
+- If a node has a `voltage` sensor that stops reporting, its Zs is not shown. If the sensor reads below 50 V, Zs is also hidden for the nodes below it, unless they have a working sensor of their own. The links leading only to that node are dashed and show no resistance, back to the last working voltage sensor or the point where another circuit or source joins. Points along those links have no working sensor either, so their Zs is hidden too.
 - With the grid connected, Zs is worked out from the grid's `ze`.
-- While `grid_status` is off, Zs is worked out from the source with `backup` that feeds the node: its `ze`, its cable, then the circuit. If several do, the worst result is shown. Test results are not used, because they were taken on the grid.
-- An inverter limits its fault current, so a low Zs does not show that a breaker would trip. The current the breaker needs is compared with the smaller of `fault_current` and 0.95 × voltage ÷ Zs. Without `fault_current` the card shows Zs but no status.
+- While `grid_status` is off, Zs is worked out from the source with `backup` that feeds the node: its `ze`, its cable, then the circuit. If several do, the highest Zs is shown. Test results are not used, because they were taken on the grid.
+- That Zs has no percentage or status, because the usual limits assume a grid supply. An inverter supplies much less current into a fault, so a low Zs does not show that a breaker would trip.
 - Load is grid plus all sources, with export and charging negative. Current is power ÷ measured voltage, or the nominal voltage without a sensor, and ignores power factor.
 - Load turns amber above 80% of the device rating and red above 100%.
 
