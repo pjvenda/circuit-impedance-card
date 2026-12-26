@@ -1,6 +1,10 @@
 default_config:
 demo:
 
+homeassistant:
+  packages:
+    simulator: !include simulator.yaml
+
 frontend:
   extra_module_url:
     - /local/dev-loader.js

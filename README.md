@@ -38,6 +38,17 @@ nodes:
 - Each link shows the R1+R2 it adds at operating temperature, then its protection and cable. Links get thicker as the resistance they add rises, compared with the largest in the tree. A double line is a ring final, whose cable goes out and back as two legs.
 - Select a circle, or the link feeding it, for details. The links back to the supply are highlighted, and a table shows what each step adds.
 
+### Load view
+
+The card opens on this view when it has live sensors. Use the buttons at the top to switch.
+
+- Circles show current against the device rating, or power where there is no rating. The arc shows the share of the rating.
+- Dots move the way power flows. They go faster, and links get thicker, as current rises.
+- **≈** marks a total added up from other circuits. **≥** means some of those have no reading, so the real figure is higher.
+- "–" means there is no reading. It is never shown as zero.
+- "Updating" means the readings do not agree, usually because they were taken at different moments.
+- Select a circuit to highlight the way back to every source supplying at that moment.
+
 ## Options
 
 | Option | Default | Description |
@@ -47,6 +58,13 @@ nodes:
 | `supply.voltage` | `230` | Nominal voltage to earth |
 | `temperature_factor` | `1.2` | Conductor resistance multiplier from 20 °C to operating temperature |
 | `nodes` | required | List of nodes |
+| `supply.name` | `Supply` | Label for the grid connection |
+| `supply.power`, `supply.current` | none | Grid sensors. Positive is import |
+| `supply.invert` | `false` | Set to `true` if your grid sensor is positive when exporting |
+| `sources` | none | Solar, batteries and other sources |
+| `grid_status` | none | Entity that is `off` when the grid is disconnected. Without it, the card never assumes a power cut |
+| `default_view` | see above | `load` or `impedance` |
+| `stale_after` | none | Seconds after which a reading is faded as old. Many meters report only when a value changes, so a steady load can look old |
 
 ### Nodes
 
@@ -59,6 +77,38 @@ nodes:
 | `r1_r2` | R1+R2 of this link in Ω at 20 °C, used instead of `cable`. For a ring, use the value at the sockets |
 | `protection` | `type` (B, C or D) and `rating` in amps, or `max_zs` in Ω for anything else. Applies to this link and is inherited by child nodes |
 | `measured.zs` | Test result in Ω |
+| `power`, `current` | Sensor for this circuit, or a list to add up. If both are set, power gives the direction |
+| `voltage` | Voltage sensor at this point, or a list to use the lowest |
+| `invert` | Reverses the sign of `power` and `current` |
+
+A meter covering several circuits goes on a node with those circuits below it.
+
+### Sources
+
+| Option | Description |
+| --- | --- |
+| `id`, `name` | As for nodes. Ids must not repeat those of nodes |
+| `type` | `solar`, `battery`, `generator` or `other` |
+| `connects_to` | `id` of the node it joins. Defaults to the first node on the supply |
+| `power`, `current`, `invert` | Positive is supplying, negative is charging |
+| `cable`, `r1_r2`, `protection` | As for nodes. Protection is not inherited |
+| `ze` | Impedance of the source itself in Ω, when running without the grid. Default 0 |
+| `fault_current` | Amps the source can keep supplying into a fault for as long as the breaker needs, from the inverter's documentation. Needed to check tripping without the grid |
+| `backup` | What it feeds when the grid is off: `all`, or a list of node ids, each including the nodes below it. Default is nothing |
+
+```yaml
+supply: { ze: 0.35, power: sensor.grid_power }
+grid_status: binary_sensor.grid_connected
+sources:
+  - id: battery
+    name: Battery
+    type: battery
+    connects_to: cu
+    power: sensor.battery_power
+    backup: all
+```
+
+A hybrid inverter is one source. Use a list for `power` only if its sensors add up to the power in its AC cable.
 
 ## Calculation
 
@@ -68,22 +118,30 @@ nodes:
 - A measured value replaces the calculated one on that node and is compared with 80% of the maximum. It does not change the nodes below it.
 - Green is up to 80% of the applicable limit, amber is 80–100%, red is over.
 
+- If a node has a `voltage` sensor that stops reporting, its Zs is not shown. If the sensor reads below 50 V, Zs is also hidden for the nodes below it, unless they have a working sensor of their own. The links leading only to that node are dashed and show no resistance, back to the last working voltage sensor or the point where another circuit or source joins.
+- With the grid connected, Zs is worked out from the grid's `ze`.
+- While `grid_status` is off, Zs is worked out from the source with `backup` that feeds the node: its `ze`, its cable, then the circuit. If several do, the worst result is shown. Test results are not used, because they were taken on the grid.
+- An inverter limits its fault current, so a low Zs does not show that a breaker would trip. The current the breaker needs is compared with the smaller of `fault_current` and 0.95 × voltage ÷ Zs. Without `fault_current` the card shows Zs but no status.
+- Load is grid plus all sources, with export and charging negative. Current is power ÷ measured voltage, or the nominal voltage without a sensor, and ignores power factor.
+- Load turns amber above 80% of the device rating and red above 100%.
+
 Only copper conductors are supported. Reactance is ignored, which matters mainly for conductors above 35 mm².
 
 ## Plans
 
-See [Strategy and planned functionality](docs/strategy.md) for what is coming, including live load and voltage views and resistance monitoring. None of that is available yet.
+See [Strategy and planned functionality](docs/strategy.md) for what is coming, including a voltage view and resistance monitoring. None of that is available yet.
 
 ## Development
 
 ```sh
-npm install
-npm run build          # creates the bundle
-docker compose up -d   # Home Assistant at http://localhost:8123
-npm run dev            # rebuilds on change
+npm start   # starts Home Assistant on port 8123 and rebuilds the card on change
 ```
 
+This needs Node.js and Docker. It also resumes work after a restart. The separate steps are `npm install`, `docker compose up -d` and `npm run dev`.
+
 Create a throwaway user, then open **Impedance dev** in the sidebar. The example lives in `dev/dashboard.yaml`. Reload the page after each rebuild. After changing `compose.yaml` or `dev/configuration.yaml`, run `docker compose up -d --force-recreate`.
+
+The dashboard has a simulated house below the card, defined in `dev/simulator.yaml`. Switch loads on and off, change the solar output and battery mode, disconnect the grid or take a meter offline, and the card responds as it would to real sensors.
 
 Run `npm test` for the calculation tests.
 

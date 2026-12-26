@@ -22,8 +22,10 @@ jobs:
       - run: npm test
       - run: npm run build
 
-  # Needs a public repo with a description, topics and one published release.
+  # Switched off until the first release, because it cannot pass without one.
+  # Remove the `if` line to enable it.
   hacs:
+    if: false
     runs-on: ubuntu-latest
     steps:
       - uses: hacs/action@main

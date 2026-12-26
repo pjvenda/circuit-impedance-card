@@ -1,0 +1,195 @@
+# Development only. A simulated house for the test Home Assistant: switch loads
+# on and off, change the sources, and the sensors respond like real meters.
+# All values are made up. Sign convention: grid + is import, battery + is discharge.
+
+input_boolean:
+  sim_washing_machine:
+    name: Washing machine (utility spur)
+    icon: mdi:washing-machine
+    initial: false
+  sim_vacuum:
+    name: Vacuum cleaner (ground floor)
+    icon: mdi:vacuum
+    initial: false
+  sim_kettle:
+    name: Kettle (kitchen)
+    icon: mdi:kettle
+    initial: false
+  sim_oven:
+    name: Oven (kitchen)
+    icon: mdi:stove
+    initial: false
+  sim_heater:
+    name: Fan heater (garage)
+    icon: mdi:radiator
+    initial: false
+  sim_lights:
+    name: Lights
+    icon: mdi:lightbulb-group
+    initial: true
+  sim_grid:
+    name: Grid connected
+    icon: mdi:transmission-tower
+    initial: true
+  sim_garage_breaker:
+    name: Garage breaker on
+    icon: mdi:electric-switch
+    initial: true
+  sim_kitchen_meter:
+    name: Kitchen meter online
+    icon: mdi:meter-electric
+    initial: true
+
+input_number:
+  sim_solar:
+    name: Solar output
+    icon: mdi:solar-power
+    min: 0
+    max: 5000
+    step: 100
+    initial: 1500
+    unit_of_measurement: W
+
+input_select:
+  sim_battery:
+    name: Battery mode
+    icon: mdi:home-battery
+    options: [Automatic, Charge, Discharge, Idle]
+    initial: Automatic
+
+template:
+  # Small random movement every 3 seconds, so that readings look live
+  - triggers:
+      - trigger: time_pattern
+        seconds: "/3"
+      - trigger: homeassistant
+        event: start
+    sensor:
+      - name: Sim noise
+        unique_id: sim_noise
+        state: "{{ (range(-100, 101) | random) / 100 }}"
+
+  - binary_sensor:
+      - name: Sim grid status
+        unique_id: sim_grid_status
+        device_class: connectivity
+        state: "{{ is_state('input_boolean.sim_grid', 'on') }}"
+
+  - sensor:
+      - name: Sim spur power
+        unique_id: sim_spur_power
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        state: >-
+          {% set noise = states('sensor.sim_noise') | float(0) %}
+          {{ ((5 + 2000 * is_state('input_boolean.sim_washing_machine', 'on')) * (1 + noise * 0.01)) | round(0) }}
+      - name: Sim sockets power
+        unique_id: sim_sockets_power
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        state: >-
+          {% set noise = states('sensor.sim_noise') | float(0) %}
+          {% set spur = states('sensor.sim_spur_power') | float(0) %}
+          {{ ((80 + 1400 * is_state('input_boolean.sim_vacuum', 'on')) * (1 + noise * 0.01) + spur) | round(0) }}
+      - name: Sim kitchen power
+        unique_id: sim_kitchen_power
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        availability: "{{ is_state('input_boolean.sim_kitchen_meter', 'on') }}"
+        state: >-
+          {% set noise = states('sensor.sim_noise') | float(0) %}
+          {{ ((120 + 2800 * is_state('input_boolean.sim_kettle', 'on') + 2200 * is_state('input_boolean.sim_oven', 'on')) * (1 + noise * 0.01)) | round(0) }}
+      - name: Sim garage sockets power
+        unique_id: sim_garage_sockets_power
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        state: >-
+          {% set noise = states('sensor.sim_noise') | float(0) %}
+          {{ ((10 + 3000 * is_state('input_boolean.sim_heater', 'on')) * (1 + noise * 0.01)
+             * is_state('input_boolean.sim_garage_breaker', 'on')) | round(0) }}
+      - name: Sim lights power
+        unique_id: sim_lights_power
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        state: >-
+          {% set noise = states('sensor.sim_noise') | float(0) %}
+          {{ ((0 + 300 * is_state('input_boolean.sim_lights', 'on')) * (1 + noise * 0.01)) | round(0) }}
+      - name: Sim house power
+        unique_id: sim_house_power
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        state: >-
+          {% set kitchen = 120 + 2800 * is_state('input_boolean.sim_kettle', 'on') + 2200 * is_state('input_boolean.sim_oven', 'on') %}
+          {{ (kitchen + states('sensor.sim_sockets_power') | float(0)
+             + states('sensor.sim_garage_sockets_power') | float(0)
+             + states('sensor.sim_lights_power') | float(0)) | round(0) }}
+      - name: Sim solar power
+        unique_id: sim_solar_power
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        state: >-
+          {% set noise = states('sensor.sim_noise') | float(0) %}
+          {{ (states('input_number.sim_solar') | float(0) * (1 + noise * 0.02)) | round(0) }}
+      - name: Sim battery power
+        unique_id: sim_battery_power
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        state: >-
+          {% set need = states('sensor.sim_house_power') | float(0) - states('sensor.sim_solar_power') | float(0) %}
+          {% set mode = states('input_select.sim_battery') %}
+          {# With the grid off, the battery has to balance the house on its own #}
+          {% if is_state('input_boolean.sim_grid', 'off') %}{{ need | round(0) }}
+          {% elif mode == 'Charge' %}-3000
+          {% elif mode == 'Discharge' %}3000
+          {% elif mode == 'Idle' %}0
+          {% else %}{{ [[need, 3600] | min, -3600] | max | round(0) }}
+          {% endif %}
+      - name: Sim grid power
+        unique_id: sim_grid_power
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        state: >-
+          {% if is_state('input_boolean.sim_grid', 'off') %}0{% else %}
+          {{ (states('sensor.sim_house_power') | float(0) - states('sensor.sim_solar_power') | float(0)
+             - states('sensor.sim_battery_power') | float(0)) | round(0) }}
+          {% endif %}
+
+      # Voltages. Line plus neutral resistance to each point, at operating temperature.
+      - name: Sim consumer unit voltage
+        unique_id: sim_consumer_unit_voltage
+        unit_of_measurement: V
+        device_class: voltage
+        state_class: measurement
+        state: >-
+          {% set noise = states('sensor.sim_noise') | float(0) %}
+          {% if is_state('input_boolean.sim_grid', 'off') %}{{ (230 + noise * 0.2) | round(1) }}
+          {% else %}{{ (241 + noise * 0.4 - 0.1 * states('sensor.sim_grid_power') | float(0) / 230) | round(1) }}
+          {% endif %}
+      - name: Sim kitchen voltage
+        unique_id: sim_kitchen_voltage
+        unit_of_measurement: V
+        device_class: voltage
+        state_class: measurement
+        availability: "{{ is_state('input_boolean.sim_kitchen_meter', 'on') }}"
+        state: >-
+          {{ (states('sensor.sim_consumer_unit_voltage') | float(0)
+             - 0.445 * states('sensor.sim_kitchen_power') | float(0) / 230) | round(1) }}
+      - name: Sim garage sockets voltage
+        unique_id: sim_garage_sockets_voltage
+        unit_of_measurement: V
+        device_class: voltage
+        state_class: measurement
+        state: >-
+          {% if is_state('input_boolean.sim_garage_breaker', 'off') %}0{% else %}
+          {{ (states('sensor.sim_consumer_unit_voltage') | float(0)
+             - 0.326 * states('sensor.sim_garage_sockets_power') | float(0) / 230) | round(1) }}
+          {% endif %}

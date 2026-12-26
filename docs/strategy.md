@@ -31,9 +31,10 @@ Every calculated value is an estimate. None of this replaces inspection and test
 | --- | --- |
 | Static Zs map with limits and details panel | **Built** (v0.1.0, not released) |
 | Impedance view styling | **Built** (not released) |
-| Load and Voltage views, with a selector | Decided |
+| Load view, live sensors and the view selector | **Built** (not released) |
+| Voltage view | Decided |
 | Live data as the main use of the card | Decided (owner, 2026-12-26) |
-| Multiple sources, two-way flow, configurable backup | Required (owner, 2026-12-26); details below are proposed |
+| Multiple sources, two-way flow, configurable backup | **Built** (not released) |
 | Board card | Decided |
 | Setting up circuits visually | Decided, in the integration's setup dialogs |
 | Inferred cable length and size | Decided; rules below are proposed |
@@ -58,11 +59,14 @@ Impedance, Load and Voltage show the same tree in one pane, switched with a sele
 - Neutral lines use `--secondary-text-color`, because `--disabled-color` is too faint in dark themes.
 - Links that add nothing are drawn at the minimum width.
 
+- If a node's voltage sensor fails, its Zs is not shown (owner decision, 2026-12-26). A missing reading affects that node only. No voltage also affects the nodes below it.
+- The links leading only to that node lose their R1+R2 too and are drawn dashed. They end at the last working voltage sensor or where something else joins, so links shared with healthy circuits stay.
+
 **Load**
 
 - Nodes show current against the device rating. Link width and the speed of the moving dots follow current.
 - A node's own reading takes priority. Otherwise load is added up from the circuits below.
-- If only some of the circuits below have sensors, the total is a minimum. Proposed: show it as "≥".
+- If only some of the circuits below have sensors, the total is a minimum. It is shown as "≥".
 
 **Voltage**
 
@@ -72,7 +76,7 @@ Impedance, Load and Voltage show the same tree in one pane, switched with a sele
 
 ### Multiple sources
 
-An installation can be fed by the grid, solar and a battery at the same time. The card currently has one supply.
+An installation can be fed by the grid, solar and a battery at the same time. The grid is the `supply`; others are in `sources`.
 
 Decided by the owner, 2026-12-26:
 
@@ -81,14 +85,14 @@ Decided by the owner, 2026-12-26:
 - Running from the battery in a power cut is supported, and what it feeds is configurable.
 - In the Load view, selecting a circuit highlights the routes to every source feeding it at that moment. In the Impedance view the route always runs back to the grid.
 
-The rest is proposed.
+How it is built:
 
 **Config and layout**
 
 - `supply` stays as the grid connection and keeps `ze`, so existing configs still work. Other sources go in an optional `sources` list: `id`, `name`, `type`, the node they connect to, and optional cable, protection and sensors.
 - A source can connect to any node, not only the consumer unit. Solar on a garage board is common.
 - One AC connection is one source. Separate solar and battery inverters are two sources. A hybrid inverter with panels and a battery behind it is a single link, with solar and battery shown as details of it. The DC side is not mapped.
-- Sources are drawn on the left beside the grid, joining where they connect. The circuits stay a tree, so the layout stays fixed.
+- Sources joining at the consumer unit are drawn on the left beside the grid. Others are drawn like circuits of the node they join, with dots running the other way. The layout stays fixed.
 
 **Load view**
 
@@ -97,7 +101,7 @@ The rest is proposed.
 - Power from several sources mixes, so the card shows which sources are supplying, not which one a circuit's power "came from".
 - At any node, power in equals power out. House load is grid + solar + battery, with export and charging negative. This must not be read from the grid meter alone.
 - Sensors differ in which sign means import or discharge, so each source needs an option to invert it.
-- A link's current can exceed what its own breaker sees when sources feed in further along. Show such links as unknown rather than guess.
+- A node with a source below it can feed back up its link. The link then shows the net flow.
 
 **Voltage view**
 
@@ -107,22 +111,24 @@ The rest is proposed.
 **Impedance view**
 
 - Zs is worked out for the grid connection only, using its `ze`, and the route highlight runs back to the grid. Solar and battery links show their cable, and their Zs limit where protection is set.
-- **Running on battery with the grid disconnected is a different case.** An inverter usually cannot supply enough fault current to trip a breaker quickly, and earthing may change too, so grid Zs figures and limits do not apply. The card must say so rather than show green. If a sensor reports island or backup mode, use it; otherwise state "grid connected" with the results. The owner should confirm this against BS 7671 and the inverter documentation.
+- **With the grid disconnected, Zs is worked out from the source providing backup** (owner decision, 2026-12-26): its own impedance and cable, then the circuit. The route highlight starts there too.
+- **A low Zs is not a pass in that case.** An inverter limits its fault current, so status compares the current the breaker needs with what the source can supply (`fault_current`). Without that figure, show Zs but never a green status.
+- Assumes the neutral is earthed at the installation while running alone, and that the inverter cable's R1+R2 is part of the loop. The owner should confirm both against BS 7671 and the inverter documentation.
 
 **Backup operation**
 
 - `backup` on a source sets what it feeds when the grid is off: `all`, a list of nodes (each including everything below it), or nothing, which is the default.
 - An optional `grid_status` entity says whether the grid is connected. Without one, do not guess from zero grid power, because a battery covering the load looks the same.
-- With the grid off: the grid link is shown as disconnected, circuits without backup as "no supply", and Zs status as not applicable.
+- With the grid off: the grid link is shown as disconnected, and circuits without backup as "no supply".
 - A separate solar inverter may stop or keep running in a power cut, depending on the installation. Show its reading rather than assume either.
 
 **Resistance monitoring:** see "Several sources" in [Impedance sensors](sensors.md).
 
 ### Live data
 
-- When any live sensor is configured, the card opens on the Load view. Otherwise it opens on Impedance. Proposed: a `default_view` option to override this.
+- When any live sensor is configured, the card opens on the Load view. Otherwise it opens on Impedance. `default_view` overrides this.
 - `hass` becomes reactive. Re-render only when a configured entity changes.
-- The details panel shows the age of each reading. A reading older than a limit is faded and marked as old. Proposed: a `stale_after` option, because meters report at very different rates and some only on change.
+- The details panel shows the age of each reading. A reading older than a limit is faded and marked as old. This is off unless `stale_after` is set, because many meters report only on change, and a steady load would look old.
 - **Totals need care.** Sensors update at different moments, so a sum of grid, solar and battery can be briefly wrong, or even negative, when something switches. Treat small mismatches as lag, never show a negative house load, and say "updating" when the figures do not agree.
 - The card shows live values. Trends and alerts come from Home Assistant's history and the integration.
 
@@ -173,7 +179,7 @@ Open: baseline period, alert thresholds, minimum load, and whether the trend app
 ## Order of work
 
 1. ~~**Impedance view.**~~ Built.
-2. **Live data:** a simulator for the test Home Assistant, `sources`, reactive sensors, then the selector with the Load view, then Voltage. Load totals and estimated drop go in tested code with no rendering.
+2. **Live data.** The simulator, sources, live sensors, selector and Load view are built. Next is the Voltage view, with estimated drop in tested code with no rendering.
 3. **Resistance estimator:** Python with tests and no Home Assistant code, then a trial on exported history from real meters.
 4. **Integration,** starting with the incomer only. Refine its specification from the trial results first.
 5. **Circuit setup** in the integration.

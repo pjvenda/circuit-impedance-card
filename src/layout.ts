@@ -2,14 +2,33 @@ import type { TreeNode } from "./types";
 
 export const COLUMN = 256;
 export const ROW = 100;
+export const RADIUS = 30;
 const MARGIN_X = 60;
 const MARGIN_Y = 44;
+/** Distance from a node's centre to where links turn */
+const BEND = RADIUS + 24;
 
-export interface PlacedNode {
-  node: TreeNode;
+export interface Point {
   x: number;
   y: number;
+}
+
+export interface PlacedNode extends Point {
+  node: TreeNode;
+  /** Node it is connected to, on the way to the supply */
   parent?: PlacedNode;
+  link?: Link;
+}
+
+/** How the link between a node and its parent is drawn */
+export interface Link {
+  from: Point;
+  to: Point;
+  bend: number;
+  /** Straight section with room for labels */
+  label: { start: number; end: number; y: number };
+  /** 1 when drawn from the parent to the node, -1 when drawn the other way */
+  direction: 1 | -1;
 }
 
 export interface Layout {
@@ -18,11 +37,16 @@ export interface Layout {
   height: number;
 }
 
-/** Left-to-right tree: one row per leaf, parents centred on their children */
+/**
+ * Left-to-right tree: one row per leaf, parents centred on their children.
+ * With a single consumer unit, sources joining there are drawn beside the
+ * supply. Other sources are drawn like circuits of the node they join.
+ */
 export function layoutTree(root: TreeNode): Layout {
   const nodes: PlacedNode[] = [];
   let leaves = 0;
   let depthMax = 0;
+  const hub = root.children.length === 1 ? root.children[0] : undefined;
 
   const place = (
     node: TreeNode,
@@ -37,7 +61,8 @@ export function layoutTree(root: TreeNode): Layout {
     };
     nodes.push(placed);
     depthMax = Math.max(depthMax, depth);
-    const children = node.children.map((c) => place(c, depth + 1, placed));
+    const below = node === hub ? node.children : [...node.children, ...node.sources];
+    const children = below.map((c) => place(c, depth + 1, placed));
     const first = children[0];
     const last = children[children.length - 1];
     placed.y =
@@ -45,11 +70,57 @@ export function layoutTree(root: TreeNode): Layout {
     return placed;
   };
 
-  place(root, 0);
+  const supply = place(root, 0);
+  const placedHub = nodes.find((n) => n.node === hub);
+  if (hub && placedHub && hub.sources.length > 0) {
+    // The supply stays in the middle, or just above it for an odd number.
+    const middle = Math.floor(hub.sources.length / 2);
+    const column = hub.sources.map(
+      (node): PlacedNode => ({ node, x: MARGIN_X, y: 0, parent: placedHub }),
+    );
+    nodes.push(...column);
+    column.splice(middle, 0, supply);
+    column.forEach((n, i) => {
+      n.y = placedHub.y + (i - (column.length - 1) / 2) * ROW;
+    });
+    const above = MARGIN_Y - Math.min(...nodes.map((n) => n.y));
+    if (above > 0) for (const n of nodes) n.y += above;
+  }
+
+  for (const placed of nodes) {
+    const { parent } = placed;
+    if (!parent) continue;
+    if (parent === placedHub && placed.x < parent.x) {
+      placed.link = intoHub(placed, parent, -1);
+    } else if (placed === placedHub) {
+      placed.link = intoHub(parent, placed, 1);
+    } else {
+      const bend = parent.x + BEND;
+      placed.link = {
+        from: parent,
+        to: placed,
+        bend,
+        label: { start: bend, end: placed.x - RADIUS, y: placed.y },
+        direction: 1,
+      };
+    }
+  }
+
   return {
     nodes,
     width: MARGIN_X * 2 + depthMax * COLUMN,
-    height: MARGIN_Y * 2 + (leaves - 1) * ROW + 16,
+    height: Math.max(...nodes.map((n) => n.y)) + MARGIN_Y + 16,
+  };
+}
+
+function intoHub(from: Point, hub: Point, direction: 1 | -1): Link {
+  const bend = hub.x - BEND;
+  return {
+    from,
+    to: hub,
+    bend,
+    label: { start: from.x + RADIUS, end: bend, y: from.y },
+    direction,
   };
 }
 
@@ -75,8 +146,8 @@ export function upstreamOf(node?: PlacedNode): Set<PlacedNode> {
  * offsets stay parallel around the corners.
  */
 export function routePath(
-  from: { x: number; y: number },
-  to: { x: number; y: number },
+  from: Point,
+  to: Point,
   bend: number,
   offset = 0,
   radius = 14,

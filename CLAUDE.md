@@ -7,16 +7,19 @@ This repo is public. `README.md` documents the options and calculations; keep it
 ## Environment
 
 - Development happens in a GitHub Codespace. There is no local clone.
+- To start or resume work, run `npm start` (`dev/start.sh`). It installs packages if needed, starts Home Assistant, waits until it answers, then runs `npm run dev`. The Home Assistant user and settings are in the ignored `config/` directory, so they survive stopping the codespace but not deleting it.
 - `npm run dev` rebuilds `dist/circuit-impedance-card.js` on change. It is normally already running in another terminal.
 - `docker compose up -d` starts Home Assistant on port 8123. The test dashboard is **Impedance dev**, defined in `dev/dashboard.yaml`.
 - `dist/` is mounted into the container, so a rebuild plus a page reload shows the change. `dev/loader.js` avoids the browser cache, because Home Assistant lets browsers keep `/local` files for 31 days.
 - After changing `compose.yaml` or `dev/configuration.yaml`, run `docker compose up -d --force-recreate`.
+- `dev/simulator.yaml` is a simulated house for the test dashboard: loads, solar, battery mode, grid connection and an offline meter. Keep its sums balanced: house = grid + battery + solar.
 - `npm test` runs the calculation and link route tests. `npm run build` type-checks and bundles.
 - `npm run build` fails while `npm run dev` is running, because Vite allows one build at a time. Do not stop the watcher. Check with `npx tsc --noEmit && npx vite build --bypass-lock --outDir <folder outside the repo>`.
 
 ## Code
 
 - `src/model.ts`: validation and all electrical calculations. No rendering.
+- `src/live.ts`: load, flow direction and routes from live sensors. No rendering.
 - `src/layout.ts`: tree layout, left to right, one row per leaf, and the rounded link routes.
 - `src/circuit-impedance-card.ts`: Lit element, SVG rendering and details panel.
 - `src/types.ts`: config and tree types.
@@ -45,7 +48,7 @@ This repo is public. `README.md` documents the options and calculations; keep it
 - The layout is a fixed tree, not force-directed, so nodes stay in the same place between loads.
 - Circuits, sensors and optional cable data are set up visually, in the integration's dialogs. The card also accepts circuits in YAML, using the same field names, and must work without the integration.
 - The card is mainly for live data, as current as the sensors allow (owner, 2026-12-26). Mark old readings.
-- An installation can have several sources: grid, solar and battery, with separate inverters (owner, 2026-12-26). Grid and battery flow both ways, and what the battery feeds in a power cut is configurable. Never treat grid import as house load, and never apply grid Zs figures when running disconnected from the grid. The proposed design is in [docs/strategy.md](docs/strategy.md).
+- An installation can have several sources: grid, solar and battery, with separate inverters (owner, 2026-12-26). Grid and battery flow both ways, and what the battery feeds in a power cut is configurable. Never treat grid import as house load, and never apply grid Zs figures when running disconnected from the grid. Then Zs comes from the backup source, with a status only if its `fault_current` is known. The proposed design is in [docs/strategy.md](docs/strategy.md).
 - Link width shows the value of the current view, not the cable size.
 - Cable length and conductor size (CSA) are both optional. The rules for inferring them are in [docs/strategy.md](docs/strategy.md).
 - Impedance, Load and Voltage are views of the same tree in one pane, switched with a selector (decided 2026-12-26).
@@ -71,7 +74,7 @@ Monitoring resistance over time and alerting when it drifts is a core purpose, b
 
 ## Status
 
-v0.1.0, not yet released. The Impedance view is built. The owner has viewed it in Home Assistant.
+v0.1.0, not yet released. The Impedance and Load views are built, with sources and live sensors.
 
 ## Next
 
@@ -80,6 +83,6 @@ Follow "Order of work" in [docs/strategy.md](docs/strategy.md).
 ## Publishing
 
 - This describes the card as it is now. When the integration is added, the HACS type becomes Integration and the release must package the built card inside it. See [docs/sensors.md](docs/sensors.md).
-- HACS needs a public repo with a description, topics and a published GitHub release. The `hacs` CI job fails until those exist.
+- HACS needs a public repo with a description, topics and a published GitHub release. The `hacs` CI job is switched off with `if: false` until then (owner decision, 2026-12-26).
 - Publishing a release triggers `.github/workflows/release.yml`, which attaches the built JS. `dist/` output is not committed.
 - Test the release as a HACS custom repository before submitting it to `hacs/default`.

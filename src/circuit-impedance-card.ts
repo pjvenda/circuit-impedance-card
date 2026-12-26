@@ -1,5 +1,6 @@
 import { LitElement, css, html, nothing, svg } from "lit";
 import {
+  RADIUS,
   layoutTree,
   linkWidth,
   routePath,
@@ -7,15 +8,43 @@ import {
   type Layout,
   type PlacedNode,
 } from "./layout";
-import { MEASURED_LIMIT_FACTOR, buildTree } from "./model";
-import type { CardConfig, NodeConfig, TreeNode } from "./types";
+import {
+  configuredEntities,
+  feedingLinks,
+  readLive,
+  unprobedLinks,
+  type Live,
+  type LiveNode,
+  type States,
+} from "./live";
+import {
+  MEASURED_LIMIT_FACTOR,
+  buildTree,
+  islandResults,
+  type IslandResult,
+} from "./model";
+import type { CardConfig, NodeConfig, Status, TreeNode, View } from "./types";
 
 const CARD_TYPE = "circuit-impedance-card";
-const RADIUS = 30;
-/** Distance from a node's centre to where its outgoing links turn */
-const BEND = RADIUS + 24;
+const VIEW_NAMES: Record<View, string> = { impedance: "Impedance", load: "Load" };
+/** Links are drawn against at least this many amps, so an idle house looks idle */
+const MIN_SCALE_AMPS = 10;
+/** Seconds for a dot to move one step. Fixed values avoid jumps on small changes. */
+const DOT_SECONDS = [0.4, 0.6, 0.8, 1.2, 1.6, 2.4, 3.2, 4.8, 6.4, 9];
+const DOT_STEP = 24;
 
 const ohms = (value: number) => `${value.toFixed(2)} Ω`;
+const watts = (value: number) =>
+  Math.abs(value) < 1000
+    ? `${Math.round(Math.abs(value))} W`
+    : `${(Math.abs(value) / 1000).toFixed(1)} kW`;
+const amps = (value: number) => `${value.toFixed(1)} A`;
+const age = (seconds: number) =>
+  seconds < 60
+    ? `${Math.max(0, Math.round(seconds))} s ago`
+    : seconds < 3600
+      ? `${Math.round(seconds / 60)} min ago`
+      : `${Math.round(seconds / 3600)} h ago`;
 const truncate = (text: string, max: number) =>
   text.length > max ? `${text.slice(0, max - 1)}…` : text;
 
@@ -27,10 +56,44 @@ const STATUS_TEXT = {
 } as const;
 
 /** Links share a route near their parent, so the most serious is drawn last */
-const DRAW_ORDER = { none: 0, ok: 1, warn: 2, over: 3 } as const;
+const DRAW_ORDER = { none: 0, flow: 1, ok: 2, warn: 3, over: 4 } as const;
+
+/** What a view shows for one node and its link */
+interface NodeView {
+  value: string;
+  sub?: string;
+  /** Share of the limit, drawn as an arc */
+  ratio?: number;
+  status: Status | "flow";
+  badge?: string;
+  /** Accessible description, without the name */
+  description: string;
+  size: number;
+  top?: string;
+  bottom?: string;
+  /** Amps along the link, for moving dots. Positive runs away from the parent. */
+  flow?: number;
+  faded?: boolean;
+  /** Nothing confirms the link, so no impedance is shown on it */
+  unprobed?: boolean;
+}
 
 /** Shown as a badge, so that status does not depend on colour alone */
-const STATUS_MARK = { ok: "", warn: "!", over: "✕", none: "" } as const;
+const STATUS_MARK = { ok: "", warn: "!", over: "✕", none: "", flow: "" } as const;
+
+const ISLAND_STATUS_TEXT = {
+  ok: "Enough fault current to trip",
+  warn: "Barely enough fault current to trip",
+  over: "Not enough fault current to trip",
+  none: "Tripping not checked",
+} as const;
+
+const LOAD_STATUS_TEXT = {
+  ok: "Within device rating",
+  warn: "Close to device rating",
+  over: "Over device rating",
+  none: "No rating set",
+} as const;
 
 function cableText(config?: NodeConfig): string | undefined {
   if (config?.r1_r2 !== undefined) return "R1+R2 entered";
@@ -39,19 +102,41 @@ function cableText(config?: NodeConfig): string | undefined {
   return `${cable.live}/${cable.cpc} mm² · ${cable.length} m${cable.ring ? " ring" : ""}`;
 }
 
+/** Protection and cable of a link */
+const linkText = (node: TreeNode): string | undefined =>
+  [node.config?.protection && node.protectionLabel, cableText(node.config)]
+    .filter(Boolean)
+    .join(" · ") || undefined;
+
+/** What a source or the grid is doing, from the sign of its flow */
+function flowWord(node: TreeNode, flow: number): string {
+  if (Math.abs(flow) < 1) return "idle";
+  if (!node.source) return flow > 0 ? "import" : "export";
+  if (node.source.type === "battery") return flow > 0 ? "discharge" : "charge";
+  return flow > 0 ? "supply" : "draw";
+}
+
 class CircuitImpedanceCard extends LitElement {
   static properties = {
+    hass: { attribute: false },
     _config: { state: true },
     _selected: { state: true },
+    _view: { state: true },
   };
 
+  /** Set by Home Assistant on every state change */
+  declare hass?: { states: States };
   declare _config?: CardConfig;
   declare _selected?: string;
+  declare _view: View;
+  private _tree?: TreeNode;
   private _layout?: Layout;
+  private _entities: string[] = [];
+  private _live?: Live;
+  /** Results by node while the grid is off */
+  private _island = new Map<string, IslandResult>();
+  private _views = new Map<string, NodeView>();
   private _maxLink = 0;
-
-  /** Set by Home Assistant on every state change. Not reactive until live sensors are added. */
-  hass?: unknown;
 
   static getStubConfig(): Omit<CardConfig, "type"> {
     return {
@@ -78,10 +163,194 @@ class CircuitImpedanceCard extends LitElement {
 
   setConfig(config: CardConfig): void {
     // Throws on invalid config; Home Assistant shows the message in an error card.
-    this._layout = layoutTree(buildTree(config));
-    this._maxLink = Math.max(...this._layout.nodes.map((n) => n.node.linkHot));
+    this._tree = buildTree(config);
+    this._layout = layoutTree(this._tree);
+    this._entities = configuredEntities(config);
+    this._view =
+      config.default_view ?? (this._entities.length > 0 ? "load" : "impedance");
     this._config = config;
     this._selected = undefined;
+  }
+
+  /** Most state changes in Home Assistant do not concern this card */
+  shouldUpdate(changed: Map<string, unknown>): boolean {
+    if (changed.size !== 1 || !changed.has("hass")) return true;
+    const old = changed.get("hass") as { states: States } | undefined;
+    return this._entities.some(
+      (id) => old?.states[id] !== this.hass?.states[id],
+    );
+  }
+
+  willUpdate(): void {
+    if (!this._config || !this._tree || !this._layout) return;
+    this._live =
+      this._entities.length > 0
+        ? readLive(this._tree, this._config, this.hass?.states ?? {}, Date.now())
+        : undefined;
+    this._island = this._live?.gridOff
+      ? islandResults(this._tree, this._config)
+      : new Map();
+    this._views = new Map(
+      this._layout.nodes.map(({ node }) => [
+        node.id,
+        this._view === "load" ? this._loadView(node) : this._impedanceView(node),
+      ]),
+    );
+    if (this._view === "impedance" && this._live) {
+      for (const id of unprobedLinks(this._tree, this._live)) {
+        const view = this._views.get(id)!;
+        this._views.set(id, { ...view, size: 0, top: undefined, unprobed: true });
+      }
+    }
+    const largest = Math.max(...[...this._views.values()].map((v) => v.size));
+    this._maxLink =
+      this._view === "load" ? Math.max(largest, MIN_SCALE_AMPS) : largest;
+  }
+
+  private _impedanceView(node: TreeNode): NodeView {
+    const fault = this._voltageFault(node);
+    if (fault) {
+      return {
+        value: "–",
+        sub: fault.short,
+        status: "none",
+        description: fault.text,
+        size: 0,
+        bottom: linkText(node),
+      };
+    }
+    if (this._live?.gridOff) return this._islandView(node);
+    const isMeasured = node.measured !== undefined;
+    const value = node.measured ?? node.zsHot;
+    const { ratio, status } = node;
+    const percent = ratio === undefined ? undefined : `${Math.round(ratio * 100)}%`;
+    const quantity = !node.config
+      ? "Ze"
+      : isMeasured
+        ? "measured Zs"
+        : "estimated Zs";
+    return {
+      value: value.toFixed(2),
+      sub: percent,
+      ratio,
+      status,
+      badge: isMeasured ? "M" : undefined,
+      description: [
+        `${quantity} ${ohms(value)}`,
+        node.config && STATUS_TEXT[status],
+        percent && `${percent} of limit`,
+      ]
+        .filter(Boolean)
+        .join(", "),
+      size: node.linkHot,
+      top: node.linkCold > 0 ? `+${ohms(node.linkHot)}` : undefined,
+      bottom: linkText(node),
+    };
+  }
+
+  /** Why Zs is not shown for a node whose voltage sensor has failed */
+  private _voltageFault(node: TreeNode): { short: string; text: string } | undefined {
+    switch (this._live?.nodes.get(node.id)?.voltage) {
+      case "missing":
+        return { short: "no reading", text: "No voltage reading, so Zs is not shown" };
+      case "dead":
+        return { short: "no voltage", text: "No voltage here, so Zs is not shown" };
+      default:
+        return undefined;
+    }
+  }
+
+  /** Grid figures and test results do not apply while a source runs alone */
+  private _islandView(node: TreeNode): NodeView {
+    const common = {
+      size: node.linkHot,
+      top: node.linkCold > 0 ? `+${ohms(node.linkHot)}` : undefined,
+      bottom: linkText(node),
+    };
+    if (!node.config) {
+      return { ...common, value: "Off", sub: "grid", status: "none", description: "Grid disconnected", faded: true };
+    }
+    const result = this._island.get(node.id);
+    if (!result) {
+      return { ...common, value: "–", sub: "no backup", status: "none", description: "No backup supply", faded: true };
+    }
+    const { zs, ratio, status } = result;
+    const percent = ratio === undefined ? undefined : `${Math.round(ratio * 100)}%`;
+    return {
+      ...common,
+      value: zs.toFixed(2),
+      sub: percent,
+      ratio,
+      status,
+      description: [
+        `estimated Zs from ${result.source.name} ${ohms(zs)}`,
+        ISLAND_STATUS_TEXT[status],
+      ].join(", "),
+    };
+  }
+
+  private _loadView(node: TreeNode): NodeView {
+    const live = this._live?.nodes.get(node.id);
+    const { flow, load } = live ?? {};
+    const bottom = linkText(node);
+    const base = { status: "none", size: 0, bottom } as const;
+    const isGrid = !node.config;
+    if (isGrid && this._live?.gridOff) {
+      return { ...base, value: "Off", sub: "grid", description: "Grid disconnected", faded: true };
+    }
+    if (live && !live.supplied) {
+      return { ...base, value: "–", sub: "no supply", description: "No supply", faded: true };
+    }
+    const prefix = live?.partial ? "≥" : live?.measured ? "" : "≈";
+    const linkFlow = flow === undefined ? undefined : `${prefix}${watts(flow)}`;
+    const current = live?.amps;
+    const common = {
+      size: current ?? 0,
+      top: linkFlow,
+      bottom,
+      flow:
+        flow === undefined || current === undefined
+          ? undefined
+          : Math.sign(flow) * current * (node.source ? -1 : 1),
+      faded: live?.stale,
+    };
+    const old = live?.stale ? ", old reading" : "";
+
+    if (isGrid || node.source) {
+      if (flow === undefined) {
+        return { ...base, value: "–", sub: "no reading", description: "No reading" };
+      }
+      const word = flowWord(node, flow);
+      return {
+        ...common,
+        value: linkFlow!,
+        sub: word,
+        ratio: live!.ratio,
+        status: live!.ratio === undefined ? "flow" : live!.status,
+        description: `${word}, ${linkFlow}${old}`,
+      };
+    }
+    // Where sources join, the link does not carry the whole load.
+    const showsPower = node.sources.length > 0 || node.rating === undefined;
+    if (showsPower ? load === undefined : current === undefined) {
+      return { ...base, ...common, status: "none", value: "–", sub: "no reading", description: "No reading" };
+    }
+    const value = showsPower
+      ? `${prefix}${watts(load!)}`
+      : `${prefix}${amps(current!)}`;
+    const sub = live!.settling
+      ? "updating"
+      : showsPower
+        ? "used"
+        : `of ${node.rating} A`;
+    return {
+      ...common,
+      value,
+      sub,
+      ratio: live!.ratio,
+      status: live!.ratio === undefined ? "flow" : live!.status,
+      description: `${value} ${sub}, ${LOAD_STATUS_TEXT[live!.status]}${old}`,
+    };
   }
 
   getCardSize(): number {
@@ -104,25 +373,33 @@ class CircuitImpedanceCard extends LitElement {
   }
 
   render() {
-    if (!this._config || !this._layout) return nothing;
+    if (!this._config || !this._layout || !this._tree) return nothing;
     const { nodes, width, height } = this._layout;
     const placed = nodes.find((n) => n.node.id === this._selected);
     const selected = placed?.node;
-    const route = upstreamOf(placed);
+    const route = this._route(placed);
     // Where routes overlap, a click selects the circuit that turns off first.
-    const reach = (n: PlacedNode) => Math.abs(n.y - (n.parent?.y ?? n.y));
+    const reach = ({ link }: PlacedNode) =>
+      link ? Math.abs(link.from.y - link.to.y) : 0;
     const byReach = [...nodes].sort((a, b) => reach(b) - reach(a));
-    const links = [...nodes].sort(
-      (a, b) => DRAW_ORDER[a.node.status] - DRAW_ORDER[b.node.status],
-    );
+    const order = (n: PlacedNode) => DRAW_ORDER[this._viewOf(n).status];
+    const links = [...nodes].sort((a, b) => order(a) - order(b));
     return html`
       <ha-card .header=${this._config.title}>
+        ${this._entities.length > 0 ? this._renderSelector() : nothing}
+        ${
+          this._live?.gridOff
+            ? html`<p class="notice" role="status">
+                Grid disconnected. ${this._view === "impedance" ? this._islandNotice() : nothing}
+              </p>`
+            : nothing
+        }
         <div class="scroll">
           <svg
             viewBox="0 0 ${width} ${height}"
             style="min-width:${width * 0.8}px;max-width:${width * 1.4}px"
             role="group"
-            aria-label="Circuit impedance tree"
+            aria-label="Circuit ${VIEW_NAMES[this._view].toLowerCase()} tree"
           >
             ${links.filter((n) => !route.has(n)).map((n) => this._renderLink(n))}
             ${[...route].map((n) => this._renderHighlight(n))}
@@ -141,59 +418,123 @@ class CircuitImpedanceCard extends LitElement {
               </div>`
             : nothing
         }
-        ${selected ? this._renderDetails(selected, [...route].reverse()) : nothing}
+        ${
+          !selected
+            ? nothing
+            : this._view === "load"
+              ? this._renderLoadDetails(selected, route)
+              : this._voltageFault(selected)
+                ? this._renderFaultDetails(selected)
+                : this._live?.gridOff
+                ? this._renderIslandDetails(selected)
+                : this._renderDetails(selected, [...upstreamOf(placed)].reverse())
+        }
       </ha-card>
     `;
   }
 
+  private _viewOf({ node }: PlacedNode): NodeView {
+    return this._views.get(node.id)!;
+  }
+
+  /** Links to highlight: back to the grid, or to every source now supplying */
+  private _route(placed?: PlacedNode): Set<PlacedNode> {
+    if (!placed || !this._live) return upstreamOf(placed);
+    if (this._view !== "load" && !this._live.gridOff) return upstreamOf(placed);
+    const ids =
+      this._view === "load"
+        ? feedingLinks(this._tree!, placed.node.id, this._live)
+        : new Set(this._island.get(placed.node.id)?.route.map((s) => s.link));
+    return new Set(this._layout!.nodes.filter((n) => ids.has(n.node.id)));
+  }
+
+  private _islandNotice(): string {
+    const sources = [...new Set([...this._island.values()].map((r) => r.source))];
+    if (sources.length === 0) return "No source is set to provide backup.";
+    const names = sources.map((s) => s.name).join(" and ");
+    const unknown = sources.filter((s) => s.source?.fault_current === undefined);
+    return (
+      `Zs is worked out from ${names}.` +
+      (unknown.length > 0
+        ? ` Set fault_current for ${unknown.map((s) => s.name).join(" and ")} to check whether breakers would trip.`
+        : " Percentages show the current a breaker needs against what is available.")
+    );
+  }
+
+  private _renderSelector() {
+    return html`
+      <div class="views" role="group" aria-label="View">
+        ${(Object.keys(VIEW_NAMES) as View[]).map(
+          (view) => html`<button
+            type="button"
+            aria-pressed=${this._view === view ? "true" : "false"}
+            @click=${() => (this._view = view)}
+          >
+            ${VIEW_NAMES[view]}
+          </button>`,
+        )}
+      </div>
+    `;
+  }
+
   /** Stroke width of a link, and how far each leg of a ring sits from its centre */
-  private _linkSize({ node }: PlacedNode): { width: number; offset: number } {
-    const width = linkWidth(node.linkHot, this._maxLink);
-    if (!node.config?.cable?.ring) return { width, offset: 0 };
+  private _linkSize(placed: PlacedNode): { width: number; offset: number } {
+    const width = linkWidth(this._viewOf(placed).size, this._maxLink);
+    if (!placed.node.config?.cable?.ring) return { width, offset: 0 };
     const leg = Math.max(1.5, width / 2);
     return { width: leg, offset: leg / 2 + 1.5 };
   }
 
   /** Thin outline along a link on the selected route */
   private _renderHighlight(placed: PlacedNode) {
-    const { parent } = placed;
-    if (!parent) return nothing;
+    const { link } = placed;
+    if (!link) return nothing;
     const { width, offset } = this._linkSize(placed);
     return svg`<path
       class="highlight"
       stroke-width=${width + 2 * offset + 5}
-      d=${routePath(parent, placed, parent.x + BEND)}
+      d=${routePath(link.from, link.to, link.bend)}
     ></path>`;
   }
 
   private _renderLink(placed: PlacedNode) {
-    const { node, x, y, parent } = placed;
-    if (!parent) return nothing;
+    const { link } = placed;
+    if (!link) return nothing;
+    // The link from the supply belongs to the circuit, which may still be fed.
+    const isOff = this._live?.gridOff && placed.parent?.node === this._tree;
+    const view: NodeView = isOff
+      ? { ...this._viewOf(placed), status: "none", top: undefined, flow: 0, faded: true }
+      : this._viewOf(placed);
+    const linkStatus = view.unprobed ? "none unprobed" : view.status;
     const { width, offset } = this._linkSize(placed);
-    const bend = parent.x + BEND;
-    const labelX = (bend + x - RADIUS) / 2;
-    const text = [
-      node.config?.protection && node.protectionLabel,
-      cableText(node.config),
-    ]
-      .filter(Boolean)
-      .join(" · ");
+    const labelX = (link.label.start + link.label.end) / 2;
+    const { y } = link.label;
     // A ring final has two legs. Nodes are drawn on top and hide the ends.
     const offsets = offset ? [-offset, offset] : [0];
+    const flow = (view.flow ?? 0) * link.direction;
+    const seconds = DOT_STEP / Math.abs(flow) / 3;
+    const step = DOT_SECONDS.find((s) => s >= seconds) ?? DOT_SECONDS[DOT_SECONDS.length - 1];
     return svg`
-      ${offsets.map(
-        (o) => svg`<path
-          class="link ${node.status}"
-          stroke-width=${width}
-          d=${routePath(parent, { x, y }, bend, o)}
-        ></path>`,
-      )}
-      ${
-        node.linkCold > 0
-          ? svg`<text class="label strong" x=${labelX} y=${y - 11}>+${ohms(node.linkHot)}</text>`
-          : nothing
-      }
-      ${text ? svg`<text class="label" x=${labelX} y=${y + 19}>${text}</text>` : nothing}
+      <g class=${view.faded ? "faded" : ""}>
+        ${offsets.map((o) => {
+          const d = routePath(link.from, link.to, link.bend, o);
+          return svg`
+            <path class="link ${linkStatus}" stroke-width=${width} d=${d}></path>
+            ${
+              Math.abs(flow) < 0.05
+                ? nothing
+                : svg`<path
+                    class="dots ${view.status} ${flow < 0 ? "back" : ""}"
+                    stroke-width=${width + 4}
+                    style="animation-duration:${step}s"
+                    d=${d}
+                  ></path>`
+            }
+          `;
+        })}
+        ${view.top ? svg`<text class="label strong" x=${labelX} y=${y - 11}>${view.top}</text>` : nothing}
+        ${view.bottom ? svg`<text class="label" x=${labelX} y=${y + 19}>${view.bottom}</text>` : nothing}
+      </g>
     `;
   }
 
@@ -202,18 +543,25 @@ class CircuitImpedanceCard extends LitElement {
    * link feeds. Keyboard users reach the same details through the node.
    */
   private _renderLinkTarget(placed: PlacedNode) {
-    const { node, x, y, parent } = placed;
-    if (!parent) return nothing;
+    const { node, parent, link } = placed;
+    if (!parent || !link) return nothing;
     const { width, offset } = this._linkSize(placed);
-    const bend = parent.x + BEND;
-    const d = routePath(parent, placed, bend);
+    const { start, end, y } = link.label;
     const ring = node.config?.cable?.ring ? ", ring final (two cable legs)" : "";
+    const d = routePath(link.from, link.to, link.bend);
+    const { top, unprobed } = this._viewOf(placed);
+    const what =
+      this._view === "load"
+        ? (top ?? "no reading")
+        : unprobed
+          ? "no voltage reading at the far end, so impedance is not shown"
+          : `adds ${ohms(node.linkHot)}`;
     return svg`
       <g class="target" aria-hidden="true" @click=${() => this._select(node.id)}>
-        <title>${parent.node.name} to ${node.name}: adds ${ohms(node.linkHot)}${ring}</title>
+        <title>${parent.node.name} to ${node.name}: ${what}${ring}</title>
         <path class="hover" stroke-width=${width + 2 * offset + 5} d=${d}></path>
         <path class="hit" stroke-width="16" d=${d}></path>
-        <rect class="hit" x=${bend + 8} y=${y - 25} width=${x - RADIUS - bend - 8} height="50"></rect>
+        <rect class="hit" x=${start + 8} y=${y - 25} width=${Math.max(0, end - start - 8)} height="50"></rect>
       </g>
     `;
   }
@@ -225,40 +573,27 @@ class CircuitImpedanceCard extends LitElement {
     `;
   }
 
-  private _renderNode({ node, x, y }: PlacedNode) {
-    const isMeasured = node.measured !== undefined;
-    const value = node.measured ?? node.zsHot;
-    const percent =
-      node.ratio === undefined ? undefined : `${Math.round(node.ratio * 100)}%`;
-    const quantity = !node.config
-      ? "Ze"
-      : isMeasured
-        ? "measured Zs"
-        : "estimated Zs";
-    const label = [
-      node.name,
-      `${quantity} ${ohms(value)}`,
-      node.config && STATUS_TEXT[node.status],
-      percent && `${percent} of limit`,
-    ]
-      .filter(Boolean)
-      .join(", ");
-    const mark = STATUS_MARK[node.status];
+  private _renderNode(placed: PlacedNode) {
+    const { node, x, y } = placed;
+    const view = this._viewOf(placed);
+    const label = `${node.name}, ${view.description}`;
+    const mark = STATUS_MARK[view.status];
     const offset = RADIUS * 0.75;
+    const isSelected = node.id === this._selected;
     return svg`
       <g
-        class="node ${node.status} ${node.id === this._selected ? "selected" : ""}"
+        class="node ${view.status} ${isSelected ? "selected" : ""} ${view.faded ? "faded" : ""}"
         role="button"
         tabindex="0"
         aria-label=${label}
-        aria-pressed=${node.id === this._selected ? "true" : "false"}
+        aria-pressed=${isSelected ? "true" : "false"}
         @click=${() => this._select(node.id)}
         @keydown=${(e: KeyboardEvent) => this._onKey(e, node.id)}
       >
         <title>${label}</title>
-        <circle class="ring ${node.ratio === undefined ? "" : "track"}" cx=${x} cy=${y} r=${RADIUS}></circle>
+        <circle class="ring ${view.ratio === undefined ? "" : "track"}" cx=${x} cy=${y} r=${RADIUS}></circle>
         ${
-          node.ratio === undefined
+          view.ratio === undefined
             ? nothing
             : svg`<circle
                 class="ring arc"
@@ -266,36 +601,186 @@ class CircuitImpedanceCard extends LitElement {
                 cy=${y}
                 r=${RADIUS}
                 pathLength="100"
-                stroke-dasharray="${Math.min(100, node.ratio * 100)} 100"
+                stroke-dasharray="${Math.min(100, view.ratio * 100)} 100"
                 transform="rotate(-90 ${x} ${y})"
               ></circle>`
         }
-        <text class="value" x=${x} y=${percent ? y + 1 : y + 5}>${value.toFixed(2)}</text>
-        ${percent ? svg`<text class="percent" x=${x} y=${y + 15}>${percent}</text>` : nothing}
-        ${isMeasured ? this._renderBadge(x - offset, y - offset, "measured", "M") : nothing}
+        <text class="value ${view.value.length > 5 ? "long" : ""}" x=${x} y=${view.sub ? y + 1 : y + 5}>${view.value}</text>
+        ${view.sub ? svg`<text class="percent ${view.sub.length > 8 ? "small" : ""}" x=${x} y=${y + 14}>${view.sub}</text>` : nothing}
+        ${view.badge ? this._renderBadge(x - offset, y - offset, "measured", view.badge) : nothing}
         ${mark ? this._renderBadge(x + offset, y - offset, "status", mark) : nothing}
         <text class="name" x=${x} y=${y + RADIUS + 19}>${truncate(node.name, 24)}</text>
       </g>
     `;
   }
 
+  private _renderLoadDetails(node: TreeNode, route: Set<PlacedNode>) {
+    const live: LiveNode | undefined = this._live?.nodes.get(node.id);
+    const rows: [string, string][] = [];
+    const isGridOff = !node.config && this._live?.gridOff;
+    const isCircuit = node.config && !node.source;
+    if (isGridOff) rows.push(["Status", "Disconnected"]);
+    else if (live && !live.supplied) rows.push(["Status", "No supply while the grid is off"]);
+    else if (live?.flow === undefined && live?.load === undefined) {
+      rows.push(["Status", "No reading"]);
+    } else {
+      const prefix = live.partial ? "At least " : "";
+      if (live.settling) rows.push(["Status", "Updating: readings do not agree yet"]);
+      else if (live.ratio !== undefined) rows.push(["Status", LOAD_STATUS_TEXT[live.status]]);
+      if (live.flow !== undefined) {
+        const word = isCircuit
+          ? live.flow < 0
+            ? " (feeding back)"
+            : ""
+          : ` (${flowWord(node, live.flow)})`;
+        rows.push(["Power in its cable", `${prefix}${watts(live.flow)}${word}`]);
+      }
+      if (node.sources.length > 0 && live.load !== undefined) {
+        rows.push(["Total used here and below", `${prefix}${watts(live.load)}`]);
+      }
+      if (live.amps !== undefined) rows.push(["Current", `${prefix}${amps(live.amps)}`]);
+      if (live.ratio !== undefined) {
+        rows.push([
+          `Share of rating (${node.protectionLabel})`,
+          `${Math.round(live.ratio * 100)}%`,
+        ]);
+      }
+      if (live.remainder !== undefined) {
+        rows.push(["Used here or not metered", watts(live.remainder)]);
+      }
+      rows.push([
+        "From",
+        live.measured
+          ? "Sensor"
+          : live.partial
+            ? "Circuits below, some without a reading"
+            : "Sum of the circuits below",
+      ]);
+    }
+    if (live?.volts !== undefined) rows.push(["Voltage, measured", `${live.volts.toFixed(1)} V`]);
+    if (live?.updated !== undefined && !isGridOff) {
+      rows.push([
+        live.stale ? "Last change (old reading)" : "Last change",
+        age((Date.now() - live.updated) / 1000),
+      ]);
+    }
+    const cable = cableText(node.config);
+    if (cable) rows.push(["Cable", cable]);
+
+    // Circuits that feed back also appear on the route, but are not sources.
+    const suppliers = [...route]
+      .filter((n) => n.node.source || n.parent?.node === this._tree)
+      .map((n) => (n.node.source ? n.node : this._tree!))
+      .filter((n) => n.id !== node.id);
+    return html`
+      <div class="details">
+        <h3>${node.name}</h3>
+        ${this._renderRows(rows)}
+        ${
+          isCircuit && live?.supplied && suppliers.length > 0
+            ? html`<h4>Supplying now</h4>
+                ${this._renderRows(
+                  suppliers.map((s) => [s.name, this._views.get(s.id)?.value ?? "–"]),
+                )}`
+            : nothing
+        }
+        ${
+          isCircuit && suppliers.length > 1
+            ? html`<p>Power from several sources mixes, so it cannot be traced to one of them.</p>`
+            : nothing
+        }
+      </div>
+    `;
+  }
+
+  private _renderRows(rows: [string, string][]) {
+    return html`<dl>
+      ${rows.map(([k, v]) => html`<div><dt>${k}</dt><dd>${v}</dd></div>`)}
+    </dl>`;
+  }
+
+  private _renderFaultDetails(node: TreeNode) {
+    const rows: [string, string][] = [["Status", this._voltageFault(node)!.text]];
+    const cable = cableText(node.config);
+    if (cable) rows.push(["Cable", cable]);
+    return html`<div class="details">
+      <h3>${node.name}</h3>
+      ${this._renderRows(rows)}
+    </div>`;
+  }
+
+  private _renderIslandDetails(node: TreeNode) {
+    const result = this._island.get(node.id);
+    if (!result) {
+      const text = node.config ? "No backup supply" : "Disconnected";
+      return html`<div class="details">
+        <h3>${node.name}</h3>
+        ${this._renderRows([["Status", text]])}
+      </div>`;
+    }
+    const { source, needed, available } = result;
+    const rows: [string, string][] = [];
+    if (needed !== undefined) rows.push(["Status", ISLAND_STATUS_TEXT[result.status]]);
+    rows.push([`Calculated Zs from ${source.name}`, ohms(result.zs)]);
+    if (needed !== undefined) {
+      rows.push([`Current needed to trip (${node.protectionLabel})`, `${needed.toFixed(needed < 10 ? 2 : 0)} A`]);
+      rows.push([
+        `Fault current available from ${source.name}`,
+        available === undefined ? "Not set" : `${available.toFixed(0)} A`,
+      ]);
+    }
+    let running = 0;
+    return html`
+      <div class="details">
+        <h3>${node.name}</h3>
+        ${this._renderRows(rows)}
+        ${this._renderSteps(
+          `Route from ${source.name}, estimated at operating temperature`,
+          result.route.map((step, i) => {
+            running += step.adds;
+            return {
+              name: step.node.name,
+              adds: i === 0 ? "Source" : step.adds > 0 ? `+${ohms(step.adds)}` : "–",
+              zs: ohms(running),
+            };
+          }),
+        )}
+        <p>Estimate only, for running without the grid. Test results taken on the grid are not used. Not a substitute for inspection and testing.</p>
+      </div>
+    `;
+  }
+
   /** What each step from the supply adds to the selected node's Zs */
   private _renderRoute(route: PlacedNode[]) {
+    return this._renderSteps(
+      "Route from the supply, estimated at operating temperature",
+      route.map(({ node }) => ({
+        name: node.name,
+        cable: cableText(node.config),
+        adds: !node.config ? "Ze" : node.linkHot > 0 ? `+${ohms(node.linkHot)}` : "–",
+        zs: ohms(node.zsHot),
+      })),
+    );
+  }
+
+  private _renderSteps(
+    caption: string,
+    steps: { name: string; cable?: string; adds: string; zs: string }[],
+  ) {
     return html`
       <table>
-        <caption>Route from the supply, estimated at operating temperature</caption>
+        <caption>${caption}</caption>
         <thead>
           <tr><th>Point</th><th>Adds</th><th>Zs</th></tr>
         </thead>
         <tbody>
-          ${route.map(({ node }) => {
-            const cable = cableText(node.config);
-            return html`<tr>
-              <td>${node.name}${cable ? html`<small>${cable}</small>` : nothing}</td>
-              <td>${!node.config ? "Ze" : node.linkHot > 0 ? `+${ohms(node.linkHot)}` : "–"}</td>
-              <td>${ohms(node.zsHot)}</td>
-            </tr>`;
-          })}
+          ${steps.map(
+            ({ name, cable, adds, zs }) => html`<tr>
+              <td>${name}${cable ? html`<small>${cable}</small>` : nothing}</td>
+              <td>${adds}</td>
+              <td>${zs}</td>
+            </tr>`,
+          )}
         </tbody>
       </table>
     `;
@@ -340,9 +825,7 @@ class CircuitImpedanceCard extends LitElement {
     return html`
       <div class="details">
         <h3>${node.name}</h3>
-        <dl>
-          ${rows.map(([k, v]) => html`<div><dt>${k}</dt><dd>${v}</dd></div>`)}
-        </dl>
+        ${this._renderRows(rows)}
         ${isSupply ? nothing : this._renderRoute(route)}
         ${isSupply ? nothing : html`<p>Estimate only. Not a substitute for inspection and testing.</p>`}
       </div>
@@ -370,6 +853,71 @@ class CircuitImpedanceCard extends LitElement {
     }
     .none {
       --status: var(--secondary-text-color, #666);
+    }
+    .flow {
+      --status: var(--primary-color, #03a9f4);
+    }
+    .faded .link,
+    .faded .dots,
+    .faded text,
+    .faded .ring,
+    .faded .badge {
+      opacity: 0.45;
+    }
+    .faded .ring {
+      opacity: 1;
+      stroke-opacity: 0.45;
+    }
+    .views {
+      display: flex;
+      justify-content: flex-end;
+      gap: 6px;
+      padding: 8px 16px 0;
+    }
+    .views button {
+      padding: 5px 14px;
+      font: inherit;
+      font-size: 13px;
+      color: var(--secondary-text-color, #666);
+      background: none;
+      border: 1px solid var(--divider-color, #ddd);
+      border-radius: 16px;
+      cursor: pointer;
+    }
+    .views button[aria-pressed="true"] {
+      font-weight: 600;
+      color: var(--primary-text-color, #212121);
+      border: 2px solid var(--primary-color, #03a9f4);
+      padding: 4px 13px;
+    }
+    .notice {
+      margin: 8px 16px 0;
+      padding: 8px 12px;
+      font-size: 14px;
+      border-left: 4px solid var(--warning-color, #ffa600);
+    }
+    .dots {
+      fill: none;
+      stroke: var(--status);
+      stroke-linecap: round;
+      stroke-dasharray: 0.1 23.9;
+      animation: flow linear infinite;
+    }
+    .dots.back {
+      animation-direction: reverse;
+    }
+    @keyframes flow {
+      from {
+        stroke-dashoffset: 24;
+      }
+      to {
+        stroke-dashoffset: 0;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .dots {
+        animation: none;
+      }
     }
     .link {
       fill: none;
@@ -405,6 +953,9 @@ class CircuitImpedanceCard extends LitElement {
         var(--primary-color, #03a9f4) 50%,
         var(--card-background-color, #fff)
       );
+    }
+    .unprobed {
+      stroke-dasharray: 5 5;
     }
     .node {
       cursor: pointer;
@@ -444,6 +995,12 @@ class CircuitImpedanceCard extends LitElement {
       font-size: 15px;
       font-weight: 600;
     }
+    .percent.small {
+      font-size: 9.5px;
+    }
+    .value.long {
+      font-size: 13px;
+    }
     .badge-text {
       font-weight: 700;
     }
@@ -482,6 +1039,11 @@ class CircuitImpedanceCard extends LitElement {
     h3 {
       margin: 0 0 8px;
       font-size: 16px;
+      font-weight: 500;
+    }
+    h4 {
+      margin: 12px 0 4px;
+      font-size: 14px;
       font-weight: 500;
     }
     dl {

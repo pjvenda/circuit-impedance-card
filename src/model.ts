@@ -1,8 +1,11 @@
+import { SOURCE_TYPES, VIEWS } from "./types";
 import type {
   CableConfig,
   CardConfig,
   NodeConfig,
   ProtectionConfig,
+  SensorConfig,
+  SourceConfig,
   Status,
   TreeNode,
 } from "./types";
@@ -93,6 +96,17 @@ function statusFor(ratio: number | undefined): Status {
   return ratio > WARN_RATIO ? "warn" : "ok";
 }
 
+function checkSensors(sensors: SensorConfig, label: string): void {
+  for (const key of ["power", "current", "voltage"] as const) {
+    const value = sensors[key];
+    if (value === undefined) continue;
+    const ids: unknown[] = Array.isArray(value) ? value : [value];
+    if (!ids.length || !ids.every((id) => typeof id === "string" && id.includes("."))) {
+      throw new Error(`${label}.${key} must be an entity id or a list of them`);
+    }
+  }
+}
+
 /** Validates the config and returns the supply node with the full tree below it */
 export function buildTree(config: CardConfig): TreeNode {
   if (!config.supply) throw new Error("supply is required");
@@ -114,6 +128,15 @@ export function buildTree(config: CardConfig): TreeNode {
     if (!node?.id) throw new Error("every node needs an id");
     if (ids.has(node.id)) throw new Error(`duplicate node id: ${node.id}`);
     ids.add(node.id);
+    checkSensors(node, node.id);
+  }
+  const { power, current } = config.supply;
+  checkSensors({ power, current }, "supply");
+  if (config.default_view !== undefined && !VIEWS.includes(config.default_view)) {
+    throw new Error(`default_view must be one of: ${VIEWS.join(", ")}`);
+  }
+  if (config.stale_after !== undefined) {
+    requirePositive(config.stale_after, "stale_after");
   }
 
   const childrenOf = new Map<string | undefined, NodeConfig[]>();
@@ -124,6 +147,39 @@ export function buildTree(config: CardConfig): TreeNode {
     const siblings = childrenOf.get(node.parent) ?? [];
     siblings.push(node);
     childrenOf.set(node.parent, siblings);
+  }
+
+  const sourcesAt = new Map<string, SourceConfig[]>();
+  const sourceIds = new Set<string>();
+  for (const source of config.sources ?? []) {
+    if (!source?.id) throw new Error("every source needs an id");
+    if (ids.has(source.id) || sourceIds.has(source.id)) {
+      throw new Error(`duplicate id: ${source.id}`);
+    }
+    sourceIds.add(source.id);
+    if (source.type !== undefined && !SOURCE_TYPES.includes(source.type)) {
+      throw new Error(`${source.id}.type must be one of: ${SOURCE_TYPES.join(", ")}`);
+    }
+    const at = source.connects_to ?? childrenOf.get(undefined)?.[0]?.id;
+    if (at === undefined || !ids.has(at)) {
+      throw new Error(`${source.id}: unknown connects_to ${at}`);
+    }
+    const { backup } = source;
+    if (backup !== undefined && backup !== "all") {
+      if (!Array.isArray(backup)) {
+        throw new Error(`${source.id}.backup must be all or a list of node ids`);
+      }
+      const unknown = backup.find((id) => !ids.has(id));
+      if (unknown !== undefined) {
+        throw new Error(`${source.id}.backup: unknown node ${unknown}`);
+      }
+    }
+    checkSensors(source, source.id);
+    if (source.ze !== undefined) requireNonNegative(source.ze, `${source.id}.ze`);
+    if (source.fault_current !== undefined) {
+      requirePositive(source.fault_current, `${source.id}.fault_current`);
+    }
+    sourcesAt.set(at, [...(sourcesAt.get(at) ?? []), source]);
   }
 
   let visited = 0;
@@ -165,6 +221,7 @@ export function buildTree(config: CardConfig): TreeNode {
       name: node.name ?? node.id,
       config: node,
       children: [],
+      sources: [],
       linkCold,
       linkHot,
       zsCold: parent.zsCold + linkCold,
@@ -174,17 +231,33 @@ export function buildTree(config: CardConfig): TreeNode {
       ratio,
       status: statusFor(ratio),
       protectionLabel: protection && protectionLabel(protection),
+      rating: protection?.rating,
     };
     result.children = (childrenOf.get(node.id) ?? []).map((child) =>
       build(child, result, protection),
     );
+    // Like a circuit, a source has a cable and a Zs at its far end. It does
+    // not inherit protection, because its own device is usually separate.
+    result.sources = (sourcesAt.get(node.id) ?? []).map((source) => {
+      const {
+        connects_to: _at,
+        backup: _backup,
+        type: _type,
+        ze: _ze,
+        fault_current: _fault,
+        ...rest
+      } = source;
+      visited--;
+      return { ...build(rest, result), source };
+    });
     return result;
   };
 
   const supply: TreeNode = {
     id: "",
-    name: "Supply",
+    name: config.supply.name ?? "Supply",
     children: [],
+    sources: [],
     linkCold: 0,
     linkHot: 0,
     zsCold: ze,
@@ -200,4 +273,108 @@ export function buildTree(config: CardConfig): TreeNode {
     throw new Error("nodes contain a parent loop");
   }
   return supply;
+}
+
+export interface IslandStep {
+  node: TreeNode;
+  /** Ohms added on the way to this node, at operating temperature */
+  adds: number;
+  /** Id of the node that the link just crossed belongs to */
+  link?: string;
+}
+
+/** Loop impedance at a node when a source feeds it without the grid */
+export interface IslandResult {
+  source: TreeNode;
+  /** Ohms at operating temperature */
+  zs: number;
+  /** Amps the protective device needs to trip in time */
+  needed?: number;
+  /** Amps available, limited by the loop and by the source */
+  available?: number;
+  /** Needed current as a share of the available current */
+  ratio?: number;
+  status: Status;
+  /** From the source to the node */
+  route: IslandStep[];
+}
+
+/**
+ * Results with the grid disconnected, for every node that a source with
+ * `backup` feeds. Where several do, the worst result is kept. There is no
+ * status unless the source's fault current is known, because an inverter
+ * limits it and a low impedance alone does not show that a breaker trips.
+ */
+export function islandResults(
+  root: TreeNode,
+  config: CardConfig,
+): Map<string, IslandResult> {
+  const minVoltage = (config.supply.voltage ?? 230) * C_MIN;
+  const results = new Map<string, IslandResult>();
+  const parents = new Map<TreeNode, TreeNode>();
+  const all: TreeNode[] = [];
+  (function index(node: TreeNode) {
+    if (node !== root) all.push(node);
+    for (const next of [...node.children, ...node.sources]) {
+      parents.set(next, node);
+      index(next);
+    }
+  })(root);
+  const upTo = (node: TreeNode) => {
+    const path: TreeNode[] = [];
+    for (let n: TreeNode | undefined = node; n && n !== root; n = parents.get(n)) {
+      path.push(n);
+    }
+    return path;
+  };
+  // Links in the order crossed: up from the source, then down to the target.
+  const routeBetween = (source: TreeNode, target: TreeNode): IslandStep[] | undefined => {
+    const up = upTo(source);
+    const down = upTo(target);
+    const meet = up.find((n) => down.includes(n));
+    if (!meet) return undefined;
+    const steps: IslandStep[] = [{ node: source, adds: source.source?.ze ?? 0 }];
+    for (const n of up.slice(0, up.indexOf(meet))) {
+      steps.push({ node: parents.get(n)!, adds: n.linkHot, link: n.id });
+    }
+    for (const n of down.slice(0, down.indexOf(meet)).reverse()) {
+      steps.push({ node: n, adds: n.linkHot, link: n.id });
+    }
+    return steps;
+  };
+
+  for (const source of all) {
+    const backup = source.source?.backup;
+    if (!backup) continue;
+    for (const target of all) {
+      const covered =
+        target === source ||
+        backup === "all" ||
+        upTo(target).some((n) => backup.includes(n.id));
+      const route = covered ? routeBetween(source, target) : undefined;
+      if (!route) continue;
+      const zs = route.reduce((total, step) => total + step.adds, 0);
+      const limit = target === source ? undefined : target.limit;
+      const needed = limit === undefined ? undefined : minVoltage / limit;
+      const fault = source.source?.fault_current;
+      const available =
+        fault === undefined ? undefined : zs > 0 ? Math.min(fault, minVoltage / zs) : fault;
+      const ratio =
+        needed === undefined || available === undefined ? undefined : needed / available;
+      const old = results.get(target.id);
+      const isWorse =
+        !old ||
+        target === source ||
+        (old.source !== target &&
+          (ratio === undefined
+            ? old.ratio !== undefined || zs > old.zs
+            : old.ratio !== undefined && ratio > old.ratio));
+      if (isWorse) {
+        results.set(target.id, {
+          source, zs, needed, available, ratio, status: statusFor(ratio), route,
+        });
+      }
+    }
+  }
+  return results;
 }

@@ -6,6 +6,7 @@ services:
       - ./config:/config
       - ./dev/configuration.yaml:/config/configuration.yaml:ro
       - ./dev/dashboard.yaml:/config/dashboard.yaml:ro
+      - ./dev/simulator.yaml:/config/simulator.yaml:ro
       - ./dist:/config/www/dev:ro
       - ./dev/loader.js:/config/www/dev-loader.js:ro
     environment: ["TZ=Europe/London"]

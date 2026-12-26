@@ -17,7 +17,19 @@ export interface ProtectionConfig {
   max_zs?: number;
 }
 
-export interface NodeConfig {
+/** One entity, or several that are combined into one reading */
+export type EntityList = string | string[];
+
+export interface SensorConfig {
+  power?: EntityList;
+  current?: EntityList;
+  /** With several, the lowest reading is used */
+  voltage?: EntityList;
+  /** Reverses the sign of power and current */
+  invert?: boolean;
+}
+
+export interface NodeConfig extends SensorConfig {
   id: string;
   name?: string;
   parent?: string;
@@ -29,10 +41,51 @@ export interface NodeConfig {
   measured?: { zs?: number };
 }
 
+export const SOURCE_TYPES = ["solar", "battery", "generator", "other"] as const;
+
+/** Anything besides the grid that can feed the installation */
+export interface SourceConfig extends SensorConfig {
+  id: string;
+  name?: string;
+  type?: (typeof SOURCE_TYPES)[number];
+  /** Node it joins at. Defaults to the first node on the supply. */
+  connects_to?: string;
+  cable?: CableConfig;
+  r1_r2?: number;
+  protection?: ProtectionConfig;
+  /** Impedance of the source itself, ohms, when it runs without the grid */
+  ze?: number;
+  /**
+   * RMS amps it can keep supplying into a fault, for as long as the breaker
+   * needs. Inverters limit this, however low the loop impedance is.
+   */
+  fault_current?: number;
+  /** What it feeds when the grid is off. Each node includes those below it. */
+  backup?: "all" | string[];
+}
+
+export const VIEWS = ["impedance", "load"] as const;
+export type View = (typeof VIEWS)[number];
+
 export interface CardConfig {
   type: string;
   title?: string;
-  supply: { ze: number; voltage?: number };
+  supply: {
+    ze: number;
+    /** Nominal voltage to earth */
+    voltage?: number;
+    name?: string;
+    /** Grid power. Positive is import. */
+    power?: EntityList;
+    current?: EntityList;
+    invert?: boolean;
+  };
+  /** Entity that is off when the grid is disconnected */
+  grid_status?: string;
+  sources?: SourceConfig[];
+  default_view?: View;
+  /** Seconds after which a reading is marked as old */
+  stale_after?: number;
   /** Conductor resistance multiplier from 20 °C to operating temperature */
   temperature_factor?: number;
   nodes: NodeConfig[];
@@ -44,7 +97,11 @@ export interface TreeNode {
   id: string;
   name: string;
   config?: NodeConfig;
+  /** Set for solar, batteries and other sources */
+  source?: SourceConfig;
   children: TreeNode[];
+  /** Sources that join at this node */
+  sources: TreeNode[];
   /** Link R1+R2, ohms at 20 °C */
   linkCold: number;
   /** Link R1+R2, ohms at operating temperature */
@@ -60,4 +117,6 @@ export interface TreeNode {
   ratio?: number;
   status: Status;
   protectionLabel?: string;
+  /** Rating of the device protecting this link, in amps */
+  rating?: number;
 }
