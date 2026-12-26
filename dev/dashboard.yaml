@@ -1,0 +1,42 @@
+title: Impedance dev
+views:
+  - title: Card
+    path: card
+    type: panel
+    cards:
+      - type: custom:circuit-impedance-card
+        title: House circuits
+        supply: { voltage: 230, ze: 0.35 }
+        nodes:
+          - id: cu
+            name: Consumer unit
+          - id: sockets
+            name: Ground floor sockets
+            parent: cu
+            protection: { type: B, rating: 32 }
+            cable: { live: 2.5, cpc: 1.5, length: 60, ring: true }
+          - id: spur
+            name: Utility spur
+            parent: sockets
+            cable: { live: 2.5, cpc: 1.5, length: 12 }
+          - id: kitchen
+            name: Kitchen radial
+            parent: cu
+            protection: { type: B, rating: 20 }
+            cable: { live: 2.5, cpc: 1.5, length: 25 }
+            measured: { zs: 0.86 }
+          - id: garage
+            name: Garage board
+            parent: cu
+            protection: { type: C, rating: 40 }
+            cable: { live: 6, cpc: 6, length: 20 }
+          - id: garage_sockets
+            name: Garage sockets
+            parent: garage
+            protection: { type: B, rating: 16 }
+            cable: { live: 2.5, cpc: 1.5, length: 10 }
+          - id: lights
+            name: Lights
+            parent: cu
+            protection: { type: B, rating: 6 }
+            cable: { live: 1.5, cpc: 1, length: 35 }

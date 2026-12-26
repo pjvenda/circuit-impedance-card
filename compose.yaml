@@ -1,0 +1,11 @@
+services:
+  ha-dev:
+    image: ghcr.io/home-assistant/home-assistant:stable
+    ports: ["127.0.0.1:8123:8123"]
+    volumes:
+      - ./config:/config
+      - ./dev/configuration.yaml:/config/configuration.yaml:ro
+      - ./dev/dashboard.yaml:/config/dashboard.yaml:ro
+      - ./dist:/config/www/dev:ro
+    environment: ["TZ=Europe/London"]
+    restart: unless-stopped

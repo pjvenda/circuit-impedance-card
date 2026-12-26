@@ -1,0 +1,15 @@
+default_config:
+demo:
+
+frontend:
+  extra_module_url:
+    - /local/dev/circuit-impedance-card.js
+
+lovelace:
+  dashboards:
+    impedance-dev:
+      mode: yaml
+      title: Impedance dev
+      icon: mdi:sine-wave
+      show_in_sidebar: true
+      filename: dashboard.yaml
