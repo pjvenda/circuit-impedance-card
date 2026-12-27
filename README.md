@@ -90,9 +90,22 @@ The card opens on this view when it has live sensors. Use the buttons at the top
 | `lighting` | Set to `true` for a lighting circuit, which has a lower voltage drop limit. Inherited by child nodes |
 | `power`, `current` | Sensor for this circuit, or a list to add up. If both are set, power gives the direction |
 | `voltage` | Voltage sensor at this point, or a list to use the lowest |
+| `voltage_offset` | Volts to add to the `voltage` reading, to correct a sensor that reads low (positive) or high (negative). See below |
 | `invert` | Reverses the sign of `power` and `current` |
 
 A meter covering several circuits goes on a node with those circuits below it.
+
+#### Correcting voltage sensors
+
+Two voltage sensors rarely agree exactly. With no current in a circuit there is no voltage drop, so any difference that remains comes from the sensors.
+
+Start from one sensor you know is reliable, because comparing sensors does not show which one is wrong. These steps correct a circuit against the consumer unit, so make sure the consumer unit's sensor is right first. If a competent person has checked it with a calibrated tester, set its `voltage_offset` from that.
+
+1. Switch off everything on the circuit but leave its breaker on, so that its current reads zero or close to it.
+2. Select the circuit in the Voltage view and read "Measured vs estimated". Watch it for a few minutes and take a typical value, because sensors update at different times.
+3. Set `voltage_offset` to the opposite: if it says −1.0 V, use `voltage_offset: 1`. If an offset is already set, add this to it.
+
+This corrects the circuit's sensor to agree with the next one upstream, normally the consumer unit's. Never do this with the circuit loaded, because a poor connection would then be hidden as a sensor error. The details panel always shows a correction that is in use.
 
 ### Sources
 
@@ -102,6 +115,7 @@ A meter covering several circuits goes on a node with those circuits below it.
 | `type` | `solar`, `battery`, `generator` or `other` |
 | `connects_to` | `id` of the node it joins. Defaults to the first node on the supply |
 | `power`, `current`, `invert` | Positive is supplying, negative is charging |
+| `voltage`, `voltage_offset` | As for nodes |
 | `cable`, `r1_r2`, `protection` | As for nodes. Protection is not inherited |
 | `ze` | Impedance of the source itself in Ω, when running without the grid. Default 0 |
 | `backup` | What it feeds when the grid is off: `all`, or a list of node ids, each including the nodes below it. Default is nothing |
@@ -136,7 +150,7 @@ A hybrid inverter is one source. Use a list for `power` only if its sensors add 
 - Load turns amber above 80% of the breaker rating and red above 100%.
 - Power lost in a cable is current² × line and neutral resistance, multiplied by `temperature_factor`. It is not shown for a link with only `r1_r2`.
 - Voltage drop is current × line and neutral resistance, multiplied by `temperature_factor`. Cables are often cooler than that, so the real drop is usually a little smaller. It is not estimated for a link with only `r1_r2`, or when part of its current is unknown.
-- Where both ends of a link have a voltage based on readings, the link shows the difference between them.
+- Where both ends of a link have a voltage based on readings, the link shows the difference between them. Voltage sensors can be offset from each other, so a small drop or rise between two sensors may not be real until they are corrected with `voltage_offset`.
 - Voltage is not estimated where a `voltage` sensor has failed or reads below 50 V, or along the links leading only to it.
 
 Only copper conductors are supported. Reactance is ignored, which matters mainly for conductors above 35 mm².

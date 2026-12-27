@@ -25,8 +25,10 @@ export interface LiveNode {
   amps?: number;
   /** Watts lost as heat in the link's line and neutral conductors, estimated */
   loss?: number;
-  /** Measured volts at the node */
+  /** Measured volts at the node, with any correction applied */
   volts?: number;
+  /** Volts added to the reading by `voltage_offset` */
+  correction?: number;
   /**
    * State of the voltage sensor, if there is one. `missing` means it does not
    * report. `dead` means there is no voltage here, or at the last sensor
@@ -146,10 +148,13 @@ export function readLive(
 
   const measure = (sensors: SensorConfig, upstreamVolts: number) => {
     const volts = read(states, sensors.voltage, lowest);
+    // Checked before correcting, so that a dead circuit still counts as dead.
+    const isLive = volts !== undefined && volts.value >= DEAD_VOLTS;
+    const correction = (isLive && sensors.voltage_offset) || undefined;
+    if (volts && correction) volts.value += correction;
     const power = read(states, sensors.power, sum);
     const current = read(states, sensors.current, sum);
-    const reference =
-      volts && volts.value >= DEAD_VOLTS ? volts.value : upstreamVolts;
+    const reference = isLive ? volts.value : upstreamVolts;
     const sign = sensors.invert ? -1 : 1;
     let flow: number | undefined;
     if (power) flow = power.value * sign;
@@ -161,13 +166,14 @@ export function readLive(
       flow,
       amps: current && Math.abs(current.value),
       volts: volts?.value,
+      correction,
       voltage: !sensors.voltage
         ? undefined
         : !volts
           ? ("missing" as const)
-          : volts.value < DEAD_VOLTS
-            ? ("dead" as const)
-            : ("ok" as const),
+          : isLive
+            ? ("ok" as const)
+            : ("dead" as const),
       reference,
       updated: times.length ? Math.min(...times) : undefined,
     };

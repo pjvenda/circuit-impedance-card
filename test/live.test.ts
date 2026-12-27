@@ -160,6 +160,21 @@ describe("voltage sensors", () => {
     expect(volts(0, 239)("g2").voltage).toBe("ok");
     expect(volts(0, 239)("kitchen").voltage).toBeUndefined();
   });
+  it("corrects a probe's offset before the voltage is used", () => {
+    const fixed: CardConfig = {
+      ...config,
+      nodes: config.nodes.map((n) => (n.id === "cu" ? { ...n, voltage_offset: -10 } : n)),
+    };
+    const at = (v: number | string) =>
+      run({ "sensor.cu_v": v, "sensor.kitchen": 2300 }, fixed, { "sensor.cu_v": "V" }).at;
+    expect(at(240)("cu")).toMatchObject({ volts: 230, correction: -10, voltage: "ok" });
+    expect(at(240)("kitchen").amps).toBeCloseTo(10);
+    expect(at(240)("kitchen").correction).toBeUndefined();
+    // A failed or dead sensor is not corrected into a reading, and vice versa.
+    expect(at(0)("cu")).toMatchObject({ volts: 0, voltage: "dead" });
+    expect(at(0)("cu").correction).toBeUndefined();
+    expect(at("unavailable")("cu").volts).toBeUndefined();
+  });
   it("does not divide by a dead voltage", () => {
     expect(volts(0, 0)("g1").amps).toBeCloseTo(600 / 240);
   });

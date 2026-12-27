@@ -68,6 +68,15 @@ describe("readVoltages", () => {
     expect(at("b").estimate).toBeCloseTo(at("a").volts! - (1200 / 230) * R);
     expect(at("a").volts! - at("b").linkDrop!).toBeCloseTo(230);
   });
+  it("uses a corrected reading for the drop, and rejects a bad correction", () => {
+    const fix = (id: string, voltage_offset: unknown) => ({
+      ...config,
+      nodes: config.nodes.map((n) => (n.id === id ? { ...n, voltage_offset } : n)) as CardConfig["nodes"],
+    });
+    expect(run({ "sensor.b_v": 227 }, fix("b", 3)).at("b")).toMatchObject({ volts: 230, drop: 10 });
+    expect(() => buildTree(fix("b", "3"))).toThrow("b.voltage_offset must be a number");
+    expect(() => buildTree(fix("a", 3))).toThrow("a.voltage_offset needs a voltage sensor");
+  });
   it("holds lighting to 3% and other circuits to 5%", () => {
     const { at } = run({ "sensor.lights": 2400 });
     expect(at("lights").ratio! / at("a").ratio!).toBeCloseTo(5 / 3);

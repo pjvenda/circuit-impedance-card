@@ -27,6 +27,8 @@ export interface SensorConfig {
   current?: EntityList;
   /** With several, the lowest reading is used */
   voltage?: EntityList;
+  /** Volts added to the voltage reading, to correct a probe that reads low or high */
+  voltage_offset?: number;
   /** Reverses the sign of power and current */
   invert?: boolean;
 }

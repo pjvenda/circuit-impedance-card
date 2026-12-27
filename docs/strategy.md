@@ -41,6 +41,8 @@ Every calculated value is an estimate. None of this replaces inspection and test
 | Inferred cable length and size | Decided; rules below are proposed |
 | Resistance calculation and monitoring in this repo | Decided |
 | Companion integration | Decided; specification may be refined |
+| Correcting a voltage probe by hand (`voltage_offset`) | **Built** (not released) |
+| Suggested calibration of voltage probes | Requested. Needs a probe marked as reliable; idle readings are enough to start with |
 | Drift alerts | Required; design open |
 | Pan and zoom | Only if real trees prove too large to read |
 
@@ -78,6 +80,7 @@ Impedance, Load and Voltage show the same tree in one pane, switched with a sele
 
 - Without a voltage reading at the consumer unit, nominal voltage is assumed there, with a notice. Readings are never compared with an assumed voltage.
 - A failed voltage sensor is treated as in the Impedance view: nothing is estimated there or along the links leading only to it.
+- **Known limitation** (raised by the owner, 2026-12-26): voltage probes may be offset from each other. Where both ends of a link are measured, the view shows the plain difference, so its drop, percentage and status include that offset, unless it is corrected by hand with `voltage_offset`. To address later: from idle readings, or once resistance is known with reasonable confidence, suggest how far the probes are offset and how to calibrate them, for the user to apply (requested by the owner, 2026-12-26). At least one probe must first be marked as known reliable, because comparing probes does not show which one is wrong. See "Suggesting a calibration" in [Impedance sensors](sensors.md).
 - Selecting a node outlines the links as in the Impedance view. With the grid off, the outline ends at the consumer unit, where drop is measured from.
 
 **Fault current (possible later view)**
@@ -182,6 +185,7 @@ Length and CSA are both optional, and are worked out where there is enough infor
 
 The method, accuracy, estimator and architecture are in [Impedance sensors](sensors.md). What the user should see:
 
+- Values only from voltage changes validated while the circuit was loaded, never from the difference between two probes (owner decision, 2026-12-26).
 - Current resistance, baseline, percentage change and trend for each monitored circuit.
 - How far to trust it: number of accepted readings, and why others were rejected.
 - An alert only for a sustained rise beyond what temperature explains, sent through an ordinary Home Assistant automation.

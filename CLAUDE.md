@@ -70,6 +70,7 @@ Monitoring resistance over time and alerting when it drifts is a core purpose, b
 
 - The calculation and monitoring logic lives in this repo (decided 2026-12-26). It goes in a companion integration that also ships the card (approved 2026-12-26). Its specification may still be refined, so confirm details with the owner before building it.
 - A card runs only while a dashboard is open, so it must not be relied on to collect data or send alerts.
+- Voltage probes may be offset, so never work out resistance by comparing two probes directly. Use only voltage changes seen when the circuit is loaded (owner decision, 2026-12-26).
 - Live readings give line and neutral resistance, not Zs. Never present them as Zs or as proof that the earth path is sound.
 - Real history exports are house data. Never store them in the repo.
 

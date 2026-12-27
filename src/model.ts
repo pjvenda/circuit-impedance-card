@@ -118,6 +118,14 @@ function checkSensors(sensors: SensorConfig, label: string): void {
       throw new Error(`${label}.${key} must be an entity id or a list of them`);
     }
   }
+  const { voltage_offset: offset } = sensors;
+  if (offset === undefined) return;
+  if (typeof offset !== "number" || !Number.isFinite(offset)) {
+    throw new Error(`${label}.voltage_offset must be a number of volts`);
+  }
+  if (sensors.voltage === undefined) {
+    throw new Error(`${label}.voltage_offset needs a voltage sensor`);
+  }
 }
 
 /** Validates the config and returns the supply node with the full tree below it */

@@ -14,6 +14,7 @@ These notes cover how to derive resistance from live voltage and current, and wh
 | Using the plug's own current for circuits | Proposal, from reasoning and arithmetic. Not tested on real meters |
 | Architecture details, setup flow, estimator details, thresholds, entity names | Proposal |
 | Calculator project notes mentioned in `CLAUDE.md` | **Owner decision, 2026-12-26:** these notes replace them |
+| Voltage probes may be offset, so resistance comes only from voltage changes seen when a circuit is loaded, never from comparing two probes directly | **Owner decision, 2026-12-26** |
 | Resistance calculation and monitoring logic lives in this repo | **Owner decision, 2026-12-26** |
 
 Do not treat a recommendation or proposal here as an owner decision.
@@ -31,6 +32,37 @@ Example with made-up figures: a 50 A step that lowers the voltage by 5 V gives 0
 - It is **not** Ze or Zs. On TN-C-S the two can be close, because neutral and earth share a conductor outside the house, but never fill in `supply.ze` from it.
 - It does not show spare transformer capacity. That is a thermal limit set by everyone's load, while resistance is nearly constant.
 - Cable length can be inferred only roughly (a factor of two or three), because conductor sizes are unknown. Do not offer this as a feature.
+
+**Voltage probes cannot be compared directly**
+
+Two meters at the same point can read different voltages, because each has its own offset. The plain difference between two probes is therefore the real drop plus an unknown error, and dividing it by the current does not give a reliable resistance.
+
+Example with made-up figures: a 0.37 Ω circuit at 5 A loses 1.85 V. If the downstream probe reads 1 V low, the difference is 2.85 V, which would give 0.57 Ω. Comparing before and after a 5 A step gives 1.85 V and 0.37 Ω, because the same 1 V is in both readings.
+
+- Accept a resistance only from a load change that was observed: the circuit's current stepped, both voltages settled, and nothing else explains the change.
+- Validate it over many such steps and at different loads. The voltage change should grow in proportion to the current. If it does not, something else is involved.
+- With little or no current in the segment, the two probes should read the same. What they differ by then is their relative offset. It can be learnt and used to correct displayed drops, but must be rechecked, because it can drift with time, temperature and voltage.
+- An offset that changes must not raise a drift alert. Only a change in the resistance found from load steps may do that.
+- Using changes removes a fixed offset but not a scale error. A probe that reads 1% high still makes its changes 1% too large.
+
+**Suggesting a calibration** (requested by the owner, 2026-12-26; not built)
+
+The correction itself is built: `voltage_offset` is set by hand, following the steps in the [README](../README.md).
+
+**Idle readings are enough to calibrate** (owner, 2026-12-26). With no current in the segment there is no drop, so the difference between the probes is the offset, and no resistance is needed. At mains voltage this also takes in nearly all of a scale error, because the voltage only varies by a few percent. It needs near-zero current through the whole segment, readings taken close together, and several of them.
+
+Where a segment is never idle, its resistance is needed first. Once that is known with reasonable confidence, the card can suggest how far its probes are offset and how to correct them:
+
+    offset = median of (V_upstream - V_downstream - I × R)
+
+- R must come from validated load steps, which are not affected by a fixed offset. Do not use R from cable data: a deteriorating joint would then be mistaken for a probe offset and calibrated away.
+- **At least one probe must be marked as known reliable** (owner decision, 2026-12-26). The result is relative: it shows that two probes disagree, not which one is wrong. The user marks the reference, for example after checking it against a calibrated tester. Never assume that the consumer unit's probe is right just because of its position.
+- Work outwards from the reference, one segment at a time. If it is not at the consumer unit, correct the consumer unit against it first, then the other circuits against the consumer unit.
+- Without a marked reference, report only that probes disagree and by how much. Do not suggest a correction. If two marked probes disagree while idle, say so and suggest nothing until the user has checked them.
+- Resistance from load steps needs no reference, because a fixed offset cancels out.
+- Show the suggestion with its confidence, such as "Kitchen reads 1.0 V low against Consumer unit, from 40 readings". The user applies it. Never correct silently, and always show that a correction is in use.
+- If the offset grows with current, it is not an offset. Suspect the resistance or a scale error, and do not suggest a calibration.
+- Suggest it again only when it has clearly changed. Correcting an offset must not alter the resistance baseline.
 
 **What spoils a reading**
 

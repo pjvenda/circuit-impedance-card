@@ -132,6 +132,10 @@ function cableDetails(config?: NodeConfig): string | undefined {
   return `${lineAndNeutral}, ${cpc} mm² earth, ${length} m${ring ? " ring" : ""}`;
 }
 
+/** Shown wherever a corrected voltage is, so that a correction is never hidden */
+const correctionRow = (live?: LiveNode): [string, string][] =>
+  live?.correction ? [["Correction included", `${signed(live.correction)} V`]] : [];
+
 /** Breaker and cable feeding a node, for the details panel */
 function supplyRows(node: TreeNode): [string, string][] {
   const rows: [string, string][] = [];
@@ -446,6 +450,7 @@ class CircuitImpedanceCard extends LitElement {
       badge: at.isMeasured ? "M" : undefined,
       description: [
         `${at.isMeasured ? "measured" : "estimated"} ${volts(at.volts)}`,
+        live?.correction && `corrected by ${signed(live.correction)} V`,
         percent && `${percent} from ${this._originName(node)}`,
         !isOrigin && at.ratio !== undefined && DROP_STATUS_TEXT[at.status],
         live?.stale && "old reading",
@@ -793,7 +798,9 @@ class CircuitImpedanceCard extends LitElement {
             : "Sum of the circuits below",
       ]);
     }
-    if (live?.volts !== undefined) rows.push(["Voltage, measured", `${live.volts.toFixed(1)} V`]);
+    if (live?.volts !== undefined) {
+      rows.push(["Voltage, measured", volts(live.volts)], ...correctionRow(live));
+    }
     if (live?.updated !== undefined && !isGridOff) {
       rows.push([
         live.stale ? "Last change (old reading)" : "Last change",
@@ -851,7 +858,9 @@ class CircuitImpedanceCard extends LitElement {
     else {
       const isOrigin = this._isOrigin(node);
       if (!isOrigin && at.ratio !== undefined) rows.push(["Status", DROP_STATUS_TEXT[at.status]]);
-      if (at.isMeasured) rows.push(["Voltage, measured", volts(at.volts)]);
+      if (at.isMeasured) {
+        rows.push(["Voltage, measured", volts(at.volts)], ...correctionRow(live));
+      }
       // An estimate from an assumed voltage says nothing about a reading.
       const parent = this._voltages!.nodes.get(route[route.length - 2]?.node.id ?? "");
       if (!at.isMeasured) rows.push(["Voltage, estimated", volts(at.volts)]);
