@@ -18,6 +18,19 @@ This repo is public. `README.md` documents the options and calculations; keep it
 - The integration is mounted read-only into the container. Restart Home Assistant after changing it.
 - `npm run build` fails while `npm run dev` is running, because Vite allows one build at a time. Do not stop the watcher. Check with `npx tsc --noEmit && npx vite build --bypass-lock --outDir <folder outside the repo>`.
 
+### Rebuilding the container
+
+- Kept: everything in `/workspaces`, including unpushed commits and `config/`. Lost: the home folder, with any history export, sign-ins and agent memory. Deleting the codespace loses both.
+- Afterwards, run `npm start`, and create the virtual environment for `test/ha` again.
+
+### Checking the integration by hand
+
+- Run `hassfest` as CI does: `docker run --rm -v "$PWD/custom_components:/github/workspace/custom_components:ro" ghcr.io/home-assistant/hassfest`.
+- To try setup, upgrades or forms, start a separate Home Assistant container on another port, with a copy of `dev/` and the integration in a folder outside the repo. Remove it afterwards. Leave the one on port 8123 and its data alone, because the owner uses it.
+- For an upgrade, first collect steps with the committed version (`git archive HEAD custom_components`), then swap in the new one and restart.
+- Load steps in the simulator: set the battery to Idle and **Slowest sensor** to 5 s, then switch the oven and kettle at least 35 s apart. A step counts about 35 s after the load changes, and only if nothing else changed in the 35 s before it. Twenty take about 13 minutes.
+- Home Assistant's forms use `probatio`, not `voluptuous`.
+
 ## Code
 
 - `src/model.ts`: validation and all electrical calculations. No rendering.
@@ -41,9 +54,11 @@ This repo is public. `README.md` documents the options and calculations; keep it
 ## Rules
 
 - Never store secrets in the repo. Double-check staged files and the diff before every commit.
+- **Never push until the owner says so for that push, and do not ask about it** (owner, 2026-12-28). Passing checks is not permission. Say briefly that the work is not pushed.
+- Keep plans, decisions and lessons in these docs, not only in an agent's own memory, which a container rebuild deletes. Leave out secrets and anything that identifies a home, such as its readings or sensor names.
 - Never commit real house data. `dev/dashboard.yaml` contains made-up circuits only. Real circuits belong in a dashboard created in the Home Assistant UI, which is stored in the ignored `config/` directory.
 - Commit only with a `users.noreply.github.com` address. Check `git config user.email` before committing.
-- Run `npm test`, `npm run build` and, for changes to the integration, `test/ha` before committing. Show the diff and wait for approval before committing or pushing.
+- Run `npm test`, `npm run build` and, for changes to the integration, `test/ha` before committing. Commit locally once they pass (owner, 2026-12-28).
 - Add or update tests for any change to `src/model.ts` or the integration.
 - Do not change electrical constants or limits without saying so and giving the source.
 - Mark every guess as one, and never infer a cable size from a breaker.
@@ -94,7 +109,7 @@ v0.1.0, not yet released. The Impedance, Load and Voltage views are built, with 
 
 ## Next
 
-Follow "Order of work" in [docs/strategy.md](docs/strategy.md).
+See [Where things stand](docs/strategy.md#where-things-stand), then "Order of work", in the strategy.
 
 ## Publishing
 

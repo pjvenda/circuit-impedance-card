@@ -251,6 +251,8 @@ Status: **confirmed by the owner and built, 2026-12-28.** Checked on the simulat
 | Checking the battery and solar sensors made almost no difference, because the grid current already shows when they respond | Leave other sources out of this step |
 | One current sensor gave only the size of the current, not its direction | Ask for signed readings, and detect a reversed sign |
 
+**Trial settings,** for repeating it on the same kind of meters: a grid power sensor every 5 s, and a cloud voltage sensor every 30 s. They gave a steady result with `--guard 30 --window 40 --report-within 30 --min-step 4`. The plugs tried had loads below 2 A or no usable steps, which is too weak. The results are house data, so they are not kept here.
+
 **Setup form** (replaced by [the installation's sensors](#specification-use-the-installations-sensors), with the same fields and rules)
 
 | Field | Rules |
