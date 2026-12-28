@@ -24,7 +24,9 @@ until curl -sf -m 2 "http://localhost:$PORT/manifest.json" >/dev/null; do
 done
 
 if [ -n "$CODESPACE_NAME" ]; then
-  echo "Ready: open port $PORT from the Ports tab, then Impedance dev in the sidebar."
+  # VS Code forwards a port when it sees its address in the terminal
+  echo "Ready: http://localhost:$PORT, then Impedance dev in the sidebar."
+  echo "If the link does not open, add port $PORT in the Ports tab."
 else
   echo "Ready: http://localhost:$PORT, then Impedance dev in the sidebar."
 fi
