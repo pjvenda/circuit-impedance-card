@@ -1,0 +1,273 @@
+# Installation format
+
+How an electrical installation is described: what is connected to what, the cables and breakers, and which Home Assistant sensors belong where. The same description is written by hand, edited in forms, imported and exported.
+
+**Status: proposal, discussed with the owner on 2026-12-28. Not built.** For the options that work today, see the [README](../README.md). All examples are made up.
+
+Agreed with the owner so far:
+
+- It has to be easy for a person to write, with or without a tool.
+- The layout shows what is connected to what. There is one list, with no separate list of sources.
+- `load` and `supply` say what an item can do.
+- A backup gateway is a kind of board.
+- Solar behind a gateway can keep running in a power cut.
+- The first version has one form per item, with import and export for larger changes.
+- A `circuit` described up to its furthest point is enough detail. Sockets around a ring are not listed.
+
+Everything else here is a recommendation until the owner confirms it.
+
+## Example
+
+```yaml
+gateway: Backup gateway
+connected:
+  - grid: Grid
+    ze: 0.35
+    earthing: TN-C-S
+    cable: 25/16, 3 m
+  - solar: Roof panels
+    breaker: B32
+    cable: 6/2.5, 12 m
+  - battery: Battery
+    breaker: B32
+    cable: 6/2.5, 8 m
+    ze: 0.05
+  - board: Consumer unit
+    cable: 25/16, 5 m
+    connected:
+      - circuit: Ground floor sockets
+        breaker: B32
+        cable: ring 2.5/1.5, 60 m
+        connected:
+          - spur: Utility room
+            cable: 2.5/1.5, 12 m
+          - plug: Freezer plug
+      - circuit: Kitchen radial
+        breaker: B20
+        cable: 2.5/1.5, 25 m
+        tests:
+          - { date: 2026-05-01, zs: 0.86 }
+      - circuit: Lights
+        breaker: B6
+        cable: 1.5/1, 35 m
+        lighting: yes
+      - board: Garage
+        breaker: C40
+        cable: 6/6, 20 m
+        connected:
+          - circuit: Garage sockets
+            breaker: B16
+            cable: 2.5/1.5, 10 m
+```
+
+A first draft can be names only. Details can be added later, and anything missing is shown as unknown:
+
+```yaml
+board: Consumer unit
+connected:
+  - grid: Grid
+  - circuit: Sockets
+  - circuit: Lights
+```
+
+## How it works
+
+- Each entry is an **item**. Its first line gives its kind and name.
+- **`connected`** lists what is wired to an item. It says nothing about which way power flows.
+- An item's **`cable` and `breaker`** belong to the wiring between it and the item it is listed under. The breaker is at the end nearer the root for circuits and boards.
+- The outermost item is the **root**: a board, gateway or junction. It has no cable or breaker of its own.
+- List order is display order. Follow the order of the breakers in the real board.
+
+In code and documentation, an item is a *node*, and its cable and breaker are its *link*. Say "cable" and not "wire", because one cable contains several wires.
+
+## Kinds
+
+| Kind | Use it for | Can have `connected` | `load` | `supply` |
+| --- | --- | --- | --- | --- |
+| `board` | Consumer unit or distribution board | Yes | – | – |
+| `gateway` | A board that can disconnect the house from the grid | Yes | – | – |
+| `junction` | A joint or split, such as meter tails feeding two boards | Yes | – | – |
+| `circuit` | A circuit, up to its furthest point | Yes | yes | no |
+| `spur` | A branch off a circuit | Yes | yes | no |
+| `plug` | A smart plug or meter on a circuit, with no cable of its own | No | yes | no |
+| `grid` | The grid connection | No | yes | yes |
+| `battery` | A battery and its inverter | No | yes | yes |
+| `solar` | Panels and their inverter | No | no | yes |
+| `generator` | A generator | No | no | yes |
+
+- `load` and `supply` say what an item **can** do. What it is doing now comes from its sensors and is never written here.
+- The table gives the defaults. Write them only for an exception, such as a car charger that can power the house: `supply: yes`. Boards, gateways and junctions do not take them.
+- One AC connection is one item. A hybrid inverter with panels and a battery is one `battery` item.
+- `load: no` does not make a small reverse reading an error, because inverters use a little power at night.
+- A `plug` shows no Zs, because its position along the circuit is not known.
+
+## Fields
+
+All are optional unless stated.
+
+| Field | Applies to | Meaning |
+| --- | --- | --- |
+| `cable` | All but the root and `plug` | See below |
+| `r1_r2` | As `cable` | R1+R2 of the link in Ω at 20 °C, used instead of cable data. For a ring, the value at the sockets |
+| `breaker` | As `cable` | See below. Items further along use it too, until one has its own. The breaker of an item that can supply is not passed on |
+| `lighting` | `circuit`, `spur` | Uses the lower voltage drop limit. Passed on like `breaker` |
+| `tests` | `circuit`, `spur`, `board`, `gateway`, `junction` | List of `{ date, zs }`. The latest is used, and one without a date counts as the oldest. The rest are kept for comparison |
+| `ze` | Items that can supply | Impedance of the supply itself, Ω. Required on the grid before any Zs can be shown |
+| `earthing` | `grid` | `TN-S`, `TN-C-S` or `TT`. For reference only |
+| `backup` | Items that can supply | Whether it keeps running without the grid. See **Gateway** |
+| `load`, `supply` | See **Kinds** | Overrides the default |
+| `notes` | All | Free text |
+| `id` | All | Written by the software. See **Ids** |
+
+These go beside the root item and describe the whole installation:
+
+| Field | Default | Meaning |
+| --- | --- | --- |
+| `format` | `1` | Version of this format. Always written by exports |
+| `voltage` | `230` | Nominal voltage to earth |
+| `temperature_factor` | `1.2` | Conductor resistance multiplier from 20 °C to operating temperature |
+
+### Cable
+
+| Written as | Meaning |
+| --- | --- |
+| `2.5/1.5, 25 m` | Line size / earth (CPC) size in mm², then length |
+| `ring 2.5/1.5, 60 m` | Ring final, with the full length of the loop |
+| `2.5/1.5` or `25 m` | Only part of it is known |
+| `{ live: 25, neutral: 16, cpc: 16, length: 3, ring: no }` | Long form, for anything the short form cannot say |
+
+The neutral is the same size as the line unless the long form says otherwise.
+
+### Breaker
+
+| Written as | Meaning |
+| --- | --- |
+| `B32` | Type and rating in amps |
+| `{ type: B, rating: 32, device: rcbo, rcd_ma: 30 }` | Long form. `device` and `rcd_ma` are for reference only |
+| `{ device: fuse, rating: 80, max_zs: 0.5 }` | Anything other than type B, C or D needs `max_zs` in Ω before its limit can be checked |
+
+### Writing it by hand
+
+- Software reads both forms and writes the short one wherever it can.
+- `yes`/`no` and `true`/`false` both work. YAML readers disagree about `yes`, so it must also be accepted as text.
+- Put a name in quotes if it contains a colon followed by a space, or `#`.
+
+## Gateway
+
+A gateway cuts the path towards the grid. That is the grid's own cable if the grid is connected directly to the gateway, or the gateway's incoming cable if not.
+
+Everything on the other side of the cut stays supplied, as long as a battery or generator there has `backup`. This replaces the present lists of backed-up circuits.
+
+- `backup` defaults to `yes` for a battery or solar on the backed-up side of a gateway, and `no` for everything else.
+- For solar it means that it keeps running alongside a battery or generator. Solar alone does not count as keeping the house supplied, and is not used to work out Zs in a power cut. Set `backup: no` if it shuts down.
+- Without a gateway, nothing is backed up.
+
+A house with only some circuits backed up:
+
+```yaml
+board: Main board
+connected:
+  - grid: Grid
+  - circuit: Car charger
+  - gateway: Backup gateway
+    connected:
+      - battery: Battery
+      - board: Backed-up circuits
+```
+
+Existing rules still apply: with the grid disconnected, Zs comes from the backup supply and is shown without a percentage or status. Without a grid status sensor, a power cut is never assumed.
+
+## Sensors
+
+Sensors are kept apart from the design, because they belong to one Home Assistant and not to the wiring. They are linked to items by `id`.
+
+| Field | Applies to | Meaning |
+| --- | --- | --- |
+| `power`, `current` | All but the root | What flows through the item's own cable, or through the plug. One entity, or a list to add up |
+| `voltage` | All | Measured at the item. One entity, or a list to use the lowest |
+| `voltage_offset` | With `voltage` | Volts to add, to correct a sensor that reads low |
+| `invert` | With `power` or `current` | Reverses the sign |
+| `grid_status` | `gateway`, `grid` | Entity that is off while the grid is disconnected |
+| `update_interval` | With any sensor | How long the slowest sensor takes to show a change |
+| `min_step` | Items with a resistance estimate | Smallest load change used |
+
+- **Sign:** for an item that can supply, positive means supplying the house. For everything else, positive means using power.
+- **A meter at the breaker** goes on the circuit. **A smart plug** is a `plug` item on that circuit. Keeping them apart matters, because the resistance estimate needs the plug's own current. See [Impedance sensors](sensors.md).
+- **A house load meter** goes on the board it measures, such as a consumer unit behind a gateway.
+- Users of the card without the integration can put a `sensors` block inside an item. Exports leave it out unless asked.
+
+```yaml
+- circuit: Kitchen radial
+  cable: 2.5/1.5, 25 m
+  sensors: { power: sensor.kitchen_power, voltage: sensor.kitchen_voltage }
+```
+
+**Results** are a third layer, held only by the integration: load steps, resistance, baselines and alerts, linked by the same `id`. Home Assistant keeps the history of the sensors themselves, so nothing is copied here.
+
+## Ids
+
+- The software creates an `id` from the name when an item is first saved. It never changes, so renaming or moving an item keeps its sensors and results.
+- Exports include ids. People writing by hand leave them out.
+- Importing an item without an id matches it by name and position. If it is not certain, the user is asked whether it is the same item. It never guesses, because a wrong match would join one circuit's history to another.
+- Replacing a cable or moving a plug keeps the id but makes the resistance baseline out of date. The forms should offer to reset it.
+
+## Import and export
+
+- **Whole installation:** shows what will be added, changed and removed, and applies nothing until confirmed. Matching items keep their sensors and results.
+- **Fragment:** an item and everything under it, in the same format. The user chooses what to connect it to. Ids already in use are replaced with new ones.
+- A breaker or lighting setting that came from above is written into the fragment, so its meaning does not change.
+- **Privacy:** exports contain no entity names or readings by default. They still contain room names, notes and test results.
+
+## Checks
+
+Refuse, naming the item and the field:
+
+- an unknown kind or field, so that a spelling mistake is not silently ignored
+- more than one grid or gateway, or a grid that is not connected to the root
+- `connected` under a kind that cannot have it
+- `load: no` with `supply: no`
+- cable sizes that are not in the resistance table, and sizes, lengths or ratings that are not above zero
+- the same `id` twice
+- a `format` newer than the software knows
+
+Accept, and show as incomplete: a missing cable, breaker, `ze`, test or sensor, and an installation with no grid.
+
+## Forms
+
+One item is one form. Its sections match the layers, so a form never mixes design and sensors in one section.
+
+| Section | Fields | Layer |
+| --- | --- | --- |
+| Item | Kind, name, connected to, notes | Design |
+| Cable | Sizes, length, ring, or R1+R2 | Design |
+| Breaker | Type, rating, device, RCD | Design |
+| Supply | `ze`, earthing, `backup`, `load`, `supply` | Design |
+| Tests | Date and Zs | Design |
+| Sensors | Power, current, voltage, offset, sign, timing | Sensors |
+
+- Only the sections that apply to the kind are shown.
+- The first version uses Home Assistant's own forms, with import and export for larger changes. A visual tree editor can come later and use the same format.
+
+## Changes from the present card options
+
+| Now | Proposed |
+| --- | --- |
+| `nodes` with `parent` | Nesting under `connected` |
+| `supply` | A `grid` item |
+| `sources` with `type` and `connects_to` | `solar`, `battery` or `generator` items, listed where they are wired |
+| `backup: all` or a list | A `gateway`, and `backup: yes` or `no` |
+| `protection` | `breaker` |
+| `measured.zs` | `tests` |
+| Sensor options beside the others | A `sensors` block |
+| `cable: { live, cpc, length }` | The same, or the short form |
+
+- The software turns the nested form into the flat list that `src/model.ts` uses now, so the calculations stay as they are.
+- The cable from the grid moves from the first board to the grid item. Zs is the same, because the path is the same.
+- Present configs need rewriting. Nothing has been released, so there is no need to support both.
+
+## Open questions
+
+1. How the integration stores this in Home Assistant: one sub-entry per item, or one document. Test an import of about 40 items before choosing, because each change may reload the integration.
+2. How the setup entry from step 4 becomes the grid and gateway items without losing its collected steps.
+3. Whether to support three-phase supplies later. The format is single-phase only.
+4. Whether the card reads this format in both TypeScript and Python, or the integration converts it for the card. Reading it twice needs shared test files, so that the two cannot drift apart.

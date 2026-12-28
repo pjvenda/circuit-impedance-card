@@ -66,6 +66,7 @@ This repo is public. `README.md` documents the options and calculations; keep it
 Read these before starting any feature, and update them in the same change when something is decided or built:
 
 - [docs/strategy.md](docs/strategy.md): purpose, principles, planned functionality with status, and order of work. This is the only place for the plan.
+- [docs/schema.md](docs/schema.md): proposed format for describing an installation, for the forms, import and export. Not built. It would replace the card's present options.
 - [docs/sensors.md](docs/sensors.md): deriving resistance from live readings, expected accuracy, estimator and the companion integration.
 - [docs/mockups/](docs/mockups/README.md): proposed views, using made-up data.
 

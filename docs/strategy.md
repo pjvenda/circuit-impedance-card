@@ -4,6 +4,7 @@ What this project is for, what will be built, and in what order. Nothing here is
 
 Related documents:
 
+- [Installation format](schema.md): proposed description of boards, circuits, cables and sensors
 - [Impedance sensors](sensors.md): how resistance is derived from live readings, and where that code should live
 - [Mockups](mockups/README.md): proposed views and the ideas behind them
 
@@ -37,6 +38,7 @@ Every calculated value is an estimate. None of this replaces inspection and test
 | Live data as the main use of the card | Decided (owner, 2026-12-26) |
 | Multiple sources, two-way flow, configurable backup | **Built** (not released) |
 | Board card | Decided |
+| Installation format, with import and export | Proposed; see [Installation format](schema.md) |
 | Setting up circuits visually | Decided, in the integration's setup dialogs |
 | Inferred cable length and size | Decided; rules below are proposed |
 | Resistance estimator | **Built** (not released, tried on one incomer) |
@@ -199,7 +201,7 @@ Open: baseline period, alert thresholds, minimum load, and whether the trend app
 2. **Live data.** Built: the simulator, sources, live sensors, the selector and the Load and Voltage views.
 3. **Resistance estimator:** Python with tests and no Home Assistant code. Built, with a command to run it on exported history. The first trial on real meters gave a steady result for the incomer. No circuit has had enough large steps yet. See [Trial on exported history](sensors.md#trial-on-exported-history).
 4. **Integration,** starting with the incomer only. Built to its [specification](sensors.md#step-4-specification-incomer-only). Next, run it on real meters for at least 4 weeks before choosing thresholds. Step 5 can go ahead meanwhile.
-5. **Circuit setup** in the integration.
+5. **Circuit setup** in the integration. Agree the [installation format](schema.md) first.
 6. **Per-circuit resistance, baseline, drift and alerts,** with thresholds chosen from the real spread.
 7. **Inferred cable data.**
 8. **Board card.**
