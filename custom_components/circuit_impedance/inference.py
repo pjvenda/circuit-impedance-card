@@ -1,0 +1,253 @@
+"""Works out what it can from an incomplete installation.
+
+Nothing here changes the installation. Every value says how it was obtained,
+so that a guess is never shown as a fact. Where a value could be one of
+several, the choices are described instead of picking one. It gives no verdicts
+or advice. The source of each figure is under "Sources" in docs/schema.md.
+
+Results are estimates and do not replace inspection and testing.
+No Home Assistant code belongs here.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from enum import StrEnum
+from math import log
+
+from .installation import Cable, Installation, Item
+
+# Copper, mΩ/m at 20 °C by size in mm². The same table as src/model.ts, which a
+# test compares it with. Up to 16 mm² from the Prysmian 6242Y datasheet.
+COPPER = {
+    1: 18.1, 1.5: 12.1, 2.5: 7.41, 4: 4.61, 6: 3.08, 10: 1.83, 16: 1.15, 25: 0.727, 35: 0.524,
+}
+
+# Line and earth sizes in flat twin and earth cable, from the same datasheet
+TWIN_AND_EARTH = {1: 1, 1.5: 1, 2.5: 1.5, 4: 1.5, 6: 2.5, 10: 4, 16: 6}
+
+# Our own choice: smaller differences between two tests are not used, ohms
+MIN_DIFFERENCE = 0.1
+# Our own choice: a size must fit this well, and the next one much worse
+CLOSE_FIT = 0.07
+
+
+class Source(StrEnum):
+    ENTERED = "entered"
+    TESTED = "tested"
+    CALCULATED = "calculated"
+    """From entered values only."""
+    ESTIMATED = "estimated"
+    """Rests on at least one guess."""
+
+
+@dataclass(frozen=True)
+class Value:
+    value: float
+    source: Source
+    basis: str = ""
+    """Why, for an estimate."""
+
+    @property
+    def guess(self) -> bool:
+        return self.source is Source.ESTIMATED
+
+
+@dataclass
+class Findings:
+    """What is known about one item."""
+
+    r1_r2: Value | None = None
+    """Of its own cable, ohms at 20 °C."""
+    added: Value | None = None
+    """R1+R2 from the grid to here, ohms at operating temperature."""
+    zs: Value | None = None
+    """Calculated Zs, ohms at operating temperature. None without a Ze."""
+    tested: Value | None = None
+    missing: list[str] = field(default_factory=list)
+    """Items on the way whose cable is not known. If there are any, `added`
+    and `zs` leave them out, and are the least they can be unless guessed."""
+    inferred: dict[str, Value] = field(default_factory=dict)
+    """length, live or cpc, when not entered."""
+    notes: list[str] = field(default_factory=list)
+    """What is not known, and possibilities that cannot be decided between."""
+
+
+def might_be_ring(item: Item) -> bool:
+    """Whether nobody has said if a circuit is a ring.
+
+    The breaker and cable size do not settle it.
+    """
+    return item.kind == "circuit" and (item.cable is None or item.cable.ring is None)
+
+
+def are_tails(installation: Installation, item: Item) -> bool:
+    """The main cables before the first board with circuits."""
+    root = installation.root
+    return item.kind == "grid" or (
+        item.parent == root.id
+        and root.kind in ("gateway", "junction")
+        and item.kind in ("board", "gateway", "junction")
+    )
+
+
+def infer(installation: Installation) -> dict[str, Findings]:
+    """Findings for each item, by id."""
+    return _Inference(installation).run()
+
+
+class _Inference:
+    def __init__(self, installation: Installation) -> None:
+        self.home = installation
+        self.found = {item.id: Findings() for item in installation.items}
+        self.grid = next((i for i in installation.items if i.kind == "grid"), None)
+        self.ze = self._supply_impedance()
+
+    def run(self) -> dict[str, Findings]:
+        # The root comes first, and every item after what it is connected to
+        for item in sorted(self.home.items, key=lambda i: i is not self.grid):
+            findings = self.found[item.id]
+            if test := item.latest_test:
+                findings.tested = Value(test.zs, Source.TESTED, test.date or "")
+            if item.parent is not None and item.kind != "plug":
+                self._cable(item, findings)
+            if self.grid:
+                self._total(item, findings)
+        return self.found
+
+    def _supply_impedance(self) -> Value | None:
+        if self.grid is None:
+            return None
+        if self.grid.ze is not None:
+            return Value(self.grid.ze, Source.ENTERED)
+        self.found[self.grid.id].notes.append(
+            "Ze is not known, so only the resistance added by the cables can be shown."
+        )
+        return None
+
+    # One cable
+
+    def _cable(self, item: Item, findings: Findings) -> None:
+        cable = item.cable or Cable()
+        measured = self._resistance(item)
+        unsure = might_be_ring(item)
+        ring = bool(cable.ring)
+        live, cpc = cable.live, cable.cpc
+
+        if are_tails(self.home, item) and live is None and measured is None:
+            findings.notes.append(
+                "The size of the main cables is not known. No size is assumed."
+            )
+            return
+        if live is None and cpc is None and cable.length and measured:
+            if unsure:
+                findings.notes.append("Say whether this is a ring or a radial to work out the cable size.")
+            elif match := self._size(measured.value, cable.length, ring):
+                live, cpc = match
+                basis = f"from {measured.basis} and {cable.length:g} m, if it is twin and earth"
+                findings.inferred["live"] = Value(live, Source.ESTIMATED, basis)
+                findings.inferred["cpc"] = Value(cpc, Source.ESTIMATED, basis)
+        elif live is not None and cpc is None and not are_tails(self.home, item):
+            if (cpc := TWIN_AND_EARTH.get(live)) is not None:
+                basis = f"the earth size in {live:g} mm² twin and earth, if that is the cable"
+                findings.inferred["cpc"] = Value(cpc, Source.ESTIMATED, basis)
+
+        if live is not None and cpc is not None and cable.length is None and measured:
+            length = measured.value * 1000 / (COPPER[live] + COPPER[cpc])
+            sizes = f"{live:g}/{cpc:g} mm² and {measured.basis}"
+            if unsure:
+                findings.notes.append(
+                    f"From {sizes}, the cable is about {length:.0f} m long if this is a radial, "
+                    f"or a {length * 4:.0f} m loop if it is a ring."
+                )
+            else:
+                findings.inferred["length"] = Value(
+                    length * (4 if ring else 1), Source.ESTIMATED, f"from {sizes}"
+                )
+
+        if measured:
+            findings.r1_r2 = measured
+        elif live is not None and cpc is not None and cable.length:
+            total = (COPPER[live] + COPPER[cpc]) * cable.length / 1000
+            guesses = [value.basis for value in findings.inferred.values()]
+            if unsure:
+                guesses.append("taken as a radial, because nobody has said. A ring would be a quarter of this")
+            source = Source.ESTIMATED if guesses else Source.CALCULATED
+            findings.r1_r2 = Value(total / 4 if ring else total, source, "; ".join(guesses))
+
+    def _resistance(self, item: Item) -> Value | None:
+        """R1+R2 without using the cable: entered, or from test results."""
+        if item.r1_r2 is not None:
+            return Value(item.r1_r2, Source.ENTERED, "R1+R2")
+        cable = item.cable or Cable()
+        if None not in (cable.live, cable.cpc, cable.length) or not item.latest_test:
+            return None
+        before = self._cold(item.parent)
+        if before is None:
+            return None
+        difference = item.latest_test.zs - before
+        if difference < MIN_DIFFERENCE:
+            return None
+        return Value(difference, Source.ESTIMATED, "the tested Zs")
+
+    def _cold(self, id: str) -> float | None:
+        """Zs at 20 °C, from a test or entered values. Never from a guess."""
+        item = self.home.item(id)
+        if item.latest_test:
+            return item.latest_test.zs
+        if item.parent is None:
+            if self.ze is None:
+                return None
+            tails = self.found[self.grid.id].r1_r2
+            # Unknown tails add little next to MIN_DIFFERENCE
+            return self.ze.value + (tails.value if tails and not tails.guess else 0)
+        own, before = self.found[id].r1_r2, self._cold(item.parent)
+        return None if own is None or own.guess or before is None else before + own.value
+
+    @staticmethod
+    def _size(resistance: float, length: float, ring: bool) -> tuple[float, float] | None:
+        """The twin and earth size that fits, if only one does."""
+        per_metre = resistance * 1000 / length * (4 if ring else 1)
+        fits = sorted(
+            (abs(log(per_metre / (COPPER[live] + COPPER[cpc]))), live, cpc)
+            for live, cpc in TWIN_AND_EARTH.items()
+        )
+        best, second = fits[0], fits[1]
+        if best[0] > CLOSE_FIT or second[0] < 3 * best[0]:
+            return None
+        return best[1], best[2]
+
+    # The whole path
+
+    def _total(self, item: Item, findings: Findings) -> None:
+        own = findings.r1_r2
+        if item is self.grid or item.parent is None:
+            before = 0.0 if item is self.grid else self._hot(self.grid)
+            missing = [] if item is self.grid else list(self.found[self.grid.id].missing)
+            guesses = [] if item is self.grid else self._guesses(self.grid)
+        else:
+            above = self.home.item(item.parent)
+            before, missing = self._hot(above), list(self.found[above.id].missing)
+            guesses = self._guesses(above)
+        if item.parent is not None and item.kind != "plug":
+            if own is None:
+                missing.append(item.name)
+            else:
+                before += own.value * self.home.temperature_factor
+                if own.guess:
+                    guesses.append(f"{item.name}: {own.basis}")
+        findings.missing = missing
+        source = Source.ESTIMATED if guesses else Source.CALCULATED
+        findings.added = Value(before, source, "; ".join(guesses))
+        # Where a plug sits along its circuit is not known
+        if self.ze is None or item.kind == "plug":
+            return
+        findings.zs = Value(self.ze.value + before, source, "; ".join(guesses))
+
+    def _hot(self, item: Item) -> float:
+        added = self.found[item.id].added
+        return added.value if added else 0.0
+
+    def _guesses(self, item: Item) -> list[str]:
+        added = self.found[item.id].added
+        return [added.basis] if added and added.guess else []

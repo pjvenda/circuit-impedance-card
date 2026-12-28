@@ -61,7 +61,9 @@
   },
   "entity": {
     "sensor": {
-      "loop_resistance": { "name": "Loop resistance" },
+      "loop_resistance": {
+        "name": "Loop resistance"
+      },
       "resistance_status": {
         "name": "Resistance status",
         "state": {
@@ -74,8 +76,209 @@
           "ok": "OK"
         }
       },
-      "accepted_steps": { "name": "Accepted steps", "unit_of_measurement": "steps" },
-      "last_accepted_step": { "name": "Last accepted step" }
+      "accepted_steps": {
+        "name": "Accepted steps",
+        "unit_of_measurement": "steps"
+      },
+      "last_accepted_step": {
+        "name": "Last accepted step"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Your installation",
+        "description": "Describe your boards, circuits and supplies. Enter only what you know. The card does not use this yet.",
+        "menu_options": {
+          "start": "Start with a consumer unit and grid",
+          "overview": "Overview",
+          "add": "Add an item",
+          "edit": "Change an item",
+          "remove": "Remove an item",
+          "import": "Import",
+          "export": "Export"
+        }
+      },
+      "overview": {
+        "title": "Overview",
+        "description": "{overview}\n\n≈ marks a guess. \"At least\" and \"plus unknown cables\" mean that a cable on the way is not known. Zs is estimated at operating temperature, and test results are as entered. These are estimates and do not replace inspection and testing."
+      },
+      "add": {
+        "title": "Add an item",
+        "description": "{problems}You can fill in the details next, or leave them for later.",
+        "data": {
+          "kind": "Kind",
+          "name": "Name",
+          "connected_to": "Connected to"
+        }
+      },
+      "edit": {
+        "title": "Change an item",
+        "data": {
+          "item": "Item"
+        }
+      },
+      "details": {
+        "title": "Details",
+        "description": "{problems}**{name}**: leave anything you do not know empty.\n\n{worked_out}",
+        "data": {
+          "name": "Name",
+          "kind": "Kind",
+          "connected_to": "Connected to",
+          "lighting": "Lighting circuit",
+          "notes": "Notes"
+        },
+        "sections": {
+          "cable": {
+            "name": "Cable",
+            "description": "From what it is connected to, up to its furthest point.",
+            "data": {
+              "shape": "Ring or radial",
+              "live": "Line size (mm²)",
+              "cpc": "Earth size (mm²)",
+              "length": "Length",
+              "neutral": "Neutral size, if different (mm²)",
+              "r1_r2": "R1+R2"
+            },
+            "data_description": {
+              "length": "An estimate is fine. For a ring, the whole loop.",
+              "r1_r2": "From a test at 20 °C. Used instead of the cable's size and length."
+            }
+          },
+          "breaker": {
+            "name": "Breaker",
+            "data": {
+              "type": "Type",
+              "rating": "Rating",
+              "device": "Device",
+              "rcd_ma": "RCD trip current",
+              "max_zs": "Maximum Zs"
+            },
+            "data_description": {
+              "max_zs": "Only for a fuse or anything else that is not type B, C or D."
+            }
+          },
+          "supply": {
+            "name": "Supply",
+            "data": {
+              "ze": "Ze",
+              "earthing": "Earthing",
+              "backup": "Keeps running without the grid",
+              "supply": "Can supply the house",
+              "load": "Can use power"
+            },
+            "data_description": {
+              "ze": "Impedance of the supply itself. For the grid, from a test or your supplier. Without it, only the resistance added by the cables is shown."
+            }
+          },
+          "test": {
+            "name": "Latest test",
+            "description": "A new date adds a result. The same date replaces it.",
+            "data": {
+              "date": "Date",
+              "zs": "Measured Zs"
+            }
+          },
+          "sensors": {
+            "name": "Sensors",
+            "description": "Saved for later. Nothing uses these yet.",
+            "data": {
+              "power": "Power",
+              "current": "Current",
+              "invert": "Reverse the sign",
+              "voltage": "Voltage",
+              "grid_status": "Grid connected"
+            }
+          }
+        }
+      },
+      "remove": {
+        "title": "Remove an item",
+        "data": {
+          "item": "Item"
+        }
+      },
+      "remove_confirm": {
+        "title": "Remove this item?",
+        "description": "{problems}**{name}** will be removed. {connected}",
+        "data": {
+          "connected": "What is connected to it"
+        }
+      },
+      "import": {
+        "title": "Import",
+        "description": "{problems}Paste a description of your installation, or part of it. A list of circuit names is enough to start. You can check the result before it is saved.",
+        "data": {
+          "text": "Description",
+          "connected_to": "What to do with it"
+        }
+      },
+      "review": {
+        "title": "Check before saving",
+        "description": "{review}\n\n≈ marks a guess. Submit to save, or close to discard."
+      },
+      "export": {
+        "title": "Export",
+        "description": "Exports contain names, notes and test results.",
+        "data": {
+          "item": "From this item onwards",
+          "sensors": "Include sensor names"
+        }
+      },
+      "export_text": {
+        "title": "Export",
+        "description": "Copy this text. Changes made here are not saved.",
+        "data": {
+          "text": "Description"
+        }
+      }
+    },
+    "error": {
+      "invalid": "Some details need putting right. See above."
+    }
+  },
+  "selector": {
+    "kind": {
+      "options": {
+        "board": "Board",
+        "gateway": "Backup gateway",
+        "junction": "Junction",
+        "circuit": "Circuit",
+        "spur": "Spur",
+        "plug": "Smart plug",
+        "grid": "Grid",
+        "battery": "Battery",
+        "solar": "Solar",
+        "generator": "Generator"
+      }
+    },
+    "shape": {
+      "options": {
+        "unknown": "Not known",
+        "radial": "Radial",
+        "ring": "Ring"
+      }
+    },
+    "yes_no": {
+      "options": {
+        "usual": "As usual for its kind",
+        "yes": "Yes",
+        "no": "No"
+      }
+    },
+    "device": {
+      "options": {
+        "mcb": "MCB",
+        "rcbo": "RCBO",
+        "fuse": "Fuse"
+      }
+    },
+    "connected": {
+      "options": {
+        "keep": "Keep it, connected one level up",
+        "remove": "Remove it too"
+      }
     }
   }
 }

@@ -1,15 +1,15 @@
 {
  "gateway": [
   {"id": "backup_gateway", "kind": "gateway", "parent": null, "cable": null, "breaker": null, "lighting": false, "load": false, "supply": false, "backed_up": true},
-  {"id": "grid", "kind": "grid", "parent": "backup_gateway", "cable": [25, 16, 3, false], "breaker": null, "lighting": false, "load": true, "supply": true, "backed_up": false},
-  {"id": "roof_panels", "kind": "solar", "parent": "backup_gateway", "cable": [6, 2.5, 12, false], "breaker": ["B", 32], "lighting": false, "load": false, "supply": true, "backed_up": true},
-  {"id": "battery", "kind": "battery", "parent": "backup_gateway", "cable": [6, 2.5, 8, false], "breaker": ["B", 32], "lighting": false, "load": true, "supply": true, "backed_up": true},
-  {"id": "consumer_unit", "kind": "board", "parent": "backup_gateway", "cable": [25, 16, 5, false], "breaker": null, "lighting": false, "load": false, "supply": false, "backed_up": true},
+  {"id": "grid", "kind": "grid", "parent": "backup_gateway", "cable": [25, 16, 3, null], "breaker": null, "lighting": false, "load": true, "supply": true, "backed_up": false},
+  {"id": "roof_panels", "kind": "solar", "parent": "backup_gateway", "cable": [6, 2.5, 12, null], "breaker": ["B", 32], "lighting": false, "load": false, "supply": true, "backed_up": true},
+  {"id": "battery", "kind": "battery", "parent": "backup_gateway", "cable": [6, 2.5, 8, null], "breaker": ["B", 32], "lighting": false, "load": true, "supply": true, "backed_up": true},
+  {"id": "consumer_unit", "kind": "board", "parent": "backup_gateway", "cable": [25, 16, 5, null], "breaker": null, "lighting": false, "load": false, "supply": false, "backed_up": true},
   {"id": "ground_floor_sockets", "kind": "circuit", "parent": "consumer_unit", "cable": [2.5, 1.5, 60, true], "breaker": ["B", 32], "lighting": false, "load": true, "supply": false, "backed_up": true},
-  {"id": "utility_room", "kind": "spur", "parent": "ground_floor_sockets", "cable": [2.5, 1.5, 12, false], "breaker": ["B", 32], "lighting": false, "load": true, "supply": false, "backed_up": true},
+  {"id": "utility_room", "kind": "spur", "parent": "ground_floor_sockets", "cable": [2.5, 1.5, 12, null], "breaker": ["B", 32], "lighting": false, "load": true, "supply": false, "backed_up": true},
   {"id": "freezer_plug", "kind": "plug", "parent": "ground_floor_sockets", "cable": null, "breaker": ["B", 32], "lighting": false, "load": true, "supply": false, "backed_up": true},
-  {"id": "kitchen_radial", "kind": "circuit", "parent": "consumer_unit", "cable": [2.5, 1.5, 25, false], "breaker": ["B", 20], "lighting": false, "load": true, "supply": false, "backed_up": true},
-  {"id": "lights", "kind": "circuit", "parent": "consumer_unit", "cable": [1.5, 1, 35, false], "breaker": ["B", 6], "lighting": true, "load": true, "supply": false, "backed_up": true}
+  {"id": "kitchen_radial", "kind": "circuit", "parent": "consumer_unit", "cable": [2.5, 1.5, 25, null], "breaker": ["B", 20], "lighting": false, "load": true, "supply": false, "backed_up": true},
+  {"id": "lights", "kind": "circuit", "parent": "consumer_unit", "cable": [1.5, 1, 35, null], "breaker": ["B", 6], "lighting": true, "load": true, "supply": false, "backed_up": true}
  ],
  "names-only": [
   {"id": "consumer_unit", "kind": "board", "parent": null, "cable": null, "breaker": null, "lighting": false, "load": false, "supply": false, "backed_up": false},
@@ -20,45 +20,45 @@
  ],
  "nested-boards": [
   {"id": "farmhouse", "kind": "board", "parent": null, "cable": null, "breaker": null, "lighting": false, "load": false, "supply": false, "backed_up": false},
-  {"id": "grid", "kind": "grid", "parent": "farmhouse", "cable": [25, 16, 6, false], "breaker": null, "lighting": false, "load": true, "supply": true, "backed_up": false},
-  {"id": "workshop", "kind": "board", "parent": "farmhouse", "cable": [16, 16, 35, false], "breaker": ["C", 50], "lighting": false, "load": false, "supply": false, "backed_up": false},
-  {"id": "workshop_roof", "kind": "solar", "parent": "workshop", "cable": [4, 4, 9, false], "breaker": ["B", 20], "lighting": false, "load": false, "supply": true, "backed_up": false},
-  {"id": "lathe", "kind": "circuit", "parent": "workshop", "cable": [2.5, 2.5, 7, false], "breaker": ["D", 16], "lighting": false, "load": true, "supply": false, "backed_up": false},
-  {"id": "stables", "kind": "board", "parent": "workshop", "cable": [6, 6, 40, false], "breaker": ["B", 32], "lighting": false, "load": false, "supply": false, "backed_up": false},
-  {"id": "stable_lights", "kind": "circuit", "parent": "stables", "cable": [1.5, 1.5, 20, false], "breaker": ["B", 6], "lighting": true, "load": true, "supply": false, "backed_up": false}
+  {"id": "grid", "kind": "grid", "parent": "farmhouse", "cable": [25, 16, 6, null], "breaker": null, "lighting": false, "load": true, "supply": true, "backed_up": false},
+  {"id": "workshop", "kind": "board", "parent": "farmhouse", "cable": [16, 16, 35, null], "breaker": ["C", 50], "lighting": false, "load": false, "supply": false, "backed_up": false},
+  {"id": "workshop_roof", "kind": "solar", "parent": "workshop", "cable": [4, 4, 9, null], "breaker": ["B", 20], "lighting": false, "load": false, "supply": true, "backed_up": false},
+  {"id": "lathe", "kind": "circuit", "parent": "workshop", "cable": [2.5, 2.5, 7, null], "breaker": ["D", 16], "lighting": false, "load": true, "supply": false, "backed_up": false},
+  {"id": "stables", "kind": "board", "parent": "workshop", "cable": [6, 6, 40, null], "breaker": ["B", 32], "lighting": false, "load": false, "supply": false, "backed_up": false},
+  {"id": "stable_lights", "kind": "circuit", "parent": "stables", "cable": [1.5, 1.5, 20, null], "breaker": ["B", 6], "lighting": true, "load": true, "supply": false, "backed_up": false}
  ],
  "off-grid": [
   {"id": "cabin", "kind": "board", "parent": null, "cable": null, "breaker": null, "lighting": false, "load": false, "supply": false, "backed_up": true},
-  {"id": "battery", "kind": "battery", "parent": "cabin", "cable": [10, 10, 2, false], "breaker": null, "lighting": false, "load": true, "supply": true, "backed_up": true},
-  {"id": "generator", "kind": "generator", "parent": "cabin", "cable": [6, 6, 15, false], "breaker": ["C", 32], "lighting": false, "load": false, "supply": true, "backed_up": true},
-  {"id": "panels", "kind": "solar", "parent": "cabin", "cable": [4, 4, 10, false], "breaker": null, "lighting": false, "load": false, "supply": true, "backed_up": true},
-  {"id": "everything", "kind": "circuit", "parent": "cabin", "cable": [2.5, 1.5, 9, false], "breaker": ["B", 16], "lighting": false, "load": true, "supply": false, "backed_up": true}
+  {"id": "battery", "kind": "battery", "parent": "cabin", "cable": [10, 10, 2, null], "breaker": null, "lighting": false, "load": true, "supply": true, "backed_up": true},
+  {"id": "generator", "kind": "generator", "parent": "cabin", "cable": [6, 6, 15, null], "breaker": ["C", 32], "lighting": false, "load": false, "supply": true, "backed_up": true},
+  {"id": "panels", "kind": "solar", "parent": "cabin", "cable": [4, 4, 10, null], "breaker": null, "lighting": false, "load": false, "supply": true, "backed_up": true},
+  {"id": "everything", "kind": "circuit", "parent": "cabin", "cable": [2.5, 1.5, 9, null], "breaker": ["B", 16], "lighting": false, "load": true, "supply": false, "backed_up": true}
  ],
  "partial-backup": [
   {"id": "main_board", "kind": "board", "parent": null, "cable": null, "breaker": null, "lighting": false, "load": false, "supply": false, "backed_up": false},
-  {"id": "grid", "kind": "grid", "parent": "main_board", "cable": [25, 16, 2, false], "breaker": null, "lighting": false, "load": true, "supply": true, "backed_up": false},
-  {"id": "car_charger", "kind": "circuit", "parent": "main_board", "cable": [10, 4, 18, false], "breaker": ["B", 40], "lighting": false, "load": true, "supply": false, "backed_up": false},
-  {"id": "backup_gateway", "kind": "gateway", "parent": "main_board", "cable": [16, 10, 4, false], "breaker": [null, 63], "lighting": false, "load": false, "supply": false, "backed_up": true},
-  {"id": "battery", "kind": "battery", "parent": "backup_gateway", "cable": [4, 2.5, 3, false], "breaker": ["B", 25], "lighting": false, "load": true, "supply": true, "backed_up": true},
-  {"id": "backed_up_circuits", "kind": "board", "parent": "backup_gateway", "cable": [16, 10, 1, false], "breaker": [null, 63], "lighting": false, "load": false, "supply": false, "backed_up": true},
-  {"id": "lights", "kind": "circuit", "parent": "backed_up_circuits", "cable": [1.5, 1, 40, false], "breaker": ["B", 6], "lighting": true, "load": true, "supply": false, "backed_up": true},
-  {"id": "fridge_and_freezer", "kind": "circuit", "parent": "backed_up_circuits", "cable": [2.5, 1.5, 14, false], "breaker": ["B", 16], "lighting": false, "load": true, "supply": false, "backed_up": true}
+  {"id": "grid", "kind": "grid", "parent": "main_board", "cable": [25, 16, 2, null], "breaker": null, "lighting": false, "load": true, "supply": true, "backed_up": false},
+  {"id": "car_charger", "kind": "circuit", "parent": "main_board", "cable": [10, 4, 18, null], "breaker": ["B", 40], "lighting": false, "load": true, "supply": false, "backed_up": false},
+  {"id": "backup_gateway", "kind": "gateway", "parent": "main_board", "cable": [16, 10, 4, null], "breaker": [null, 63], "lighting": false, "load": false, "supply": false, "backed_up": true},
+  {"id": "battery", "kind": "battery", "parent": "backup_gateway", "cable": [4, 2.5, 3, null], "breaker": ["B", 25], "lighting": false, "load": true, "supply": true, "backed_up": true},
+  {"id": "backed_up_circuits", "kind": "board", "parent": "backup_gateway", "cable": [16, 10, 1, null], "breaker": [null, 63], "lighting": false, "load": false, "supply": false, "backed_up": true},
+  {"id": "lights", "kind": "circuit", "parent": "backed_up_circuits", "cable": [1.5, 1, 40, null], "breaker": ["B", 6], "lighting": true, "load": true, "supply": false, "backed_up": true},
+  {"id": "fridge_and_freezer", "kind": "circuit", "parent": "backed_up_circuits", "cable": [2.5, 1.5, 14, null], "breaker": ["B", 16], "lighting": false, "load": true, "supply": false, "backed_up": true}
  ],
  "split-tails": [
   {"id": "meter_tails", "kind": "junction", "parent": null, "cable": null, "breaker": null, "lighting": false, "load": false, "supply": false, "backed_up": false},
-  {"id": "grid", "kind": "grid", "parent": "meter_tails", "cable": [25, 16, 1, false], "breaker": null, "lighting": false, "load": true, "supply": true, "backed_up": false},
-  {"id": "house", "kind": "board", "parent": "meter_tails", "cable": [25, 16, 2, false], "breaker": null, "lighting": false, "load": false, "supply": false, "backed_up": false},
+  {"id": "grid", "kind": "grid", "parent": "meter_tails", "cable": [25, 16, 1, null], "breaker": null, "lighting": false, "load": true, "supply": true, "backed_up": false},
+  {"id": "house", "kind": "board", "parent": "meter_tails", "cable": [25, 16, 2, null], "breaker": null, "lighting": false, "load": false, "supply": false, "backed_up": false},
   {"id": "sockets", "kind": "circuit", "parent": "house", "cable": [2.5, 1.5, 48, true], "breaker": ["B", 32], "lighting": false, "load": true, "supply": false, "backed_up": false},
-  {"id": "annexe", "kind": "board", "parent": "meter_tails", "cable": [16, 10, 22, false], "breaker": null, "lighting": false, "load": false, "supply": false, "backed_up": false},
-  {"id": "sockets_2", "kind": "circuit", "parent": "annexe", "cable": [2.5, 1.5, 16, false], "breaker": ["B", 20], "lighting": false, "load": true, "supply": false, "backed_up": false}
+  {"id": "annexe", "kind": "board", "parent": "meter_tails", "cable": [16, 10, 22, null], "breaker": null, "lighting": false, "load": false, "supply": false, "backed_up": false},
+  {"id": "sockets_2", "kind": "circuit", "parent": "annexe", "cable": [2.5, 1.5, 16, null], "breaker": ["B", 20], "lighting": false, "load": true, "supply": false, "backed_up": false}
  ],
  "unusual": [
   {"id": "board_main", "kind": "board", "parent": null, "cable": null, "breaker": null, "lighting": false, "load": false, "supply": false, "backed_up": false},
   {"id": "grid", "kind": "grid", "parent": "board_main", "cable": null, "breaker": null, "lighting": false, "load": true, "supply": true, "backed_up": false},
-  {"id": "car_charger", "kind": "circuit", "parent": "board_main", "cable": [10, 4, 15, false], "breaker": ["B", 40], "lighting": false, "load": true, "supply": true, "backed_up": false},
+  {"id": "car_charger", "kind": "circuit", "parent": "board_main", "cable": [10, 4, 15, null], "breaker": ["B", 40], "lighting": false, "load": true, "supply": true, "backed_up": false},
   {"id": "cafe_ring", "kind": "circuit", "parent": "board_main", "cable": [2.5, 1.5, null, true], "breaker": ["B", 32], "lighting": false, "load": true, "supply": false, "backed_up": false},
-  {"id": "joint_box", "kind": "junction", "parent": "cafe_ring", "cable": [null, null, 6, false], "breaker": ["B", 32], "lighting": false, "load": false, "supply": false, "backed_up": false},
+  {"id": "joint_box", "kind": "junction", "parent": "cafe_ring", "cable": [null, null, 6, null], "breaker": ["B", 32], "lighting": false, "load": false, "supply": false, "backed_up": false},
   {"id": "7", "kind": "spur", "parent": "joint_box", "cable": null, "breaker": ["B", 32], "lighting": false, "load": true, "supply": false, "backed_up": false},
-  {"id": "immersion_heater", "kind": "circuit", "parent": "board_main", "cable": [2.5, null, 11, false], "breaker": [null, 15], "lighting": false, "load": true, "supply": false, "backed_up": false}
+  {"id": "immersion_heater", "kind": "circuit", "parent": "board_main", "cable": [2.5, null, 11, null], "breaker": [null, 15], "lighting": false, "load": true, "supply": false, "backed_up": false}
  ]
 }

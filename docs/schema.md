@@ -2,7 +2,7 @@
 
 How an electrical installation is described: what is connected to what, the cables and breakers, and which Home Assistant sensors belong where. The same description is written by hand, edited in forms, imported and exported.
 
-**Status: proposal, discussed with the owner on 2026-12-28.** The code that reads, checks and writes it is built, in `custom_components/circuit_impedance/installation.py`. Nothing uses it yet: there are no forms, import or export, and the card cannot read it. For the options that work today, see the [README](../README.md). All examples are made up.
+**Status: proposal, discussed with the owner on 2026-12-28.** The integration can read, check, import, export and edit it in forms, and works out what is missing. The card cannot read it yet, and the sensors entered in it are not used yet. For the options that work today, see the [README](../README.md). All examples are made up.
 
 Agreed with the owner so far:
 
@@ -134,21 +134,25 @@ These go beside the root item and describe the whole installation:
 | --- | --- |
 | `2.5/1.5, 25 m` | Line size / earth (CPC) size in mm², then length |
 | `ring 2.5/1.5, 60 m` | Ring final, with the full length of the loop |
-| `2.5/1.5` or `25 m` | Only part of it is known |
+| `radial 2.5/1.5, 25 m` | Known not to be a ring |
+| `2.5 mm², 25 m`, `2.5/1.5`, `25 m` or `ring` | Only part of it is known |
 | `{ live: 25, neutral: 16, cpc: 16, length: 3, ring: no }` | Long form, for anything the short form cannot say |
 
-The neutral is the same size as the line unless the long form says otherwise.
+The neutral is the same size as the line unless the long form says otherwise. Without `ring` or `radial`, the shape counts as not known.
 
 ### Breaker
 
 | Written as | Meaning |
 | --- | --- |
 | `B32` | Type and rating in amps |
+| `32` or `32 A` | Only the rating is known |
 | `{ type: B, rating: 32, device: rcbo, rcd_ma: 30 }` | Long form. `device` and `rcd_ma` are for reference only |
 | `{ device: fuse, rating: 80, max_zs: 0.5 }` | Anything other than type B, C or D needs `max_zs` in Ω before its limit can be checked |
 
 ### Writing it by hand
 
+- Leave out what you do not know, or write `?` or `unknown`.
+- A plain list of circuit names can be imported. They are put under a board called Consumer unit.
 - Software reads both forms and writes the short one wherever it can.
 - `yes`/`no` and `true`/`false` both work. YAML readers disagree about `yes`, so it must also be accepted as text.
 - Put a name in quotes if it contains a colon followed by a space, or `#`.
@@ -206,15 +210,54 @@ Sensors are kept apart from the design, because they belong to one Home Assistan
 
 **Results** are a third layer, held only by the integration: load steps, resistance, baselines and alerts, linked by the same `id`. Home Assistant keeps the history of the sensors themselves, so nothing is copied here.
 
+## Working out what is missing
+
+People often do not know a breaker, a cable size, or whether a circuit is a ring. The software shows what it can from what was entered (owner, 2026-12-28). The rules are in `custom_components/circuit_impedance/inference.py`.
+
+- Every guess is marked `≈`, says what it is based on, and marks everything calculated from it.
+- Guesses are never saved or exported, and never used as the basis for a length or cable size.
+- If there are two likely answers, both are given instead of choosing.
+
+| Missing | Worked out from | Otherwise |
+| --- | --- | --- |
+| Length | Cable size, and R1+R2 or a tested Zs | Unknown. If it may be a ring, the radial and ring lengths are both given |
+| Cable size | Length, ring or radial, and R1+R2 or a tested Zs. Only when one standard twin and earth size clearly fits | Unknown |
+| Earth size | Line size, taking the cable to be twin and earth | Unknown |
+| Ring or radial | Never guessed, whatever the breaker or cable size | Calculated as a radial, which gives the higher Zs, and marked |
+| Breaker | Never guessed | Unknown |
+| Main cables, such as meter tails | Never guessed | Left out of Zs, and said so |
+| `ze` | Never guessed, not even from the earthing type | The resistance added by the cables is shown without a Zs |
+
+- A cable size is **never** worked out from the breaker, because an undersized cable is exactly the fault that would hide.
+- A tested Zs is used only if it is at least 0.1 Ω above the point before it. A smaller difference says little about the cable.
+- The software draws no conclusions about whether a circuit is safe or correct, and gives no advice, unless official documentation supports it (owner, 2026-12-28).
+
+### Sources
+
+| Used | Source |
+| --- | --- |
+| Copper resistance at 20 °C, 1 to 16 mm², and the earth size in twin and earth | [Prysmian 6242Y datasheet](https://datasheet.prysmian.com/pdf/datasheet/en-GB/312416/GB00_6242Y), a cable made to BS 6004 |
+| Copper resistance, 25 and 35 mm² | Not confirmed yet |
+| `temperature_factor` 1.2 | 50 °C of warming, from 20 to 70 °C, at 0.004 per °C. [IET Wiring Matters, May 2024](https://electrical.theiet.org/wiring-matters/years/2024/100-may-2024/why-are-the-values-of-maximum-earth-fault-loop-impedance-different/) gives both 70 °C as common and the 0.004 |
+| (r1 + r2) ÷ 4 for a ring | [IET Wiring Matters, March 2022](https://electrical.theiet.org/wiring-matters/years/2022/89-march-2022/resistance-readings-for-step-3-of-the-ring-final-circuit-test/), which calls it a rule of thumb |
+| The 0.1 Ω minimum, and how closely a cable size must fit | Our own choices, to avoid weak guesses |
+
+Left out for lack of support:
+
+- **Ze from the earthing type.** 0.35 Ω (TN-C-S) and 0.8 Ω (TN-S) come from a 1991 document that has been replaced. Network operators have [no obligation to provide a particular maximum](https://electrical.theiet.org/wiring-matters/years/2018/72-september-2018/earth-fault-loop-impedance-revision-of-ena-engineering-recommendation-p23/).
+- **Breaker size from the cable,** such as 20 A for a 2.5 mm² radial or 32 A for a ring. This is widely attributed to BS 7671 Appendix 15, but the text itself has not been checked. It could be added once someone with the standard confirms it.
+- **Typical sizes of meter tails.** Only forum posts were found.
+
 ## Ids
 
 - The software creates an `id` from the name when an item is first saved. It never changes, so renaming or moving an item keeps its sensors and results.
 - Exports include ids. People writing by hand leave them out.
-- Importing an item without an id matches it by name and position. If it is not certain, the user is asked whether it is the same item. It never guesses, because a wrong match would join one circuit's history to another.
+- Importing an item without an id matches it only if its kind, name and place are all the same, and nothing else there shares them. Otherwise it is a new item, because a wrong match would join one circuit's history to another. The review before saving lists what would be added and removed.
 - Replacing a cable or moving a plug keeps the id but makes the resistance baseline out of date. The forms should offer to reset it.
 
 ## Import and export
 
+- **Small spelling mistakes** in the names of fields are put right, such as `braeker`, and listed for the user to confirm. Values are never corrected.
 - **Whole installation:** shows what will be added, changed and removed, and applies nothing until confirmed. Matching items keep their sensors and results.
 - **Fragment:** an item and everything under it, in the same format. The user chooses what to connect it to. Ids already in use are replaced with new ones.
 - A breaker or lighting setting that came from above is written into the fragment, so its meaning does not change.
@@ -249,6 +292,7 @@ One item is one form. Its sections match the layers, so a form never mixes desig
 | Sensors | Power, current, voltage, offset, sign, timing | Sensors |
 
 - Only the sections that apply to the kind are shown.
+- Sensor timing (`update_interval`, `min_step`) and `voltage_offset` are not on the forms yet. Importing them works, and the forms keep them.
 - The first version uses Home Assistant's own forms, with import and export for larger changes. A visual tree editor can come later and use the same format.
 
 ## Storage in Home Assistant

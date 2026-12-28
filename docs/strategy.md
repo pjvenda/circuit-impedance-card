@@ -38,9 +38,9 @@ Every calculated value is an estimate. None of this replaces inspection and test
 | Live data as the main use of the card | Decided (owner, 2026-12-26) |
 | Multiple sources, two-way flow, configurable backup | **Built** (not released) |
 | Board card | Decided |
-| Installation format, with import and export | Reader and checks **built**, not used yet. Import, export and forms to do; see [Installation format](schema.md) |
+| Installation format, with import and export | Import, export and forms **built** in the integration (not released). The card does not read it yet; see [Installation format](schema.md) |
 | Setting up circuits visually | Decided, in the integration's setup dialogs |
-| Inferred cable length and size | Decided; rules below are proposed |
+| Inferred cable length and size | **Built** in the integration (not released), not in the card |
 | Resistance estimator | **Built** (not released, tried on one incomer) |
 | Resistance monitoring in this repo | Decided |
 | Companion integration | Supply resistance **built** (not released). Circuits, baseline and alerts decided, not built |
@@ -174,7 +174,7 @@ Incomplete circuits must be handled while they are being entered, and a card edi
 
 ### Inferred cable data
 
-Length and CSA are both optional, and are worked out where there is enough information.
+Length and CSA are both optional, and are worked out where there is enough information. The rules as built are in [Installation format](schema.md#working-out-what-is-missing).
 
 - Inputs are `r1_r2`, or `measured.zs` minus the Zs of the parent. Prefer `r1_r2`. Both are cold readings, so compare with 20 °C values.
 - **CSA known, length missing:** length = resistance ÷ (r1 + r2 per metre), times 4 for a ring.
@@ -201,12 +201,12 @@ Open: baseline period, alert thresholds, minimum load, and whether the trend app
 2. **Live data.** Built: the simulator, sources, live sensors, the selector and the Load and Voltage views.
 3. **Resistance estimator:** Python with tests and no Home Assistant code. Built, with a command to run it on exported history. The first trial on real meters gave a steady result for the incomer. No circuit has had enough large steps yet. See [Trial on exported history](sensors.md#trial-on-exported-history).
 4. **Integration,** starting with the incomer only. Built to its [specification](sensors.md#step-4-specification-incomer-only). Next, run it on real meters for at least 4 weeks before choosing thresholds. Step 5 can go ahead meanwhile.
-5. **Circuit setup** in the integration. Agree the [installation format](schema.md) first.
+5. **Circuit setup** in the integration. The forms, import and export are built. Next, the card reads the installation from the integration.
 6. **Per-circuit resistance, baseline, drift and alerts,** with thresholds chosen from the real spread.
-7. **Inferred cable data.**
+7. **Inferred cable data.** Built in the integration, ahead of step 6. See [the rules](schema.md#working-out-what-is-missing).
 8. **Board card.**
 
-Before the first release, the owner checks the copper resistances and the B/C/D trip multiples in `src/model.ts` against BS 7671. They have not been verified against the published tables.
+Before the first release, the owner checks the copper resistances and the B/C/D trip multiples in `src/model.ts` against BS 7671. The resistances up to 16 mm² match a manufacturer's datasheet, listed with the other [sources](schema.md#sources). The rest have not been verified against the published tables.
 
 ## Not planned
 

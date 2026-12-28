@@ -10,6 +10,9 @@ CONF_GRID_STATUS = "grid_status"
 CONF_UPDATE_INTERVAL = "update_interval"
 CONF_MIN_STEP = "min_step"
 
+# The description of the installation, in the entry's options
+CONF_INSTALLATION = "installation"
+
 DEFAULT_UPDATE_INTERVAL = 30
 DEFAULT_MIN_STEP = 4
 

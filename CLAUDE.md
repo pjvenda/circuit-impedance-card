@@ -28,7 +28,8 @@ This repo is public. `README.md` documents the options and calculations; keep it
 - `src/types.ts`: config and tree types.
 - `custom_components/circuit_impedance/estimator.py`: line-neutral resistance from load steps. No Home Assistant imports.
 - `custom_components/circuit_impedance/collector.py`: feeds live readings to the estimator, stores its steps and works out the status. The other files there are the setup dialogs, sensors and diagnostics. It covers the supply only so far.
-- `custom_components/circuit_impedance/installation.py`: reads, checks and writes the format in `docs/schema.md`. No Home Assistant imports. Nothing uses it yet.
+- `custom_components/circuit_impedance/installation.py`: reads, checks and writes the format in `docs/schema.md`. No Home Assistant imports. `editing.py` (import, connect, remove), `inference.py` (works out what is missing) and `overview.py` (describes it in words) build on it, also without Home Assistant.
+- `custom_components/circuit_impedance/options_flow.py`: the forms, import and export.
 - `test/installations/`: made-up examples of different homes, with the results every reader must give. Never add a real one.
 - `dev/trial.py`: runs the estimator on exported history. Never put exports in the repo.
 - Lit with TypeScript, bundled by Vite. Reactive properties use `static properties` with `declare`, not decorators.
@@ -42,6 +43,8 @@ This repo is public. `README.md` documents the options and calculations; keep it
 - Run `npm test`, `npm run build` and, for changes to the integration, `test/ha` before committing. Show the diff and wait for approval before committing or pushing.
 - Add or update tests for any change to `src/model.ts` or the integration.
 - Do not change electrical constants or limits without saying so and giving the source.
+- Mark every guess as one, and never infer a cable size from a breaker.
+- Draw no conclusions and give no recommendations, in the software, the documentation or replies, unless official documentation supports them (owner, 2026-12-28). List the source in [docs/schema.md](docs/schema.md#sources). Forum posts and search summaries do not count.
 - Label calculated values as estimates. The card does not replace inspection and testing.
 - Use Home Assistant theme variables for colours, and check both light and dark themes.
 - Use British English in text and documentation.
@@ -68,7 +71,7 @@ This repo is public. `README.md` documents the options and calculations; keep it
 Read these before starting any feature, and update them in the same change when something is decided or built:
 
 - [docs/strategy.md](docs/strategy.md): purpose, principles, planned functionality with status, and order of work. This is the only place for the plan.
-- [docs/schema.md](docs/schema.md): proposed format for describing an installation, for the forms, import and export. Only its reader is built. It would replace the card's present options.
+- [docs/schema.md](docs/schema.md): proposed format for describing an installation, for the forms, import and export, and the rules for guesses. Built in the integration. The card does not read it yet. It would replace the card's present options.
 - [docs/sensors.md](docs/sensors.md): deriving resistance from live readings, expected accuracy, estimator and the companion integration.
 - [docs/mockups/](docs/mockups/README.md): proposed views, using made-up data.
 

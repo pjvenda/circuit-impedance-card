@@ -8,8 +8,14 @@ import probatio
 
 from homeassistant.components.binary_sensor import DOMAIN as BINARY_SENSOR
 from homeassistant.components.sensor import DOMAIN as SENSOR, SensorDeviceClass
-from homeassistant.config_entries import SOURCE_RECONFIGURE, ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import (
+    SOURCE_RECONFIGURE,
+    ConfigEntry,
+    ConfigFlow,
+    ConfigFlowResult,
+)
 from homeassistant.const import CONF_NAME
+from homeassistant.core import callback
 from homeassistant.helpers import selector
 
 from .const import (
@@ -25,6 +31,7 @@ from .const import (
     DOMAIN,
     MEASURED,
 )
+from .options_flow import InstallationFlow
 
 
 def _sensor(device_class: SensorDeviceClass) -> selector.EntitySelector:
@@ -69,6 +76,11 @@ class CircuitImpedanceConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
     _data: dict[str, Any]
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> InstallationFlow:
+        return InstallationFlow()
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None

@@ -14,6 +14,7 @@ from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass, field, fields
 from datetime import date
+from difflib import get_close_matches
 from math import isfinite
 from typing import Any
 
@@ -66,7 +67,8 @@ class Cable:
     """None means the same as the line conductor."""
     length: float | None = None
     """Metres. For a ring, the full length of the loop."""
-    ring: bool = False
+    ring: bool | None = None
+    """True for a ring, False for a radial, None when it is not known."""
 
 
 @dataclass(frozen=True)
@@ -205,16 +207,22 @@ class Installation:
 
 _NUMBER = r"\d+(?:\.\d+)?"
 _CABLE = re.compile(
-    rf"(?P<ring>ring\b)?\s*(?:(?P<live>{_NUMBER})\s*/\s*(?P<cpc>{_NUMBER})(?:\s*mm(?:²|2))?)?"
+    rf"(?P<shape>(?:ring|radial)\b)?\s*"
+    rf"(?:(?P<live>{_NUMBER})\s*(?:/\s*(?P<cpc>{_NUMBER})(?:\s*mm(?:²|2)?)?|mm(?:²|2)?))?"
     rf"\s*,?\s*(?:(?P<length>{_NUMBER})\s*m)?",
     re.IGNORECASE,
 )
-_BREAKER = re.compile(rf"(?P<type>[BCD])\s*(?P<rating>{_NUMBER})", re.IGNORECASE)
+_BREAKER = re.compile(rf"(?P<type>[BCD])?\s*(?P<rating>{_NUMBER})\s*A?", re.IGNORECASE)
+_UNKNOWN = ("?", "", "unknown")
 _ENTITY = re.compile(r"[a-z0-9_]+\.[a-z0-9_]+")
 _ID = re.compile(r"[a-z0-9_]+")
 
 _TOP = ("format", "voltage", "temperature_factor")
 _LINK = ("cable", "r1_r2", "breaker")
+_FIELDS = (
+    *(f.name for f in fields(Item) if f.name not in ("kind", "name", "parent", "new_id")),
+    "connected",
+)
 _FLOWS = ("power", "current")
 
 
@@ -244,19 +252,32 @@ def load_yaml(text: str) -> Any:
         raise InvalidInstallation([f"{where}this is not valid YAML: {reason}"]) from None
 
 
-def read(data: Any) -> Installation:
-    """Reads the nested form. Raises InvalidInstallation with every problem."""
-    return _Reader().read(data)
+def read(data: Any, fixes: list[str] | None = None) -> Installation:
+    """Reads the nested form. Raises InvalidInstallation with every problem.
+
+    With a list for `fixes`, small mistakes are put right and described there,
+    for the user to confirm. Without one they are problems like any other.
+    """
+    return _Reader(fixes).read(data)
+
+
+def check(installation: Installation) -> Installation:
+    """Checks an installation that was changed in code."""
+    return read(write(installation, sensors=True))
 
 
 class _Reader:
-    def __init__(self) -> None:
+    def __init__(self, fixes: list[str] | None) -> None:
+        self.fixes = fixes
         self.problems: list[str] = []
         self.items: list[Item] = []
         self.ids: set[str] = set()
         self.scanned = 0
 
     def read(self, data: Any) -> Installation:
+        if isinstance(data, list) and data and self.fixes is not None:
+            self.fixes.append("Put everything under a board called Consumer unit")
+            data = {"board": "Consumer unit", "connected": data}
         if not isinstance(data, dict):
             raise InvalidInstallation(["Start with a board, gateway or junction"])
         version = data.get("format", FORMAT)
@@ -311,11 +332,15 @@ class _Reader:
                 self.problems.append(problem)
             return
         under = f" under {parent.name}" if parent else ""
+        if isinstance(data, str) and data.strip() and self.fixes is not None:
+            self.fixes.append(f"{data.strip()}: taken as a circuit")
+            data = {"circuit": data}
         if not isinstance(data, dict):
             self.problems.append(
                 f"An item{under} must start with its kind and name, such as circuit: Lights"
             )
             return
+        data = self._spelling(data, (*KINDS, *_FIELDS), f"An item{under}")
         kinds = [key for key in data if key in KINDS]
         if len(kinds) != 1:
             found = f"{' and '.join(kinds)} together" if kinds else ", ".join(map(str, data)) or "nothing"
@@ -329,10 +354,11 @@ class _Reader:
             self.problems.append(f"A {kind}{under} needs a name")
             return
         name = str(name).strip()
-        values = {k: v for k, v in data.items() if k not in (kind, "connected", "id") and v is not None}
-        known = {f.name for f in fields(Item)} - {"id", "kind", "name", "parent", "new_id"}
-        for key in [key for key in values if key not in known]:
-            self.problems.append(f"{name}: unknown field {key}")
+        values = {
+            k: v for k, v in data.items() if k not in (kind, "connected", "id") and not _unknown(v)
+        }
+        for key in [key for key in values if key not in _FIELDS]:
+            self.problems.append(f"{name}: unknown field {key}{_suggest(key, _FIELDS)}")
             del values[key]
 
         id = data.get("id")
@@ -420,6 +446,20 @@ class _Reader:
                     f"{item.name}: backup needs a gateway between it and the grid"
                 )
 
+    def _spelling(self, data: dict[Any, Any], known: tuple[str, ...], where: str) -> dict[Any, Any]:
+        """Corrects the names of fields that are nearly right."""
+        if self.fixes is None:
+            return data
+        where = next((str(data[key]) for key in data if key in KINDS and data[key]), where)
+        fixed: dict[Any, Any] = {}
+        for key, value in data.items():
+            match = _close(key, known)
+            if key not in known and match and match not in data and match not in fixed:
+                self.fixes.append(f"{where}: read {key} as {match}")
+                key = match
+            fixed[key] = value
+        return fixed
+
     # Fields
 
     def _field(self, name: str, key: str, value: Any) -> Any:
@@ -464,10 +504,11 @@ class _Reader:
 
     def _parts(self, value: Any, label: str, allowed: tuple[str, ...]) -> dict[str, Any]:
         """The long form of a field."""
+        value = self._spelling(value, allowed, label)
         for key in value:
             if key not in allowed:
-                self.problems.append(f"{label}: unknown field {key}")
-        parts = {k: v for k, v in value.items() if k in allowed and v is not None}
+                self.problems.append(f"{label}: unknown field {key}{_suggest(key, allowed)}")
+        parts = {k: v for k, v in value.items() if k in allowed and not _unknown(v)}
         if not value:
             self.problems.append(f"{label} is empty")
         return parts
@@ -480,13 +521,13 @@ class _Reader:
             if not match or not any(match.groups()):
                 self.problems.append(f"{label} should look like 2.5/1.5, 25 m, not {value}")
                 return None
-            parts = {k: _plain(float(v)) for k, v in match.groupdict().items() if v and k != "ring"}
-            if match["ring"]:
-                parts["ring"] = True
+            parts = {k: _plain(float(v)) for k, v in match.groupdict().items() if v and k != "shape"}
+            if match["shape"]:
+                parts["ring"] = match["shape"].lower() == "ring"
         read: dict[str, Any] = {}
         for key, part in parts.items():
             if key == "ring":
-                read[key] = bool(self._flag(part, f"{label}.ring"))
+                read[key] = self._flag(part, f"{label}.ring")
             elif (number := self._number(part, f"{label}.{key}")) is not None:
                 if key != "length" and number not in SIZES:
                     sizes = ", ".join(map(str, SIZES))
@@ -496,11 +537,12 @@ class _Reader:
 
     def _breaker(self, value: Any, label: str) -> Breaker | None:
         if not isinstance(value, dict):
-            match = _BREAKER.fullmatch(value.strip()) if isinstance(value, str) else None
+            text = "" if isinstance(value, bool) else str(value).strip()
+            match = _BREAKER.fullmatch(text)
             if not match:
                 self.problems.append(f"{label} should look like B32, not {value}")
                 return None
-            value = {"type": match["type"], "rating": _plain(float(match["rating"]))}
+            value = {"type": match["type"] or None, "rating": _plain(float(match["rating"]))}
         parts = self._parts(value, label, ("type", "rating", "device", "rcd_ma", "max_zs"))
         read: dict[str, Any] = {}
         for key, part in parts.items():
@@ -604,13 +646,12 @@ def _write_item(item: Item, sensors: bool) -> dict[str, Any]:
 
 def _write_cable(cable: Cable) -> str | dict[str, Any]:
     sizes = cable.live is not None and cable.cpc is not None
-    partly = (cable.live is None) != (cable.cpc is None)
-    if cable.neutral is not None or partly or not (sizes or cable.length or cable.ring):
-        long = _given(cable, ("live", "neutral", "cpc", "length"))
-        return {**long, "ring": True} if cable.ring else long or {"ring": False}
+    if cable.neutral is not None or (cable.live is None and cable.cpc is not None):
+        return _given(cable, ("live", "neutral", "cpc", "length", "ring"))
     parts = [f"{_plain(cable.live)}/{_plain(cable.cpc)}"] if sizes else []
+    parts += [f"{_plain(cable.live)} mm²"] if cable.live is not None and not sizes else []
     parts += [f"{_plain(cable.length)} m"] if cable.length else []
-    return " ".join((["ring"] if cable.ring else []) + [", ".join(parts)]).strip()
+    return " ".join(({True: ["ring"], False: ["radial"]}.get(cable.ring, [])) + [", ".join(parts)]).strip()
 
 
 def _write_breaker(breaker: Breaker) -> str | dict[str, Any]:
@@ -618,6 +659,8 @@ def _write_breaker(breaker: Breaker) -> str | dict[str, Any]:
     given = _given(breaker, keys)
     if set(given) == {"type", "rating"}:
         return f"{breaker.type}{_plain(breaker.rating)}"
+    if set(given) == {"rating"}:
+        return f"{_plain(breaker.rating)} A"
     return given
 
 
@@ -625,6 +668,28 @@ def _given(value: Any, keys: tuple[str, ...]) -> dict[str, Any]:
     return {key: found for key in keys if (found := getattr(value, key)) is not None}
 
 
+def _unknown(value: Any) -> bool:
+    """Nothing entered, or marked as not known."""
+    return value is None or (isinstance(value, str) and value.strip().lower() in _UNKNOWN)
+
+
+def _close(key: Any, known: tuple[str, ...]) -> str | None:
+    plain = str(key).strip().lower().replace(" ", "_").replace("-", "_")
+    return next(iter(get_close_matches(plain, known, n=1, cutoff=0.75)), None)
+
+
+def _suggest(key: Any, known: tuple[str, ...]) -> str:
+    match = _close(key, known)
+    return f". Did you mean {match}?" if match else ""
+
+
 def _plain(number: float | None) -> float | None:
     """25 rather than 25.0."""
     return int(number) if number is not None and number == int(number) else number
+
+
+def to_yaml(data: dict[str, Any]) -> str:
+    """Text for a person to read, keep or change."""
+    import yaml
+
+    return yaml.safe_dump(data, sort_keys=False, allow_unicode=True, width=1000)

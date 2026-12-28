@@ -189,7 +189,7 @@ The integration is approved. The details below are a starting point and may chan
 
 - **Integration:** circuit list, source sensors, estimation, baseline, drift, alerts.
 - **Card:** layout, views, static Zs from cable data, and showing the integration's entities.
-- Zs maths stays only in `src/model.ts`. Do not copy it into Python.
+- Limits and pass or fail stay only in `src/model.ts`. The integration calculates Zs itself for its overview, in `inference.py`. A test keeps its copper resistances the same as the card's.
 
 **Setup**
 

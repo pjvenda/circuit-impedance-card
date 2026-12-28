@@ -2,13 +2,14 @@ import json
 import re
 import sys
 import unittest
+from dataclasses import replace
 from pathlib import Path
 
 ROOT = Path(__file__).parents[2]
 sys.path[:0] = [str(ROOT / "custom_components/circuit_impedance")]
 
 from installation import (  # noqa: E402
-    SIZES, Breaker, Cable, InvalidInstallation, load_yaml, read, write,
+    SIZES, Breaker, Cable, InvalidInstallation, check, load_yaml, read, write,
 )
 
 EXAMPLES = sorted((ROOT / "test/installations").glob("*.yaml"))
@@ -126,6 +127,10 @@ class Short(unittest.TestCase):
             "2.5/1.5": Cable(2.5, 1.5),
             "25 m": Cable(length=25),
             "ring": Cable(ring=True),
+            "radial 2.5/1.5": Cable(2.5, 1.5, ring=False),
+            "radial": Cable(ring=False),
+            "2.5 mm², 25 m": Cable(2.5, length=25),
+            "6mm": Cable(6),
         }.items():
             with self.subTest(text):
                 self.assertEqual(self.link(cable=text).cable, cable)
@@ -133,10 +138,53 @@ class Short(unittest.TestCase):
     def test_breaker(self):
         for text in ("B32", "b 32", "B32.0"):
             self.assertEqual(self.link(breaker=text).breaker, Breaker("B", 32))
+        for value in (32, "32", "32A", "32 A"):
+            self.assertEqual(self.link(breaker=value).breaker, Breaker(rating=32))
+
+    def test_unknown_is_the_same_as_leaving_it_out(self):
+        for value in ("?", "unknown", "", None):
+            item = self.link(breaker=value, cable=value)
+            self.assertEqual((item.breaker, item.cable), (None, None))
+        self.assertEqual(self.link(cable={"live": 2.5, "cpc": "?"}).cable, Cable(2.5))
+
+    def test_every_cable_and_breaker_survives_writing(self):
+        for cable in (Cable(2.5), Cable(cpc=1.5), Cable(length=5), Cable(ring=False), Cable(ring=True),
+                      Cable(4, 1.5, 2.5, 9, False), Cable(2.5, length=3, ring=True)):
+            house = replace(self.house(), items=(self.house().root, replace(self.house().items[1], cable=cable)))
+            self.assertEqual(check(house).items[1].cable, cable)
+        for breaker in (Breaker(rating=32), Breaker("B"), Breaker("C", 6), Breaker(device="fuse")):
+            house = replace(self.house(), items=(self.house().root, replace(self.house().items[1], breaker=breaker)))
+            self.assertEqual(check(house).items[1].breaker, breaker)
 
     def test_yes_and_no_as_text(self):
         self.assertIs(self.link(lighting="yes").lighting, True)
         self.assertIs(self.link(lighting="No").lighting, False)
+
+    def house(self):
+        return read({"board": "A", "connected": [{"circuit": "B"}]})
+
+
+class Fixes(unittest.TestCase):
+    def test_near_misses_are_put_right_and_reported(self):
+        fixes = []
+        house = read({"board": "A", "conected": [{"Circuit": "B", "braeker": {"tpye": "B", "rating": 6}}]}, fixes)
+        self.assertEqual(house.item("b").breaker, Breaker("B", 6))
+        self.assertEqual(len(fixes), 4)
+        self.assertIn("read braeker as breaker", " ".join(fixes))
+
+    def test_a_list_of_names_is_enough(self):
+        fixes = []
+        house = read(["Lights", {"circuit": "Sockets"}], fixes)
+        self.assertEqual([i.name for i in house.items], ["Consumer unit", "Lights", "Sockets"])
+        self.assertEqual(len(fixes), 2)
+
+    def test_two_fields_are_never_merged(self):
+        with self.assertRaisesRegex(InvalidInstallation, "braeker"):
+            read(circuit(breaker="B6", braeker="B32"), [])
+
+    def test_something_unrecognisable_is_still_refused(self):
+        with self.assertRaisesRegex(InvalidInstallation, "colour"):
+            read(circuit(colour="red"), [])
 
 
 def circuit(**fields):
@@ -162,8 +210,8 @@ class Refused(unittest.TestCase):
         ("A circuit under A needs a name", listed({"circuit": None})),
         ("connected must be a list", {"board": "A", "connected": {"circuit": "B"}}),
         ("nothing can be connected to a plug", listed({"plug": "P", "connected": [{"spur": "S"}]})),
-        ("B: unknown field braeker", circuit(braeker="B32")),
-        ("should look like B32, not 32", circuit(breaker=32)),
+        ("B: unknown field braeker. Did you mean breaker?", circuit(braeker="B32")),
+        ("should look like B32, not True", circuit(breaker=True)),
         ("should look like B32, not E32", circuit(breaker="E32")),
         ("breaker.type must be one of: B, C, D", circuit(breaker={"type": "K", "rating": 6})),
         ("breaker: unknown field amps", circuit(breaker={"amps": 6})),
@@ -205,7 +253,7 @@ class Refused(unittest.TestCase):
 
     def test_all_problems_are_listed_at_once(self):
         with self.assertRaises(InvalidInstallation) as caught:
-            read(listed({"circuit": "B", "breaker": 6}, {"circuit": "C", "cable": "x"}))
+            read(listed({"circuit": "B", "breaker": "E6"}, {"circuit": "C", "cable": "x"}))
         self.assertEqual(len(caught.exception.problems), 2)
 
     def test_yaml_problems_give_the_line(self):

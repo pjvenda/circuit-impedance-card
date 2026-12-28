@@ -184,6 +184,18 @@ A separate integration in this repo estimates the line-neutral resistance of you
 | Grid disconnected | Nothing. The last result stays, and collecting resumes with the grid |
 | Sensor unavailable | Check the chosen sensors. One that is silent for 10 minutes counts as unavailable |
 
+**Describing your installation:** press the settings button on the integration to add boards, circuits and supplies, or to import and export them as text. Enter only what you know, because even a list of circuit names is enough to start:
+
+```yaml
+- circuit: Kitchen sockets
+  breaker: 32
+  cable: ring 2.5 mm², 60 m
+- circuit: Cooker
+- Lights
+```
+
+The overview shows calculated Zs and works out some of what is missing. Every guess is marked ≈ with its reason. The full format is in [Installation format](docs/schema.md). The card does not use this yet.
+
 To change sensors later, use **Reconfigure**. Changing a sensor or its direction clears the steps collected so far. The diagnostics download contains readings from your home, so do not post it publicly.
 
 ## Plans
