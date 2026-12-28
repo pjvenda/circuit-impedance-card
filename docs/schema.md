@@ -308,6 +308,8 @@ Accept, and show as incomplete: a missing cable, breaker, `ze`, test or sensor, 
 
 ## Forms
 
+A new item is added when its details are accepted, not before, so closing the form part way leaves nothing behind (owner, 2026-12-28).
+
 One item is one form. Its sections match the layers, so a form never mixes design and sensors in one section.
 
 | Section | Fields | Layer |

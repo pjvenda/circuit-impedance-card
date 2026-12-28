@@ -214,9 +214,9 @@ Open: baseline period, alert thresholds, minimum load, and whether the trend app
 As of 2026-12-28. Update this when it changes.
 
 - **Last built:** stage 1 of [circuit resistance](sensors.md#specification-circuit-resistance), confirmed by the owner on 2026-12-28. It estimates the wiring to hard-wired appliances and sub-boards, and to smart plugs if turned on. Checked in a separate Home Assistant with 5 steps each on the simulator: 0.273 Ω and 0.276 Ω for a true 0.267 Ω, and 0.334 Ω for 0.326 Ω. The full 20 steps, and hours of silence before a step, are covered by the tests only.
-- **Next:** show the results on the card, before stage 2 (owner, 2026-12-28). No specification yet.
+- **Next:** show the results on the card, before stage 2 (owner, 2026-12-28). The [specification](sensors.md#specification-resistance-on-the-card) is proposed. Do not build it before the owner confirms it.
 - **Waiting for the owner:**
-  1. How the results should look on the card, once there is a proposal.
+  1. Confirming that specification: resistance in all three views, and no comparison with cable data yet.
 - **Proposed after that:** [general circuits](sensors.md#stage-2-general-circuits) and [editing on the diagram](#setting-up-circuits), while readings collect. The diagram could come first if filling in the installation with forms is what holds things up.
 - **Needs time, not work:** alert limits depend on at least 4 weeks of readings from real meters. The integration has not been installed on the owner's own system yet.
 - An older version of the integration cannot read an installation once this one has opened it.

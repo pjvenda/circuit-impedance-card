@@ -78,6 +78,26 @@ async def test_start_then_add_a_circuit(dialog):
     assert "Kitchen" in text and "≈" in text
 
 
+async def test_an_item_is_added_only_once_its_details_are_accepted(dialog):
+    await dialog.choose("start")
+    before = dialog.home
+    await dialog.choose("add")
+    form = await dialog.send({"kind": "battery", "name": "Battery", "connected_to": "consumer_unit"})
+    assert form["step_id"] == "details"
+    assert dialog.home == before
+    # Not possible on a consumer unit, because nothing separates it from the grid
+    values = dialog.shown()
+    values["supply"] |= {"backup": "yes"}
+    form = await dialog.send(values)
+    assert "needs an islanding switch" in form["description_placeholders"]["problems"]
+    assert dialog.home == before
+    # Closed there, then added again: only one
+    await dialog.choose("add")
+    await dialog.send({"kind": "battery", "name": "Battery", "connected_to": "consumer_unit"})
+    assert (await dialog.send(dialog.shown()))["type"] is FlowResultType.MENU
+    assert [i.id for i in dialog.home.items] == ["consumer_unit", "grid", "battery"]
+
+
 async def import_text(dialog, text, **target):
     await dialog.choose("import")
     return await dialog.send({"text": text, **target})

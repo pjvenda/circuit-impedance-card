@@ -62,7 +62,7 @@
       },
       "add": {
         "title": "Add an item",
-        "description": "{problems}You can fill in the details next, or leave them for later.\n\nAn islanding switch, or switching device for islanding (SDFI), separates the house from the grid so that it can run on its own sources in a power cut. It is often sold as a gateway. Leave it out if you do not have one. Batteries and solar are then taken to stop when the grid does.",
+        "description": "{problems}The details come next. They can be left empty, and the item is added when you submit them.\n\nAn islanding switch, or switching device for islanding (SDFI), separates the house from the grid so that it can run on its own sources in a power cut. It is often sold as a gateway. Leave it out if you do not have one. Batteries and solar are then taken to stop when the grid does.",
         "data": {
           "kind": "Kind",
           "name": "Name",

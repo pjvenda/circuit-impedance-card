@@ -589,7 +589,67 @@ How this could work, from reasoning only and not tested. X is the socket where t
 
 ### Next
 
-The card shows these results in the next step, before stage 2 (owner, 2026-12-28).
+The card shows these results in the next step, before stage 2 (owner, 2026-12-28): see the [proposed specification](#specification-resistance-on-the-card).
+
+## Specification: resistance on the card
+
+Status: **proposed 2026-12-28, not confirmed and not built.** Follows stage 1 of [circuit resistance](#specification-circuit-resistance).
+
+**Goal:** see the estimated resistance of the supply and of the wiring, and how far to trust it, by selecting an item on the card.
+
+**Not in this step:** anything new on the diagram itself, baselines, change over time, alerts, general circuits, sections by subtraction, and showing resistance from other sources in the card's own YAML.
+
+### What is shown
+
+A block in the details panel, below what the view already shows. It is the same in the Impedance, Load and Voltage views. Made-up example:
+
+    Line-neutral resistance, estimated
+    Consumer unit to Garage          0.334 Ω ± 0.004
+    Status                           OK
+    Load steps                       50 used, 212 collected
+    Last step                        2 hours ago
+
+    From voltage changes when loads switch. This is not Zs, and says
+    nothing about the earth path.
+
+- **The supply's** is shown when the grid is selected: "Supply, up to the voltage sensor".
+- **The wiring's** is shown on the appliance, plug or board at its far end, and names both ends. It can cover several cables.
+- **±** is the standard error. It covers scatter only, not the accuracy of the meters or temperature, and its hover text says so.
+- **Select the value** to open Home Assistant's own history of it. The card draws no graph.
+- **No colour, percentage or limit.** There is no published limit for this value, and it must not look like a Zs result.
+
+### When there is no value
+
+| Situation | Shown |
+| --- | --- |
+| Fewer than 20 steps | "Collecting: 12 of 20 load steps" instead of a value |
+| `wrong_direction`, `too_coarse` or `sensor_unavailable` | No value. The status in words, with what to check |
+| `inconsistent` | The value, with "Small and large loads disagree, so do not rely on this" |
+| `grid_disconnected` (supply only) | The last value, with "Paused while the grid is off" |
+| Not estimated, for an appliance or sub-board | "Not estimated, because …", with the reason the overview gives |
+| Not estimated, for a plug that is turned off, or a circuit | Nothing |
+| The entity was turned off in Home Assistant | "Turned off in Home Assistant" |
+
+### How it works
+
+- The integration adds the ids of the resistance and status entities to what it [sends the card](#card-config-exactly-one-of), found through their unique ids. It sends again when one is renamed or turned off.
+- The card reads the values from Home Assistant's states, as it does for sensors, so they are always current.
+- The number of steps and the time of the last one are added to the status entity's attributes, not recorded. The entities for them are off by default on items.
+- These entities do not count as live sensors. They do not decide which view opens first, or whether the notice about missing sensors shows.
+- The card's own YAML does not change.
+
+### Done when
+
+1. Selecting the simulator's garage board, kettle plug, immersion heater and grid shows the same values as their entities, in all three views.
+2. Each row of the table above is shown when its cause is simulated.
+3. Renaming an entity does not break the link.
+4. Nothing changes for a card with its own YAML, or for items without an estimate.
+5. It is readable in light and dark themes, and by a screen reader.
+
+### To confirm
+
+1. **All three views,** not only Impedance. Recommended, because it depends on neither Zs nor the present load.
+2. **No comparison with cable data yet.** The estimate also includes joints and terminals, the cable's temperature is not known, and the place of an appliance or plug along its circuit is not known. A difference could look like a fault when it is not one. For a sub-board, where the cable is fully described, it could be added later.
 
 ## What the integration changes
 

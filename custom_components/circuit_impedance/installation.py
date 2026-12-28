@@ -482,7 +482,8 @@ class _Reader:
                 self.problems.append(f"{item.name}: backup does not apply to the grid")
             elif item.backup and item.id not in side:
                 self.problems.append(
-                    f"{item.name}: backup needs an islanding switch (gateway) between it and the grid"
+                    f"{item.name}: backup needs an islanding switch (gateway) between it and the grid. "
+                    "Without one, it stops when the grid does, so choose no or leave this out"
                 )
 
     def _spelling(self, data: dict[Any, Any], known: tuple[str, ...], where: str) -> dict[Any, Any]:

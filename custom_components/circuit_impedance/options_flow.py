@@ -113,6 +113,8 @@ class InstallationFlow(OptionsFlow):
     """Add, change, import and export."""
 
     _item: Item
+    _draft: Installation | None = None
+    """With an item that is being added. Saved once its details are accepted."""
     _new: Installation
     _fixes: list[str]
     _from_file: set[str]
@@ -155,7 +157,7 @@ class InstallationFlow(OptionsFlow):
         """A list indented to show what is connected to what."""
         depth: dict[str | None, int] = {None: -1}
         options = []
-        for item in self._home.items:
+        for item in (self._draft or self._home).items:
             depth[item.id] = depth[item.parent] + 1
             if item.id not in leave_out and (KINDS[item.kind].connects or not connects):
                 label = LINE * depth[item.id] + item.name
@@ -188,6 +190,7 @@ class InstallationFlow(OptionsFlow):
     # Menu
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        self._draft = None
         if self._home is None:
             return self.async_show_menu(step_id="init", menu_options=["start", "import"])
         options = ["overview", "add", "edit", "remove", "import", "export"]
@@ -220,7 +223,7 @@ class InstallationFlow(OptionsFlow):
             except InvalidInstallation as error:
                 problems = error.problems
             else:
-                self._save(added)
+                self._draft = added
                 self._item = next(item for item in added.items if item.id not in before)
                 return await self.async_step_details()
         schema = {
@@ -240,7 +243,7 @@ class InstallationFlow(OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         problems: list[str] = []
-        home, item = self._home, self._item
+        home, item = self._draft or self._home, self._item
         if user_input is not None:
             try:
                 new = editing.put(home, _changed(item, user_input))
