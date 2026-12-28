@@ -88,6 +88,8 @@ class _Card:
             node["lighting"] = item.lighting
         if item.kind in ("circuit", "spur"):
             node["own_load"] = True
+        if item is self.switch:
+            node["islanding_switch"] = True
         return node | _place(item) | _test(item) | self._words(item)
 
     def _source(self, item: Item) -> dict[str, Any]:

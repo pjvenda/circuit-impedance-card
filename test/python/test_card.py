@@ -76,6 +76,8 @@ class Card(unittest.TestCase):
         battery = card_config(home)["sources"][0]
         self.assertEqual((battery["type"], battery["connects_to"]), ("battery", "backup_gateway"))
         self.assertEqual(battery["backup"], ["backup_gateway"])
+        marked = [n["id"] for n in card_config(home)["nodes"] if n.get("islanding_switch")]
+        self.assertEqual(marked, ["backup_gateway"])
         self.assertTrue(battery["ze_unknown"])
         _, nodes = card(GRID, {"solar": "Roof"}, {"battery": "Battery"})
         self.assertFalse("backup" in nodes["roof"] or "backup" in nodes["battery"])

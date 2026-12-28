@@ -114,7 +114,7 @@ How it is built:
 - `supply` stays as the grid connection and keeps `ze`, so existing configs still work. Other sources go in an optional `sources` list: `id`, `name`, `type`, the node they connect to, and optional cable, protection and sensors.
 - A source can connect to any node, not only the consumer unit. Solar on a garage board is common.
 - One AC connection is one source. Separate solar and battery inverters are two sources. A hybrid inverter with panels and a battery behind it is a single link, with solar and battery shown as details of it. The DC side is not mapped.
-- Sources joining at the consumer unit are drawn on the left beside the grid. Others are drawn like circuits of the node they join, with dots running the other way. The layout stays fixed.
+- Sources joining at the consumer unit are drawn on the left beside the grid. An islanding switch (gateway) connected there with no circuits beyond it is drawn between the consumer unit and its own sources (owner, 2026-12-28). With circuits beyond it, it stays on the right, because they do. Others are drawn like circuits of the node they join, with dots running the other way. The layout stays fixed.
 
 **Load view**
 

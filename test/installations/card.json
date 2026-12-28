@@ -188,7 +188,8 @@
       "cpc": 16,
       "length": 3
      },
-     "protection": null
+     "protection": null,
+     "islanding_switch": true
     },
     {
      "id": "consumer_unit",
@@ -700,7 +701,8 @@
      "protection": {
       "rating": 63,
       "max_zs": 0.8
-     }
+     },
+     "islanding_switch": true
     },
     {
      "id": "backed_up_circuits",

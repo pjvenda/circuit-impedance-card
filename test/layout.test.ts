@@ -69,3 +69,49 @@ describe("linkWidth", () => {
     expect(linkWidth(0, 0)).toBeGreaterThan(0);
   });
 });
+
+describe("an islanding switch", () => {
+  const draw = (nodes: object[], sources: object[]) => {
+    const layout = layoutTree(
+      buildTree({
+        type: "custom:circuit-impedance-card",
+        supply: { ze: 0.35 },
+        nodes: [{ id: "cu" }, { id: "lights", parent: "cu" }, ...nodes],
+        sources,
+      } as Parameters<typeof buildTree>[0]),
+    );
+    return { layout, at: (id: string) => layout.nodes.find((n) => n.node.id === id)! };
+  };
+  const gateway = { id: "gateway", parent: "cu", islanding_switch: true };
+  const battery = { id: "battery", type: "battery", connects_to: "gateway" };
+
+  it("is drawn between the consumer unit and its sources", () => {
+    const solar = { id: "solar", type: "solar", connects_to: "gateway" };
+    const { layout, at } = draw([gateway], [battery, solar]);
+    expect(at("battery").x).toBe(at("").x);
+    expect(at("solar").x).toBe(at("").x);
+    expect(at("battery").x).toBeLessThan(at("gateway").x);
+    expect(at("gateway").x).toBeLessThan(at("cu").x);
+    expect(at("cu").x).toBeLessThan(at("lights").x);
+    expect(at("gateway").y).toBe((at("battery").y + at("solar").y) / 2);
+    // Nothing overlaps, and the supply cable does not pass through the switch
+    expect(new Set(layout.nodes.map((n) => `${n.x},${n.y}`)).size).toBe(layout.nodes.length);
+    expect(at("gateway").y).not.toBe(at("").y);
+    expect(Math.min(...layout.nodes.map((n) => n.y))).toBeGreaterThan(0);
+    expect(Math.max(...layout.nodes.map((n) => n.x))).toBeLessThan(layout.width);
+    // Power from the sources runs against the link, whose origin is the unit
+    expect([at("battery"), at("gateway")].map((n) => n.link!.direction)).toEqual([-1, -1]);
+    expect(at("gateway").link!.to).toBe(at("cu"));
+  });
+
+  it("still leads to its circuits when it has any", () => {
+    const { at } = draw([gateway, { id: "backed", parent: "gateway" }], [battery]);
+    expect(at("cu").x).toBeLessThan(at("gateway").x);
+    expect(at("gateway").x).toBeLessThan(at("backed").x);
+  });
+
+  it("changes nothing for any other board", () => {
+    const { at } = draw([{ ...gateway, islanding_switch: undefined }], [battery]);
+    expect(at("cu").x).toBeLessThan(at("gateway").x);
+  });
+});

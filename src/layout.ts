@@ -40,13 +40,20 @@ export interface Layout {
 /**
  * Left-to-right tree: one row per leaf, parents centred on their children.
  * With a single consumer unit, sources joining there are drawn beside the
- * supply. Other sources are drawn like circuits of the node they join.
+ * supply. So is an islanding switch with no circuits beyond it, between the
+ * consumer unit and its own sources. Other sources are drawn like circuits of
+ * the node they join.
  */
 export function layoutTree(root: TreeNode): Layout {
   const nodes: PlacedNode[] = [];
   let leaves = 0;
   let depthMax = 0;
   const hub = root.children.length === 1 ? root.children[0] : undefined;
+  const switches = (hub?.children ?? []).filter(
+    (n) => n.config?.islanding_switch && n.children.length === 0,
+  );
+  /** Column of the consumer unit, which leaves room for a switch before it */
+  const hubDepth = switches.length > 0 ? 2 : 1;
 
   const place = (
     node: TreeNode,
@@ -61,8 +68,8 @@ export function layoutTree(root: TreeNode): Layout {
     };
     nodes.push(placed);
     depthMax = Math.max(depthMax, depth);
-    const below = node === hub ? node.children : [...node.children, ...node.sources];
-    const children = below.map((c) => place(c, depth + 1, placed));
+    const below = node === hub ? node.children.filter((c) => !switches.includes(c)) : [...node.children, ...node.sources];
+    const children = below.map((c) => place(c, c === hub ? hubDepth : depth + 1, placed));
     const first = children[0];
     const last = children[children.length - 1];
     placed.y =
@@ -72,17 +79,31 @@ export function layoutTree(root: TreeNode): Layout {
 
   const supply = place(root, 0);
   const placedHub = nodes.find((n) => n.node === hub);
-  if (hub && placedHub && hub.sources.length > 0) {
+  if (hub && placedHub && hub.sources.length + switches.length > 0) {
+    const before = (node: TreeNode, column: number, parent: PlacedNode): PlacedNode => {
+      const placed = { node, x: MARGIN_X + column * COLUMN, y: 0, parent };
+      nodes.push(placed);
+      return placed;
+    };
+    // Each entry takes one row for each of its nodes in the first column.
+    const entries = [
+      ...hub.sources.map((node) => [before(node, 0, placedHub)]),
+      ...switches.map((node) => {
+        const own = before(node, 1, placedHub);
+        const sources = node.sources.map((source) => before(source, 0, own));
+        return sources.length > 0 ? sources : [own];
+      }),
+    ];
     // The supply stays in the middle, or just above it for an odd number.
-    const middle = Math.floor(hub.sources.length / 2);
-    const column = hub.sources.map(
-      (node): PlacedNode => ({ node, x: MARGIN_X, y: 0, parent: placedHub }),
-    );
-    nodes.push(...column);
-    column.splice(middle, 0, supply);
-    column.forEach((n, i) => {
-      n.y = placedHub.y + (i - (column.length - 1) / 2) * ROW;
+    entries.splice(Math.floor(entries.length / 2), 0, [supply]);
+    const rows = entries.flat();
+    rows.forEach((n, i) => {
+      n.y = placedHub.y + (i - (rows.length - 1) / 2) * ROW;
     });
+    for (const own of nodes.filter((n) => switches.includes(n.node))) {
+      const ys = rows.filter((n) => n.parent === own).map((n) => n.y);
+      if (ys.length > 0) own.y = (ys[0]! + ys[ys.length - 1]!) / 2;
+    }
     const above = MARGIN_Y - Math.min(...nodes.map((n) => n.y));
     if (above > 0) for (const n of nodes) n.y += above;
   }
@@ -90,7 +111,7 @@ export function layoutTree(root: TreeNode): Layout {
   for (const placed of nodes) {
     const { parent } = placed;
     if (!parent) continue;
-    if (parent === placedHub && placed.x < parent.x) {
+    if (placed !== placedHub && placed.x < parent.x) {
       placed.link = intoHub(placed, parent, -1);
     } else if (placed === placedHub) {
       placed.link = intoHub(parent, placed, 1);
@@ -113,6 +134,7 @@ export function layoutTree(root: TreeNode): Layout {
   };
 }
 
+/** A link that turns just before the node it leads to, on the right */
 function intoHub(from: Point, hub: Point, direction: 1 | -1): Link {
   const bend = hub.x - BEND;
   return {
