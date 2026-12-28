@@ -25,6 +25,8 @@ MAX_ITEMS = 1000
 # Conductor sizes in mm². The same as the resistance table in src/model.ts.
 SIZES = (1, 1.5, 2.5, 4, 6, 10, 16, 25, 35)
 EARTHING = ("TN-S", "TN-C-S", "TT")
+# What the supply estimate can work with: seconds, then amps
+SENSOR_LIMITS = {"update_interval": (5, 60), "min_step": (2, 20)}
 
 
 @dataclass(frozen=True)
@@ -592,7 +594,11 @@ class _Reader:
                     self.problems.append(f"{label}.voltage_offset must be a number of volts")
                 read[key] = part
             elif key in numbers:
-                read[key] = self._number(part, f"{label}.{key}")
+                number = self._number(part, f"{label}.{key}")
+                low, high = SENSOR_LIMITS[key]
+                if number is not None and not low <= number <= high:
+                    self.problems.append(f"{label}.{key} must be from {low} to {high}")
+                read[key] = number
             else:
                 entities = part if isinstance(part, list) and key in lists else [part]
                 if not entities or not all(isinstance(e, str) and _ENTITY.fullmatch(e) for e in entities):

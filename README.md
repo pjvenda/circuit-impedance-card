@@ -177,11 +177,14 @@ A separate integration in this repo lets you describe your installation in forms
 
 > The resistance is an estimate. It is not Zs or Ze, says nothing about the earth path, and does not replace inspection and testing.
 
-**It needs** Home Assistant 2026.10 or later, a single-phase supply, a voltage sensor near the meter, and grid power or current that shows direction.
+**It needs** Home Assistant 2026.10 or later and a single-phase supply. The resistance estimate also needs a voltage sensor near the meter, and grid power or current that shows direction.
 
 1. Copy `custom_components/circuit_impedance` into the `custom_components` folder of your Home Assistant configuration, then restart.
 2. Go to **Settings > Devices & services > Add integration** and choose **Circuit Impedance**.
-3. Choose the sensors. Set **Slowest sensor** to how long the slowest one takes to show a change. If you are not sure, keep 30 seconds.
+3. Give it a name, then press its settings button. Choose **Start with a consumer unit and grid**, or **Import** a description.
+4. Under **Change an item**, add the voltage sensor to the consumer unit, and the power or current sensor to the grid. On the grid, also set **Slowest sensor** to how long the slowest of these takes to show a change. If you are not sure, leave it empty for 30 seconds.
+
+The resistance entities appear once these sensors are set. Until then, the overview says what is missing. Each must be a single sensor, because several added together change at different moments.
 
 | Entity | Shows |
 | --- | --- |
@@ -194,7 +197,7 @@ A separate integration in this repo lets you describe your installation in forms
 | --- | --- |
 | Collecting | Wait for more load steps |
 | OK | Nothing |
-| Wrong direction | Voltage rises with import. Change **Sensor is positive when exporting** |
+| Wrong direction | Voltage rises with import. Change **Reverse the sign** on the grid |
 | Voltage changes too small | Raise **Smallest load change**, or use a voltage sensor with finer steps |
 | Inconsistent | Small and large loads disagree. Check where the voltage is measured |
 | Grid disconnected | Nothing. The last result stays, and collecting resumes with the grid |
@@ -212,7 +215,9 @@ A separate integration in this repo lets you describe your installation in forms
 
 The overview shows calculated Zs and works out some of what is missing. Every guess is marked ≈ with its reason. It is not a recommendation, and does not show what is really fitted. If values you entered do not usually go together, the overview points it out. Leave decisions about the wiring to a qualified electrician. The figures come from free published sources, listed in [Reference figures](docs/reference.md), which do not replace BS 7671. The full format is in [Installation format](docs/schema.md). The card shows it, with every guess marked: see [Circuits from the integration](#circuits-from-the-integration).
 
-To change sensors later, use **Reconfigure**. Changing a sensor or its direction clears the steps collected so far. The diagnostics download contains readings from your home, so do not post it publicly.
+**Importing sensors:** if the text names sensors, the import lists each one so that you can choose the matching sensor in your Home Assistant. Those with the same name are already chosen. Any left empty is not imported.
+
+Changing a sensor of the supply, or its direction, clears the steps collected so far. You are asked first. The diagnostics download contains readings from your home, so do not post it publicly.
 
 ## Plans
 

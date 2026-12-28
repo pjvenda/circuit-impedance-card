@@ -40,6 +40,8 @@ Every calculated value is an estimate. None of this replaces inspection and test
 | Board card | Decided |
 | Installation format, with import and export | **Built** in the integration (not released), and shown by the card. See [Installation format](schema.md) |
 | Setting up circuits visually | **Built** in the integration's setup dialogs (not released) |
+| Editing on the diagram | Requested (owner, 2026-12-28), not built. See [Setting up circuits](#setting-up-circuits) |
+| Matching sensors when importing | **Built** in the integration (not released). See [Installation format](schema.md#matching-sensors) |
 | Inferred cable length and size | **Built** in the integration (not released). The card shows the results, marked as guesses |
 | Resistance estimator | **Built** (not released, tried on one incomer) |
 | Resistance monitoring in this repo | Decided |
@@ -166,6 +168,14 @@ A consumer unit schematic with one row per circuit, showing Zs, current, drop an
 Users must be able to set up circuits, sensors, and optional cable length and conductor size (CSA) without writing YAML. YAML keeps working.
 
 - **In the integration:** circuits are set up in Home Assistant's own dialogs. The card shows the installation without further setup. An editor to choose the installation and view is not built yet.
+- **On the diagram** (requested by the owner, 2026-12-28; the details below are proposed, not built): once an installation exists, most settings are changed on a screen that shows it as a diagram, apart from the Impedance, Load and Voltage views.
+  - Select a cable to change its size, length, ring or radial, and breaker. Select a node to change its name, sensors, tests and notes. A **+** on a node adds something to it.
+  - Items with something missing or guessed are marked, so the diagram shows what is left to fill in.
+  - It opens from the integration's settings button, as a panel for administrators only. Home Assistant supports this (`config_panel_domain`, checked in 2026.12.3). The card on dashboards stays for viewing.
+  - It uses the same layout code as the card, and saves through the integration with the same checks as the forms. If somebody else has changed the installation meanwhile, it does not overwrite their change.
+  - The forms and import stay until the diagram can do the same. The first item still comes from "Start with a consumer unit and grid" or an import.
+  - Choosing an item on the diagram is in scope. Dragging items to move them is not: "Connected to" is a list.
+  - The integration has to ship the JavaScript for this, so it also needs the packaging planned for the release.
 - **YAML-only users** have no visual circuit editor. If one is wanted later, it could go in the card editor: `getConfigElement` returns a small Lit element that wraps Home Assistant's `ha-form` and fires `config-changed`, with no new dependencies.
   - The circuit list uses the object selector with `fields` and `multiple: true`. Sensors use the entity selector, filtered by device class.
   - The simpler `getConfigForm` is static, so it cannot offer the current circuits as a `parent` list.
@@ -203,7 +213,7 @@ Open: baseline period, alert thresholds, minimum load, and whether the trend app
 3. **Resistance estimator:** Python with tests and no Home Assistant code. Built, with a command to run it on exported history. The first trial on real meters gave a steady result for the incomer. No circuit has had enough large steps yet. See [Trial on exported history](sensors.md#trial-on-exported-history).
 4. **Integration,** starting with the incomer only. Built to its [specification](sensors.md#step-4-specification-incomer-only). Next, run it on real meters for at least 4 weeks before choosing thresholds. Step 5 can go ahead meanwhile.
 5. **Circuit setup** in the integration. Built: the forms, import and export, and the card shows the installation from the integration.
-6. **Per-circuit resistance, baseline, drift and alerts,** with thresholds chosen from the real spread.
+6. **Per-circuit resistance, baseline, drift and alerts,** with thresholds chosen from the real spread. The first part is built: the supply estimate uses [the installation's own sensors](sensors.md#specification-use-the-installations-sensors), so none are entered twice. Next, resistance for each circuit.
 7. **Inferred cable data.** Built in the integration, ahead of step 6. See [the rules](schema.md#working-out-what-is-missing).
 8. **Board card.**
 

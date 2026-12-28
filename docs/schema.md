@@ -194,15 +194,15 @@ Sensors are kept apart from the design, because they belong to one Home Assistan
 | `voltage_offset` | With `voltage` | Volts to add, to correct a sensor that reads low |
 | `invert` | With `power` or `current` | Reverses the sign |
 | `grid_status` | `gateway`, `grid` | Entity that is off while the grid is disconnected |
-| `update_interval` | With any sensor | How long the slowest sensor takes to show a change |
-| `min_step` | Items with a resistance estimate | Smallest load change used |
+| `update_interval` | With any sensor | How long the slowest sensor takes to show a change. 5 to 60 s, default 30 |
+| `min_step` | Items with a resistance estimate | Smallest load change used. 2 to 20 A, default 4 |
 
 - **Sign:** for an item that can supply, positive means supplying the house. For everything else, positive means using power.
 - **A meter at the breaker** goes on the circuit. **A smart plug** is a `plug` item on that circuit. Keeping them apart matters, because the resistance estimate needs the plug's own current. See [Impedance sensors](sensors.md).
 - **A house load meter** goes on the board it measures, such as a consumer unit behind a gateway.
 - In a file, sensors go in a `sensors` block inside the item. Exports leave it out unless asked.
-- **Where the grid has no `power` or `current`, or the first item no `voltage`,** the card uses the sensors chosen when the integration was added.
-- **Not used yet:** `voltage` on the grid, `update_interval` and `min_step`. The resistance estimate still uses the sensors and settings chosen when the integration was added.
+- **The supply estimate** uses the sensors of the grid and the first item. See [which ones](sensors.md#where-each-setting-goes). `update_interval` and `min_step` have no effect on other items yet.
+- `voltage` on the grid is for a sensor at the meter, when the first item has a different one. The card does not show it.
 
 ```yaml
 - circuit: Kitchen radial
@@ -264,6 +264,18 @@ Every published figure is in `custom_components/circuit_impedance/reference.json
 - A breaker or lighting setting that came from above is written into the fragment, so its meaning does not change.
 - **Privacy:** exports contain no entity names or readings by default. They still contain room names, notes and test results.
 
+### Matching sensors
+
+Decided by the owner and built, 2026-12-28.
+
+If a file has sensor references, the import has a step to match them to the sensors in this Home Assistant, because the file may come from another one.
+
+- Each sensor in the file is listed once, with the items that use it and a list to choose from, limited to the right type.
+- A sensor with the same name here is already chosen, so importing your own export only needs confirming.
+- One that is not matched is left out, and the item is imported without it. The review lists these.
+- Items without sensors in the file keep the ones they have here.
+- A `voltage_offset` corrects one particular sensor, so it is dropped if a different one is chosen. `invert` is kept and pointed out, because another meter may have the opposite sign.
+
 ## Checks
 
 List every problem at once, naming the item and the field. Refuse:
@@ -293,7 +305,7 @@ One item is one form. Its sections match the layers, so a form never mixes desig
 | Sensors | Power, current, voltage, offset, sign, timing | Sensors |
 
 - Only the sections that apply to the kind are shown.
-- Sensor timing (`update_interval`, `min_step`) and `voltage_offset` are not on the forms yet. Importing them works, and the forms keep them.
+- `voltage_offset`, and the timing (`update_interval`, `min_step`) of anything but the grid, are not on the forms yet. Importing them works, and the forms keep them. Choosing another voltage sensor removes the offset.
 - The first version uses Home Assistant's own forms, with import and export for larger changes. A visual tree editor can come later and use the same format.
 
 ## Storage in Home Assistant
@@ -348,5 +360,4 @@ Anything that cannot be described is listed here as unsupported, not approximate
 
 ## Open questions
 
-1. How the setup entry from step 4 becomes the grid and gateway items without losing its collected steps.
-2. Whether to support three-phase supplies later. The format is single-phase only.
+1. Whether to support three-phase supplies later. The format is single-phase only.

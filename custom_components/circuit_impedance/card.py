@@ -11,22 +11,21 @@ from typing import Any
 from .inference import Findings, infer, might_be_ring
 from .installation import Breaker, Cable, Installation, Item, _plain, _write_cable
 from .overview import explain
+from .supply import grid_of, grid_status
 
 _SENSORS = ("power", "current", "voltage", "voltage_offset", "invert")
 _SOURCES = ("battery", "solar", "generator")
 
 
-def card_config(home: Installation, setup: dict[str, Any] | None = None) -> dict[str, Any]:
-    """The card's config. `setup` has the supply sensors chosen when the
-    integration was added, for use where the installation names none."""
-    return _Card(home, setup or {}).config()
+def card_config(home: Installation) -> dict[str, Any]:
+    return _Card(home).config()
 
 
 class _Card:
-    def __init__(self, home: Installation, setup: dict[str, Any]) -> None:
-        self.home, self.setup = home, setup
+    def __init__(self, home: Installation) -> None:
+        self.home = home
         self.found = infer(home)
-        self.grid = next((i for i in home.items if i.kind == "grid"), None)
+        self.grid = grid_of(home)
         self.gateway = next((i for i in home.items if i.kind == "gateway"), None)
 
     def config(self) -> dict[str, Any]:
@@ -37,13 +36,8 @@ class _Card:
             "nodes": [self._node(item) for item in items if not self._is_source(item)],
             "sources": [self._source(item) for item in items if self._is_source(item)],
         }
-        if self.grid:
-            status = next(
-                (i.sensors["grid_status"] for i in self.home.items if "grid_status" in i.sensors),
-                self.setup.get("grid_status"),
-            )
-            if status:
-                config["grid_status"] = status
+        if self.grid and (status := grid_status(self.home)):
+            config["grid_status"] = status
         return config
 
     def _is_source(self, item: Item) -> bool:
@@ -60,11 +54,10 @@ class _Card:
             supply["ze"] = self.grid.ze
         elif ze := findings.inferred.get("ze"):
             supply |= {"ze": ze.value, "guess": ze.basis}
-        sensors = self.grid.sensors
-        if "power" not in sensors and "current" not in sensors:
-            sensors = self.setup
         supply |= {
-            key: sensors[key] for key in ("power", "current", "invert") if sensors.get(key)
+            key: self.grid.sensors[key]
+            for key in ("power", "current", "invert")
+            if self.grid.sensors.get(key)
         }
         return supply | self._words(self.grid)
 
@@ -75,8 +68,6 @@ class _Card:
         link = item
         if item.parent is None:
             link = self.grid
-            if self.grid and "voltage" not in sensors and self.setup.get("voltage"):
-                sensors["voltage"] = self.setup["voltage"]
         else:
             node["parent"] = item.parent
         if item.can_supply and ("power" in sensors or "current" in sensors):

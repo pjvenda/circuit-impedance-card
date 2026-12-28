@@ -7,6 +7,7 @@ import re
 from .inference import MOST_ZE, QUOTED_ZE, Findings, Value, infer
 from .installation import Installation, Item, _write_breaker, _write_cable
 from .reference import LIST_URL, cite
+from .supply import Supply, supply
 
 
 def escape(text: str) -> str:
@@ -79,9 +80,17 @@ def overview(installation: Installation) -> str:
         lines += ["", "**Discrepancies in what was entered**", "", *discrepancies]
     lines += [
         "",
+        f"**Supply resistance:** {_estimate(supply(installation))}",
+        "",
         f"The figures behind this come from [published sources]({LIST_URL}), which do not replace BS 7671.",
     ]
     return "\n".join(lines)
+
+
+def _estimate(found: Supply | str) -> str:
+    if isinstance(found, str):
+        return f"not estimated, because {found}."
+    return f"estimated from {escape(found.voltage)} and {escape(found.flow)}."
 
 
 def explain(findings: Findings) -> list[str]:

@@ -15,6 +15,3 @@ CONF_INSTALLATION = "installation"
 
 DEFAULT_UPDATE_INTERVAL = 30
 DEFAULT_MIN_STEP = 4
-
-# Stored steps describe these. Changing one of them starts again.
-MEASURED = (CONF_VOLTAGE, CONF_POWER, CONF_CURRENT, CONF_INVERT)

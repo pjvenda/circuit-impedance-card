@@ -7,17 +7,14 @@ from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.circuit_impedance.const import DOMAIN
-from custom_components.circuit_impedance.installation import read
+from custom_components.circuit_impedance.installation import load_yaml, read
 
 EXAMPLES = sorted((Path(__file__).parents[1] / "installations").glob("*.yaml"))
 
 
 @pytest.fixture
 async def entry(hass):
-    entry = MockConfigEntry(domain=DOMAIN, title="Supply", data={
-        "name": "Supply", "voltage": "sensor.volts", "power": "sensor.grid",
-        "invert": False, "update_interval": 30, "min_step": 4,
-    })
+    entry = MockConfigEntry(domain=DOMAIN, title="Supply", version=2)
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     return entry
@@ -25,7 +22,7 @@ async def entry(hass):
 
 class Dialog:
     def __init__(self, hass, entry):
-        self.flows, self.entry, self.at = hass.config_entries.options, entry, None
+        self.hass, self.flows, self.entry, self.at = hass, hass.config_entries.options, entry, None
 
     async def choose(self, step):
         self.at = await self.flows.async_init(self.entry.entry_id)
@@ -34,6 +31,7 @@ class Dialog:
 
     async def send(self, data):
         self.at = await self.flows.async_configure(self.at["flow_id"], data)
+        await self.hass.async_block_till_done()  # Saving can reload the estimate
         return self.at
 
     def shown(self):
@@ -86,12 +84,22 @@ async def import_text(dialog, text, **target):
 
 
 @pytest.mark.parametrize("path", EXAMPLES, ids=lambda p: p.stem)
-async def test_import_then_open_every_item_without_changing_it(dialog, path):
+async def test_import_then_open_every_item_without_changing_it(hass, dialog, path):
+    # Every sensor exists here, so confirming the matches is enough
+    expected = read(load_yaml(path.read_text()))
+    for item in expected.items:
+        for value in item.sensors.values():
+            for entity in value if isinstance(value, list) else [value]:
+                if isinstance(entity, str):
+                    hass.states.async_set(entity, "1")
     review = await import_text(dialog, path.read_text())
+    if review["step_id"] == "match":
+        review = await dialog.send(dialog.shown())
     assert review["step_id"] == "review"
     assert "installation" not in dialog.entry.options  # Not saved yet
     await dialog.send({})
     before = dialog.home
+    assert [i.sensors for i in before.items] == [i.sensors for i in expected.items]
     for item in before.items:
         await dialog.choose("edit")
         await dialog.send({"item": item.id})
@@ -149,8 +157,110 @@ async def test_moving_and_removing(dialog):
     assert [(i.id, i.parent) for i in dialog.home.items] == [("a", None), ("c", "a"), ("d", "a")]
 
 
-async def test_describing_does_not_restart_the_estimate(hass, dialog):
-    collector = dialog.entry.runtime_data
-    await dialog.choose("start")
+GRID = "- grid: Grid\n  sensors: {{ power: {power} }}\n"
+HOME = "board: Main\nsensors: {{ voltage: {volts}, voltage_offset: 2 }}\nconnected:\n" + GRID
+
+
+@pytest.fixture
+async def estimating(hass, dialog):
+    """An estimate that has collected a step."""
+    for name in ("volts", "power", "other"):
+        hass.states.async_set(f"sensor.{name}", "1")
+    await import_text(dialog, HOME.format(volts="sensor.volts", power="sensor.power"))
+    await dialog.send(dialog.shown())
+    await dialog.send({})
     await hass.async_block_till_done()
-    assert dialog.entry.runtime_data is collector
+    results = dialog.entry.runtime_data.estimator.dump()
+    results |= {"steps": [[0, 0, 20, 2]], "accepted": 1}
+    dialog.entry.runtime_data.estimator.restore(results)
+    dialog.entry.runtime_data._update()
+    assert dialog.entry.runtime_data.estimate.steps == 1
+    return dialog
+
+
+async def edit_grid(dialog, **sensors):
+    await dialog.choose("edit")
+    await dialog.send({"item": "grid"})
+    values = dialog.shown()
+    values["sensors"] |= sensors
+    return await dialog.send(values)
+
+
+async def test_changing_a_supply_sensor_asks_before_clearing(hass, estimating):
+    before = dict(estimating.entry.options)
+    form = await edit_grid(estimating, power=["sensor.other"])
+    assert form["step_id"] == "confirm"
+    assert estimating.entry.options == before
+    assert estimating.entry.runtime_data.estimate.steps == 1
+    assert (await estimating.send({}))["type"] is FlowResultType.MENU
+    await hass.async_block_till_done()
+    assert estimating.home.item("grid").sensors["power"] == "sensor.other"
+    assert estimating.entry.runtime_data.estimate.steps == 0
+
+
+async def test_timing_and_removing_a_sensor_do_not_ask(hass, estimating):
+    done = await edit_grid(estimating, update_interval=10.0, min_step=6.0)
+    assert done["type"] is FlowResultType.MENU
+    await hass.async_block_till_done()
+    assert estimating.entry.runtime_data.supply.update_interval == 10
+    assert estimating.entry.runtime_data.estimate.steps == 1
+    assert (await edit_grid(estimating, power=[]))["type"] is FlowResultType.MENU
+    await hass.async_block_till_done()
+    assert estimating.entry.runtime_data is None
+    # Another sensor would clear the steps that were kept
+    assert (await edit_grid(estimating, power=["sensor.other"]))["step_id"] == "confirm"
+
+
+async def test_import_warns_before_clearing(hass, estimating):
+    await import_text(estimating, HOME.format(volts="sensor.volts", power="sensor.other"))
+    review = await estimating.send(estimating.shown())
+    assert "clears the load steps" in review["description_placeholders"]["review"]
+    await import_text(estimating, "board: Main\nconnected: [{grid: Grid}, Lights]")
+    assert estimating.at["step_id"] == "review"  # No sensors to match, and those here stay
+    assert "clears the load steps" not in estimating.at["description_placeholders"]["review"]
+    await estimating.send({})
+    assert estimating.home.item("grid").sensors == {"power": "sensor.power"}
+
+
+async def test_import_matches_sensors(hass, dialog):
+    hass.states.async_set("sensor.here", "1")
+    hass.states.async_set("sensor.volts", "1")
+    text = HOME.format(volts="sensor.volts", power="sensor.there") + (
+        "- circuit: Oven\n  sensors: { power: sensor.oven, invert: true }\n"
+        "- circuit: Hob\n  sensors: { power: sensor.hob }\n"
+    )
+    form = await import_text(dialog, text)
+    assert form["step_id"] == "match"
+    labels = [str(key) for key in form["data_schema"].schema]
+    assert labels == [
+        "sensor.volts (voltage): Main", "sensor.there (power): Grid",
+        "sensor.oven (power): Oven", "sensor.hob (power): Hob",
+    ]
+    assert dialog.shown() == {labels[0]: "sensor.volts"}
+    assert "installation" not in dialog.entry.options
+    review = await dialog.send({labels[0]: "sensor.volts", labels[1]: "sensor.here", labels[2]: "sensor.here"})
+    text = review["description_placeholders"]["review"].replace("\\", "")
+    assert "left out:** sensor.hob" in text
+    assert "direction of:** Oven" in text
+    await dialog.send({})
+    assert dialog.home.root.sensors == {"voltage": "sensor.volts", "voltage_offset": 2}
+    assert dialog.home.item("oven").sensors == {"power": "sensor.here", "invert": True}
+    assert dialog.home.item("hob").sensors == {}
+
+
+async def test_a_supply_voltage_is_used_once(hass, estimating):
+    other = MockConfigEntry(domain=DOMAIN, title="Garage", version=2)
+    other.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(other.entry_id)
+    dialog = Dialog(hass, other)
+    await import_text(dialog, HOME.format(volts="sensor.volts", power="sensor.other"))
+    form = await dialog.send(dialog.shown())
+    assert form["step_id"] == "match"
+    assert "already the supply voltage of Supply" in form["description_placeholders"]["problems"]
+    assert "installation" not in other.options
+
+
+async def test_grid_status_can_be_a_text_sensor(hass, dialog):
+    await dialog.choose("start")
+    assert (await edit_grid(dialog, grid_status="sensor.gateway_state"))["type"] is FlowResultType.MENU
+    assert dialog.home.item("grid").sensors["grid_status"] == "sensor.gateway_state"

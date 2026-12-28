@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Any
 
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import (
     ATTR_UNIT_OF_MEASUREMENT,
     UnitOfElectricCurrent,
@@ -36,18 +36,9 @@ from homeassistant.util.unit_conversion import (
     PowerConverter,
 )
 
-from .const import (
-    CONF_CURRENT,
-    CONF_GRID_STATUS,
-    CONF_INVERT,
-    CONF_MIN_STEP,
-    CONF_POWER,
-    CONF_UPDATE_INTERVAL,
-    CONF_VOLTAGE,
-    DOMAIN,
-    MEASURED,
-)
+from .const import CONF_CURRENT, CONF_POWER, CONF_VOLTAGE, DOMAIN
 from .estimator import CURRENT, GRID, VOLTAGE, Estimate, Estimator, Settings
+from .supply import Supply, grid_connected
 
 TICK = timedelta(seconds=10)
 SAVE_DELAY = 10
@@ -79,6 +70,22 @@ def store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
     return Store(hass, 1, f"{DOMAIN}.{entry_id}")
 
 
+async def async_would_clear(hass: HomeAssistant, entry: ConfigEntry, new: Supply | str) -> bool:
+    """Whether steps collected so far do not describe these sensors.
+
+    Without sensors there is no estimate, but the steps are kept.
+    """
+    if isinstance(new, str):
+        return False
+    if entry.state is ConfigEntryState.LOADED and entry.runtime_data:
+        collector: Collector = entry.runtime_data
+        return collector.estimate.steps > 0 and collector.supply.measured != new.measured
+    stored = await store(hass, entry.entry_id).async_load()
+    return bool(
+        stored and stored["estimator"]["steps"] and stored["measured"] != new.measured
+    )
+
+
 def settings_for(update_interval: float, min_step: float) -> Settings:
     """Timing from the time the slowest sensor takes to show a change."""
     return Settings(
@@ -93,21 +100,15 @@ def settings_for(update_interval: float, min_step: float) -> Settings:
 class Collector:
     """Follows the supply of one installation."""
 
-    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+    def __init__(self, hass: HomeAssistant, entry_id: str, supply: Supply) -> None:
         self._hass = hass
-        config = entry.data
-        self._store = store(hass, entry.entry_id)
-        self._measured = {key: config.get(key) for key in MEASURED}
-        self._power = CONF_POWER in config
-        self._sign = -1 if config[CONF_INVERT] else 1
-        self._grid = config.get(CONF_GRID_STATUS)
-        self._settings = settings_for(config[CONF_UPDATE_INTERVAL], config[CONF_MIN_STEP])
-        self._signals = {
-            config[CONF_VOLTAGE]: VOLTAGE,
-            config[CONF_POWER if self._power else CONF_CURRENT]: CURRENT,
-        }
-        if self._grid:
-            self._signals[self._grid] = GRID
+        self.supply = supply
+        self._store = store(hass, entry_id)
+        self._sign = -1 if supply.invert else 1
+        self._settings = settings_for(supply.update_interval, supply.min_step)
+        self._signals = {supply.voltage: VOLTAGE, supply.flow: CURRENT}
+        if supply.grid_status:
+            self._signals[supply.grid_status] = GRID
         self.estimator = self._new_estimator()
         self._latest = 0.0
         self._grid_on = True
@@ -117,7 +118,9 @@ class Collector:
 
     def _new_estimator(self) -> Estimator:
         return Estimator(
-            self._settings, grid=bool(self._grid), watts=[CURRENT] if self._power else []
+            self._settings,
+            grid=bool(self.supply.grid_status),
+            watts=[CURRENT] if self.supply.is_power else [],
         )
 
     @property
@@ -140,7 +143,7 @@ class Collector:
     async def async_load(self) -> None:
         stored = await self._store.async_load()
         # Steps from other sensors, or with the other sign, no longer apply
-        if stored and stored["measured"] == self._measured:
+        if stored and stored["measured"] == self.supply.measured:
             self.estimator.restore(stored["estimator"])
         self._saved = self.estimator.estimate().steps
 
@@ -148,7 +151,7 @@ class Collector:
         await self._store.async_save(self._to_store())
 
     def _to_store(self) -> dict[str, Any]:
-        return {"measured": self._measured, "estimator": self.estimator.dump()}
+        return {"measured": self.supply.measured, "estimator": self.estimator.dump()}
 
     @callback
     def async_start(self) -> CALLBACK_TYPE:
@@ -220,12 +223,13 @@ class Collector:
         if state is None:
             return None
         if name == GRID:
-            return {"on": 1.0, "off": 0.0}.get(state.state)
+            connected = grid_connected(state.state)
+            return None if connected is None else float(connected)
         try:
             value = float(state.state)
         except ValueError:
             return None
-        field = CONF_VOLTAGE if name == VOLTAGE else CONF_POWER if self._power else CONF_CURRENT
+        field = CONF_VOLTAGE if name == VOLTAGE else CONF_POWER if self.supply.is_power else CONF_CURRENT
         converter, base = UNITS[field]
         unit = state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
         if unit not in converter.VALID_UNITS:

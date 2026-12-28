@@ -7,19 +7,22 @@ from typing import Any
 
 from homeassistant.core import HomeAssistant
 
-from . import CircuitImpedanceEntry
-from .const import CONF_GRID_STATUS, CONF_INVERT, CONF_POWER
+from . import CircuitImpedanceEntry, installation_of
+from .const import CONF_CURRENT, CONF_POWER
+from .supply import supply
 
 
 async def async_get_config_entry_diagnostics(
     hass: HomeAssistant, entry: CircuitImpedanceEntry
 ) -> dict[str, Any]:
     collector = entry.runtime_data
+    if collector is None:
+        return {"note": f"No estimate: {supply(installation_of(entry))}"}
     return {
         "note": "The steps are readings from a real house. Do not post them publicly.",
-        "uses": CONF_POWER if CONF_POWER in entry.data else "current",
-        "invert": entry.data[CONF_INVERT],
-        "has_grid_status": CONF_GRID_STATUS in entry.data,
+        "uses": CONF_POWER if collector.supply.is_power else CONF_CURRENT,
+        "invert": collector.supply.invert,
+        "has_grid_status": collector.supply.grid_status is not None,
         "settings": asdict(collector.estimator.settings),
         "status": str(collector.status),
         "results": collector.estimator.dump(),

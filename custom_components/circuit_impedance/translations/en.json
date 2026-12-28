@@ -3,60 +3,15 @@
   "config": {
     "step": {
       "user": {
-        "title": "Supply",
-        "description": "Estimates the line-neutral resistance of your supply from the voltage change when loads switch. It needs a voltage sensor near the meter, because a plug on a circuit adds that circuit's wiring. It also needs grid power or current that shows direction. The first result can take several days.\n\nThis is not Zs or Ze, says nothing about the earth path, and does not replace inspection and testing. Single-phase supplies only.",
+        "title": "Your installation",
+        "description": "Describes your boards, circuits and supplies for the card, and estimates the line-neutral resistance of your supply if there are sensors for it. Only a name is needed now. Next, press the settings button on the integration to describe the installation and choose its sensors.\n\nThis does not replace inspection and testing. Single-phase supplies only.",
         "data": {
-          "name": "Name",
-          "voltage": "Supply voltage",
-          "power": "Grid power",
-          "current": "Grid current",
-          "invert": "Sensor is positive when exporting",
-          "grid_status": "Grid connected",
-          "update_interval": "Slowest sensor",
-          "min_step": "Smallest load change"
-        },
-        "data_description": {
-          "voltage": "Measured at the meter or consumer unit.",
-          "power": "Positive when importing. Choose power or current, not both. Power is better if you have it.",
-          "current": "Positive when importing. A sensor that never goes negative when exporting will not work.",
-          "grid_status": "Optional. On while the grid is connected.",
-          "update_interval": "How long the slowest of these sensors takes to show a change. Too short makes the resistance read low. Cloud sensors can take 30 seconds.",
-          "min_step": "Smaller changes in grid current are ignored."
+          "name": "Name"
         }
-      },
-      "reconfigure": {
-        "title": "Supply",
-        "description": "Changing a sensor or its direction clears the steps collected so far. Changing the timing or the smallest load change keeps them.",
-        "data": {
-          "name": "Name",
-          "voltage": "Supply voltage",
-          "power": "Grid power",
-          "current": "Grid current",
-          "invert": "Sensor is positive when exporting",
-          "grid_status": "Grid connected",
-          "update_interval": "Slowest sensor",
-          "min_step": "Smallest load change"
-        },
-        "data_description": {
-          "voltage": "Measured at the meter or consumer unit.",
-          "power": "Positive when importing. Choose power or current, not both. Power is better if you have it.",
-          "current": "Positive when importing. A sensor that never goes negative when exporting will not work.",
-          "grid_status": "Optional. On while the grid is connected.",
-          "update_interval": "How long the slowest of these sensors takes to show a change. Too short makes the resistance read low. Cloud sensors can take 30 seconds.",
-          "min_step": "Smaller changes in grid current are ignored."
-        }
-      },
-      "confirm": {
-        "title": "Clear the collected steps?",
-        "description": "You changed a sensor or its direction, so the steps collected so far no longer apply. They will be deleted and the resistance will be unknown until there are enough new ones."
       }
     },
-    "error": {
-      "power_or_current": "Choose either grid power or grid current."
-    },
-    "abort": {
-      "already_configured": "This voltage sensor is already in use.",
-      "reconfigure_successful": "The changes were saved."
+    "create_entry": {
+      "default": "Now press the settings button on the integration to describe the installation."
     }
   },
   "entity": {
@@ -183,16 +138,31 @@
           },
           "sensors": {
             "name": "Sensors",
-            "description": "Shown on the card. The resistance estimate uses the sensors chosen when the integration was added.",
+            "description": "Shown on the card. To estimate the resistance of the supply, it needs grid power or current, and a voltage sensor on the first item.",
             "data": {
               "power": "Power",
               "current": "Current",
               "invert": "Reverse the sign",
               "voltage": "Voltage",
-              "grid_status": "Grid connected"
+              "grid_status": "Grid connected",
+              "update_interval": "Slowest sensor",
+              "min_step": "Smallest load change"
+            },
+            "data_description": {
+              "power": "For something that supplies the house, such as the grid, positive when supplying. Otherwise positive when using power. For the resistance estimate, choose one sensor that also shows exports. Power is better than current if you have both.",
+              "current": "Signed in the same way as power.",
+              "invert": "For a sensor with the opposite sign.",
+              "voltage": "Measured at this item. On the grid, only needed for a sensor at the meter when the first item has a different one. A plug on a circuit is not suitable for the supply, because it adds that circuit's wiring.",
+              "grid_status": "On while the grid is connected.",
+              "update_interval": "How long the slowest of the supply's sensors takes to show a change. 30 seconds if left empty. Too short makes the resistance read low.",
+              "min_step": "Smaller changes in grid current are ignored. 4 A if left empty."
             }
           }
         }
+      },
+      "confirm": {
+        "title": "Clear the collected steps?",
+        "description": "You changed a sensor of the supply or its direction, so the load steps collected so far no longer apply. They will be deleted, and the resistance will be unknown until there are enough new ones.\n\nSubmit to save and clear them, or close to discard your change."
       },
       "remove": {
         "title": "Remove an item",
@@ -214,6 +184,10 @@
           "text": "Description",
           "connected_to": "What to do with it"
         }
+      },
+      "match": {
+        "title": "Match the sensors",
+        "description": "{problems}The file names {total} sensors, and {found} of them exist here with the same name. Choose the matching sensor for each. Any left empty is not imported, but its item is."
       },
       "review": {
         "title": "Check before saving",

@@ -12,9 +12,9 @@ card_config = load("card").card_config
 installation = load("installation")
 
 
-def card(*items, setup=None, **top):
+def card(*items, **top):
     home = installation.read({"board": "Main", **top, "connected": list(items)})
-    config = card_config(home, setup)
+    config = card_config(home)
     return config, {node["id"]: node for node in config["nodes"] + config["sources"]}
 
 
@@ -81,7 +81,7 @@ class Card(unittest.TestCase):
         self.assertFalse("backup" in nodes["roof"] or "backup" in nodes["battery"])
 
     def test_no_grid(self):
-        config, nodes = card({"battery": "Battery", "ze": 0.1}, {"solar": "Roof"}, setup={"power": "sensor.a"})
+        config, nodes = card({"battery": "Battery", "ze": 0.1}, {"solar": "Roof"})
         self.assertEqual(config["supply"], {"voltage": 230, "name": "No grid", "off_grid": True})
         self.assertEqual(nodes["battery"]["backup"], "all")
         self.assertNotIn("backup", nodes["roof"])
@@ -95,16 +95,12 @@ class Card(unittest.TestCase):
         self.assertEqual(config["sources"], [])
         self.assertTrue(nodes["car"]["invert"])
 
-    def test_setup_sensors_fill_gaps_only(self):
-        setup = {"voltage": "sensor.v", "power": "sensor.p", "invert": True, "grid_status": "binary_sensor.g"}
-        config, nodes = card(GRID, setup=setup)
+    def test_grid_sensors(self):
+        sensors = {"power": "sensor.p", "invert": True, "voltage": "sensor.meter"}
+        config, nodes = card({**GRID, "sensors": sensors}, sensors={"voltage": "sensor.board"})
         self.assertEqual((config["supply"]["power"], config["supply"]["invert"]), ("sensor.p", True))
-        self.assertEqual((nodes["main"]["voltage"], config["grid_status"]), ("sensor.v", "binary_sensor.g"))
-        config, nodes = card({**GRID, "sensors": {"current": "sensor.own"}}, setup=setup,
-                             sensors={"voltage": "sensor.board"})
-        self.assertEqual(config["supply"]["current"], "sensor.own")
-        self.assertFalse({"power", "invert"} & set(config["supply"]))
         self.assertEqual(nodes["main"]["voltage"], "sensor.board")
+        self.assertNotIn("grid_status", config)
 
     def test_discrepancies_and_tests_are_sent(self):
         _, nodes = card(GRID, {"circuit": "A", "cable": "radial 2.5/1.5, 25 m", "breaker": "B32",

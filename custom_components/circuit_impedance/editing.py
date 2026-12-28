@@ -24,6 +24,10 @@ class Changes:
     removed: list[str] = field(default_factory=list)
 
 
+def starter() -> Installation:
+    return read({"board": "Consumer unit", "connected": [{"grid": "Grid"}]})
+
+
 def merge(current: Installation, new: Installation) -> Installation:
     """Replaces an installation, keeping ids and sensors of the same items.
 
@@ -127,6 +131,13 @@ def extract(installation: Installation, id: str, *, sensors: bool = False) -> di
     )
     nested = write(Installation((top, *rest)), sensors=sensors)
     return {key: value for key, value in nested.items() if key not in _TOP[1:]}
+
+
+def with_own_sensors(whole: Installation, new: Installation) -> set[str]:
+    """Ids in a merged installation of the items whose sensors came from the file."""
+    # Merging can change ids, but not the order
+    pairs = zip(whole.items, new.items, strict=True)
+    return {merged.id for merged, item in pairs if item.sensors}
 
 
 def put(installation: Installation, item: Item) -> Installation:

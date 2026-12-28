@@ -251,7 +251,7 @@ Status: **confirmed by the owner and built, 2026-12-28.** Checked on the simulat
 | Checking the battery and solar sensors made almost no difference, because the grid current already shows when they respond | Leave other sources out of this step |
 | One current sensor gave only the size of the current, not its direction | Ask for signed readings, and detect a reversed sign |
 
-**Setup form** (config flow, one entry per installation; the same fields can be changed later through reconfigure)
+**Setup form** (replaced by [the installation's sensors](#specification-use-the-installations-sensors), with the same fields and rules)
 
 | Field | Rules |
 | --- | --- |
@@ -335,6 +335,78 @@ Rejected steps by reason, and the standard error, go in the status sensor's attr
 4. On the owner's system, the result agrees with the history trial within the spread seen there.
 
 Then leave it running for at least 4 weeks before choosing drift thresholds in step 6. Step 5 does not have to wait.
+
+## Specification: use the installation's sensors
+
+Status: **confirmed by the owner and built, 2026-12-28.** First part of step 6 in the [strategy](strategy.md#order-of-work). It changes where the supply estimate gets its sensors, not how it works.
+
+**Problem:** the same sensors could be entered twice, in the setup form and on the installation's items. The setup form came first, before the integration could describe an installation. The owner agrees that asking twice makes no sense (2026-12-28). The card preferred the items, while the estimate used only the setup form, so the two could disagree without anyone noticing.
+
+**Goal:** each sensor is entered once, in the installation. Load steps collected so far are kept.
+
+**Not in this step:** estimates for circuits, showing resistance on the card, baselines and alerts.
+
+### Where each setting goes
+
+| Setup form before | In the installation |
+| --- | --- |
+| `power` or `current`, `invert` | The `grid` item |
+| `grid_status` | The `grid` item. One on the gateway also works. The grid's comes first, also for the card |
+| `update_interval`, `min_step` | The `grid` item, on its form for the first time |
+| `voltage` | The first item, usually the consumer unit |
+
+- **Voltage for the estimate** is the grid's own `voltage`, or the first item's if that is empty. Use the grid's for a sensor at the meter, when the first item has a different one. The card keeps showing the first item's.
+- `voltage_offset` is ignored, because a fixed offset cancels out.
+- Sign, units and defaults stay the same: import is positive, 30 s and 4 A.
+- The limits also stay: 5 to 60 s and 2 to 20 A. Importing a value outside them is refused.
+
+### When there is an estimate
+
+It runs when there is a grid with one `power` or `current` sensor, and a voltage sensor as above. Otherwise there are no resistance entities, and the overview says what is missing.
+
+- If the grid has both `power` and `current`, power is used.
+- **Lists are not used,** unless they have only one sensor. Sensors that are added up change at different moments, which looks like load steps that did not happen. The card still accepts lists.
+- `grid_status` follows the card's rules: `off`, `disconnected` and the other words in `src/live.ts` mean disconnected. `unavailable` and `unknown` are missing readings. Anything else means connected. The form offers binary sensors, sensors and switches, because some systems report it in words.
+
+### Setup and changes
+
+- **Adding the integration** asks only for a name. Sensors are never asked for there. The next step is to describe the installation, by starting with a consumer unit and grid or by importing one, and sensors are entered on its items.
+- **Reconfigure is removed.** Sensors are changed on the item, so there is only one place.
+- **Before clearing steps, ask.** Changing the voltage, power or current sensor used by the estimate, or its sign, clears the collected steps. The item form and the import review say so and need confirming. There is no question if no steps have been collected. Changing the timing, `min_step`, `grid_status` or `voltage_offset` keeps them.
+- Removing the sensors or the grid stops the estimate but keeps the steps. They return if the same sensors do. Home Assistant shows the entities as unavailable meanwhile, which keeps their names and history.
+- **Importing** a file that has sensors adds a step to [match them](schema.md#matching-sensors) to the ones in this Home Assistant. A file without sensors, which is how exports are made by default, keeps those already on matching items.
+- The integration reloads only if something the estimate uses has changed, because a reload loses a step in progress.
+- The same supply voltage sensor cannot be used by two installations.
+
+### Existing setups
+
+Moved automatically when Home Assistant starts with the new version. The steps stay, because they are still matched to the same sensors and sign.
+
+| Found | Result |
+| --- | --- |
+| Nothing described yet | A consumer unit and a grid are created with the sensors |
+| Described, without a grid | A grid is added to the first item, because grid sensors were set. `backup: yes` is removed from anything with no gateway between it and that grid, with a warning in the log |
+| The item's sensor is empty or the same | The setup sensor is written there |
+| The first item has a different voltage sensor | It stays, and the setup one goes on the grid. Nothing is lost |
+| The grid has a different `power`, `current`, `invert`, `voltage`, `grid_status` or timing | The setup form's replace them, because the steps came from those. A warning in the log names both |
+| `update_interval` or `min_step` outside the limits, on any item | Moved to the nearest limit, with a warning in the log |
+
+An older version of the integration cannot read the entry afterwards.
+
+### Code
+
+- `supply.py` works out the estimate's sensors and settings from an installation, or why there are none. Circuits can be added to it next.
+- `migration.py` moves the setup form's sensors, for entry version 2.
+- `matching.py` matches the sensors named in an import.
+- None of these import Home Assistant. `collector.py` and `diagnostics.py` use `supply.py` instead of `entry.data`.
+
+### Done when
+
+1. An existing setup keeps its steps, resistance, entities and history after the move, in every case in the table above.
+2. The card and the estimate use the same grid sensors.
+3. Changing a sensor asks first, then clears the steps. Changing the timing or a circuit does neither.
+4. The integration can be added with only a name, and used with the card without sensors.
+5. The simulator's supply resistance is still found within 10%.
 
 ## What the integration changes
 

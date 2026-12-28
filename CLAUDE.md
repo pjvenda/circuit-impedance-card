@@ -29,10 +29,10 @@ This repo is public. `README.md` documents the options and calculations; keep it
 - `src/types.ts`: config and tree types.
 - `custom_components/circuit_impedance/estimator.py`: line-neutral resistance from load steps. No Home Assistant imports.
 - `custom_components/circuit_impedance/collector.py`: feeds live readings to the estimator, stores its steps and works out the status. The other files there are the setup dialogs, sensors and diagnostics. It covers the supply only so far.
-- `custom_components/circuit_impedance/installation.py`: reads, checks and writes the format in `docs/schema.md`. No Home Assistant imports. `editing.py` (import, connect, remove), `inference.py` (works out what is missing) and `overview.py` (describes it in words) build on it, also without Home Assistant.
+- `custom_components/circuit_impedance/installation.py`: reads, checks and writes the format in `docs/schema.md`. No Home Assistant imports. `editing.py` (import, connect, remove), `matching.py` (sensors named in an import), `supply.py` (which sensors the supply estimate uses), `inference.py` (works out what is missing) and `overview.py` (describes it in words) build on it, also without Home Assistant.
 - `custom_components/circuit_impedance/card.py`: turns an installation into the config the card draws, with guesses marked. No Home Assistant imports. `websocket.py` sends it.
 - `custom_components/circuit_impedance/reference.json`: published figures with their sources, read through `reference.py`. Add or change figures there, then run `python3 dev/reference.py` to update `docs/reference.md`. A test keeps the constants in `src/model.ts` the same. BS 7671 itself has not been available, so use these until the owner has a copy.
-- `custom_components/circuit_impedance/options_flow.py`: the forms, import and export.
+- `custom_components/circuit_impedance/options_flow.py`: the forms, import and export. Sensors are entered here, never when the integration is added (owner, 2026-12-28). `migration.py` moves those of older entries.
 - `test/installations/`: made-up examples of different homes, with the results every reader must give. Never add a real one. After changing one, or `card.py` or `inference.py`, run `python3 dev/card_examples.py` to update `card.json`, which keeps the card and the integration in agreement.
 - `dev/trial.py`: runs the estimator on exported history. Never put exports in the repo.
 - Lit with TypeScript, bundled by Vite. Reactive properties use `static properties` with `declare`, not decorators.

@@ -21,7 +21,6 @@ RESISTANCE = "sensor.supply_loop_resistance"
 STATE = "sensor.supply_resistance_status"
 STEPS = "sensor.supply_accepted_steps"
 CONFIG = {
-    "name": "Supply",
     "voltage": VOLTS,
     "power": GRID,
     "invert": False,
@@ -69,13 +68,32 @@ def supply(hass, freezer):
     return supply
 
 
-async def start(hass, **changes):
-    data = {k: v for k, v in {**CONFIG, **changes}.items() if v is not None}
-    entry = MockConfigEntry(domain=DOMAIN, title="Supply", data=data)
+def described(**changes):
+    grid = {k: v for k, v in {**CONFIG, **changes}.items() if v is not None}
+    voltage = grid.pop("voltage", None)
+    return {"installation": {
+        "board": "Consumer unit",
+        "id": "consumer_unit",
+        **({"sensors": {"voltage": voltage}} if voltage else {}),
+        "connected": [{"grid": "Grid", "id": "grid", "sensors": grid}, {"circuit": "Oven", "id": "oven"}],
+    }}
+
+
+async def add(hass, **fields):
+    entry = MockConfigEntry(domain=DOMAIN, title="Supply", **fields)
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     return entry
+
+
+async def start(hass, **changes):
+    return await add(hass, version=2, options=described(**changes))
+
+
+async def change(hass, entry, options):
+    hass.config_entries.async_update_entry(entry, options=options)
+    await hass.async_block_till_done()
 
 
 def shown(hass, entity):
@@ -217,49 +235,96 @@ async def test_clock_set_back_keeps_the_steps(hass, supply, freezer):
     assert int(shown(hass, STEPS)) >= count + 2
 
 
-async def configure(hass, flow, data):
-    return await hass.config_entries.flow.async_configure(flow["flow_id"], data)
-
-
-async def test_setup_form(hass, supply):
+async def test_adding_asks_only_for_a_name(hass):
     flow = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
     assert flow["type"] is FlowResultType.FORM
-    neither = {k: v for k, v in CONFIG.items() if k != "power"}
-    for wrong in (neither, {**CONFIG, "current": "sensor.amps"}):
-        flow = await configure(hass, flow, wrong)
-        assert flow["errors"] == {"base": "power_or_current"}
-    done = await configure(hass, flow, CONFIG)
+    assert [str(key) for key in flow["data_schema"].schema] == ["name"]
+    done = await hass.config_entries.flow.async_configure(flow["flow_id"], {"name": "Supply"})
     assert done["type"] is FlowResultType.CREATE_ENTRY
-    assert done["data"] == CONFIG
     await hass.async_block_till_done()
+    entry = done["result"]
+    assert (entry.title, entry.data, entry.state) == ("Supply", {}, ConfigEntryState.LOADED)
+    assert not [e for e in er.async_get(hass).entities.values() if e.platform == DOMAIN]
+    assert "described" in str(await async_get_config_entry_diagnostics(hass, entry))
+
+    # Naming the sensors starts the estimate
+    await change(hass, entry, described())
     names = {e.entity_id for e in er.async_get(hass).entities.values() if e.platform == DOMAIN}
     assert names == {RESISTANCE, STATE, STEPS, "sensor.supply_last_accepted_step"}
-    again = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
-    assert (await configure(hass, again, CONFIG))["reason"] == "already_configured"
 
 
-async def test_changing_timing_keeps_steps_but_a_new_sensor_clears_them(hass, supply):
+async def test_only_changes_to_the_estimate_reload_it(hass, supply):
     entry = await start(hass)
     await supply.wait(50)
     await supply.steps(4)
-    count = int(shown(hass, STEPS))
+    count, collector = int(shown(hass, STEPS)), entry.runtime_data
     assert count > 0
 
-    flow = await entry.start_reconfigure_flow(hass)
-    done = await configure(hass, flow, {**CONFIG, "update_interval": 10})
-    assert done["reason"] == "reconfigure_successful"
-    await hass.async_block_till_done()
+    options = described()
+    options["installation"]["connected"][1]["breaker"] = "B32"
+    await change(hass, entry, options)
+    assert entry.runtime_data is collector
+
+    await change(hass, entry, described(update_interval=10))
+    assert entry.runtime_data is not collector
+    assert entry.runtime_data.estimator.settings.guard == 10
     assert int(shown(hass, STEPS)) == count
 
-    flow = await entry.start_reconfigure_flow(hass)
-    flow = await configure(hass, flow, {**CONFIG, "invert": True})
-    assert flow["step_id"] == "confirm"
-    assert int(shown(hass, STEPS)) == count  # Nothing is cleared before confirming
-    done = await configure(hass, flow, {})
-    assert done["reason"] == "reconfigure_successful"
-    await hass.async_block_till_done()
-    assert entry.state is ConfigEntryState.LOADED
+    # Without its sensors there is no estimate, but the steps come back with them
+    await change(hass, entry, described(power=None, invert=None))
+    assert entry.runtime_data is None
+    assert shown(hass, STEPS) == "unavailable"
+    await change(hass, entry, described())
+    assert int(shown(hass, STEPS)) == count
+
+    await change(hass, entry, described(invert=True))
     assert int(shown(hass, STEPS)) == 0
+
+
+@pytest.mark.parametrize("before", [
+    None,
+    {"board": "Main", "id": "main", "connected": [{"circuit": "Oven", "id": "oven"}]},
+    {"board": "Main", "id": "main", "sensors": {"voltage": "sensor.other"},
+     "connected": [{"grid": "Mains", "id": "mains", "sensors": {"current": "sensor.amps"}}]},
+])
+async def test_an_older_entry_keeps_its_steps_and_entities(hass, supply, hass_storage, caplog, before):
+    first = await start(hass)
+    await supply.wait(50)
+    await supply.steps(22)
+    resistance, count = shown(hass, RESISTANCE), shown(hass, STEPS)
+    await hass.config_entries.async_unload(first.entry_id)
+    stored = hass_storage[f"{DOMAIN}.{first.entry_id}"]
+    # As version 1 stored it
+    assert stored["data"]["measured"] == {"voltage": VOLTS, "power": GRID, "current": None, "invert": False}
+    await hass.config_entries.async_remove(first.entry_id)
+    hass_storage[f"{DOMAIN}.{first.entry_id}"] = stored
+
+    entry = await add(
+        hass, version=1, entry_id=first.entry_id, data={"name": "Supply", **CONFIG},
+        options={"installation": before} if before else {},
+    )
+    assert (entry.version, entry.data) == (2, {})
+    assert (shown(hass, RESISTANCE), shown(hass, STEPS)) == (resistance, count)
+    ids = {e.unique_id for e in er.async_get(hass).entities.values() if e.platform == DOMAIN}
+    assert f"{entry.entry_id}_loop_resistance" in ids
+    assert ("sensor.amps, now None" in caplog.text) == ("Mains" in str(before))
+
+
+async def test_a_newer_entry_is_refused(hass):
+    entry = MockConfigEntry(domain=DOMAIN, version=3)
+    entry.add_to_hass(hass)
+    assert not await hass.config_entries.async_setup(entry.entry_id)
+    assert entry.state is ConfigEntryState.MIGRATION_ERROR
+
+
+@pytest.mark.parametrize(("state", "shows"), [
+    ("Disconnected", "grid_disconnected"), ("connected", "collecting"), ("unknown", "sensor_unavailable"),
+])
+async def test_grid_status_in_words(hass, supply, state, shows):
+    await start(hass)
+    hass.states.async_set(STATUS, state)
+    await supply.wait(20)
+    assert shown(hass, STATE) == shows
 
 
 async def test_diagnostics_leave_out_entity_names(hass, supply):

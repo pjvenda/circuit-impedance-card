@@ -27,7 +27,7 @@ def async_register(hass: HomeAssistant) -> None:
 
 def _message(entry: ConfigEntry) -> dict[str, Any]:
     stored = entry.options.get(CONF_INSTALLATION)
-    config = card_config(read(stored), dict(entry.data)) if stored else None
+    config = card_config(read(stored)) if stored else None
     return {"entry": entry.entry_id, "config": config}
 
 

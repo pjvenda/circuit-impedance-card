@@ -14,14 +14,25 @@ from homeassistant.components.sensor import SensorDeviceClass
 from homeassistant.config_entries import ConfigFlowResult, OptionsFlow
 from homeassistant.const import CONF_NAME
 from homeassistant.data_entry_flow import section
-from homeassistant.helpers import selector
+from homeassistant.helpers import entity_registry as er, selector
 
-from . import editing
-from .const import CONF_INSTALLATION
+from . import editing, matching
+from .collector import async_would_clear
+from .const import (
+    CONF_CURRENT,
+    CONF_GRID_STATUS,
+    CONF_INSTALLATION,
+    CONF_MIN_STEP,
+    CONF_POWER,
+    CONF_UPDATE_INTERVAL,
+    CONF_VOLTAGE,
+    DOMAIN,
+)
 from .inference import infer
 from .installation import (
     EARTHING,
     KINDS,
+    SENSOR_LIMITS,
     SIZES,
     Breaker,
     Cable,
@@ -35,10 +46,12 @@ from .installation import (
     write,
 )
 from .overview import details, escape, overview
+from .supply import single, supply
 
 WHOLE = "*"  # Never an item id
 MAX_TEXT = 200_000
 MAX_LISTED = 20
+MAX_NAMES = 3
 
 SAME_FORM = (("board", "gateway", "junction"), ("circuit", "spur"))
 LINE = "\u2003"
@@ -53,18 +66,32 @@ def _select(options: list[str], key: str | None = None, custom: bool = False) ->
     return selector.SelectSelector(config)
 
 
-def _number(unit: str | None = None) -> Any:
+def _number(unit: str | None = None, limits: tuple[float, float] | None = None) -> Any:
     config = selector.NumberSelectorConfig(min=0, step="any", mode=selector.NumberSelectorMode.BOX)
+    if limits:
+        config["min"], config["max"] = limits
     if unit:
         config["unit_of_measurement"] = unit
     return selector.NumberSelector(config)
 
 
-def _entity(domain: str, device_class: str | None = None, multiple: bool = False) -> Any:
-    config = selector.EntitySelectorConfig(domain=domain, multiple=multiple)
-    if device_class:
-        config["device_class"] = device_class
-    return selector.EntitySelector(config)
+# Some systems say whether the grid is connected in words, or with a switch
+STATUS_DOMAINS = ["binary_sensor", "sensor", "input_boolean", "switch"]
+DEVICE_CLASSES = {
+    CONF_POWER: SensorDeviceClass.POWER,
+    CONF_CURRENT: SensorDeviceClass.CURRENT,
+    CONF_VOLTAGE: SensorDeviceClass.VOLTAGE,
+}
+
+
+def _entity(field: str, multiple: bool = False) -> Any:
+    if field == CONF_GRID_STATUS:
+        return selector.EntitySelector(selector.EntitySelectorConfig(domain=STATUS_DOMAINS))
+    return selector.EntitySelector(
+        selector.EntitySelectorConfig(
+            domain="sensor", device_class=DEVICE_CLASSES[field], multiple=multiple
+        )
+    )
 
 
 SIZE = _select([f"{size:g}" for size in SIZES])
@@ -82,6 +109,9 @@ class InstallationFlow(OptionsFlow):
     _item: Item
     _new: Installation
     _fixes: list[str]
+    _from_file: set[str]
+    """Ids of the items whose sensors came from the file."""
+    _notes: list[str]
 
     @property
     def _home(self) -> Installation | None:
@@ -96,6 +126,21 @@ class InstallationFlow(OptionsFlow):
                 CONF_INSTALLATION: write(installation, sensors=True),
             },
         )
+
+    def _refuse_shared_voltage(self, new: Installation) -> None:
+        """Two estimates from one voltage sensor would describe the same supply."""
+        found, now = supply(new), supply(self._home)
+        if isinstance(found, str) or (not isinstance(now, str) and now.voltage == found.voltage):
+            return
+        for entry in self.hass.config_entries.async_entries(DOMAIN):
+            stored = entry.options.get(CONF_INSTALLATION)
+            if entry.entry_id == self.config_entry.entry_id or not stored:
+                continue
+            other = supply(read(stored))
+            if not isinstance(other, str) and other.voltage == found.voltage:
+                raise InvalidInstallation(
+                    [f"{found.voltage} is already the supply voltage of {entry.title}"]
+                )
 
     def _items(self, *leave_out: str, connects: bool = False) -> selector.SelectSelector:
         """A list indented to show what is connected to what."""
@@ -142,7 +187,7 @@ class InstallationFlow(OptionsFlow):
         )
 
     async def async_step_start(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        self._save(read({"board": "Consumer unit", "connected": [{"grid": "Grid"}]}))
+        self._save(editing.starter())
         return await self.async_step_init()
 
     async def async_step_overview(
@@ -189,10 +234,15 @@ class InstallationFlow(OptionsFlow):
         home, item = self._home, self._item
         if user_input is not None:
             try:
-                self._save(editing.put(home, _changed(item, user_input)))
+                new = editing.put(home, _changed(item, user_input))
+                self._refuse_shared_voltage(new)
             except InvalidInstallation as error:
                 problems = error.problems
             else:
+                if await async_would_clear(self.hass, self.config_entry, supply(new)):
+                    self._new = new
+                    return await self.async_step_confirm()
+                self._save(new)
                 return await self.async_step_init()
         worked_out = details(item, infer(home)[item.id])
         return self._form(
@@ -203,6 +253,15 @@ class InstallationFlow(OptionsFlow):
             name=escape(item.name),
             worked_out=f"**Worked out so far** (≈ is a guess)\n\n{worked_out}" if worked_out else "",
         )
+
+    async def async_step_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Warns that the steps collected so far will be cleared."""
+        if user_input is None:
+            return self._form("confirm", {})
+        self._save(self._new)
+        return await self.async_step_init()
 
     def _details_schema(self, home: Installation, item: Item) -> dict[Any, Any]:
         optional = probatio.Optional
@@ -258,14 +317,18 @@ class InstallationFlow(OptionsFlow):
         sensors: dict[Any, Any] = {}
         if item.parent is not None:
             sensors = {
-                optional("power"): _entity("sensor", SensorDeviceClass.POWER, multiple=True),
-                optional("current"): _entity("sensor", SensorDeviceClass.CURRENT, multiple=True),
+                optional("power"): _entity("power", multiple=True),
+                optional("current"): _entity("current", multiple=True),
                 optional("invert"): selector.BooleanSelector(),
             }
-        sensors[optional("voltage")] = _entity("sensor", SensorDeviceClass.VOLTAGE, multiple=True)
+        sensors[optional("voltage")] = _entity("voltage", multiple=True)
         if item.kind in ("grid", "gateway"):
-            sensors[optional("grid_status")] = _entity("binary_sensor")
-        add("sensors", sensors, collapsed=True)
+            sensors[optional("grid_status")] = _entity("grid_status")
+        if item.kind == "grid":
+            for key, unit in ((CONF_UPDATE_INTERVAL, "s"), (CONF_MIN_STEP, "A")):
+                sensors[optional(key)] = _number(unit, SENSOR_LIMITS[key])
+        needed = item.kind == "grid" or item.parent is None
+        add("sensors", sensors, collapsed=not needed)
         schema[optional("notes")] = TEXT
         return schema
 
@@ -314,7 +377,7 @@ class InstallationFlow(OptionsFlow):
     ) -> ConfigFlowResult:
         home, problems = self._home, []
         if user_input is not None:
-            self._fixes = []
+            self._fixes, self._notes, self._from_file = [], [], set()
             target = user_input.get("connected_to", WHOLE)
             try:
                 if len(user_input["text"]) > MAX_TEXT:
@@ -323,12 +386,18 @@ class InstallationFlow(OptionsFlow):
                 if home is None or target == WHOLE:
                     new = read(data, self._fixes)
                     self._new = editing.merge(home, new) if home else new
+                    self._from_file = editing.with_own_sensors(self._new, new)
                 else:
                     self._new = editing.insert(home, target, data, self._fixes)
+                    here = {item.id for item in home.items}
+                    self._from_file = {i.id for i in self._new.items if i.sensors} - here
+                found = matching.references(self._new, self._from_file)
+                if not found:
+                    self._refuse_shared_voltage(self._new)
             except InvalidInstallation as error:
                 problems = error.problems
             else:
-                return await self.async_step_review()
+                return await (self.async_step_match() if found else self.async_step_review())
         schema: dict[Any, Any] = {probatio.Required("text"): TEXT}
         if home is not None:
             places = self._items(connects=True)
@@ -343,6 +412,57 @@ class InstallationFlow(OptionsFlow):
                 selector.SelectSelectorConfig(options=options, mode=selector.SelectSelectorMode.DROPDOWN)
             )
         return self._form("import", schema, user_input, problems)
+
+    async def async_step_match(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Matches the sensors in the file to the ones here."""
+        problems: list[str] = []
+        found = {_label(ref): ref for ref in matching.references(self._new, self._from_file)}
+        if user_input is not None:
+            chosen = {
+                (ref.field, ref.entity): user_input[label]
+                for label, ref in found.items()
+                if user_input.get(label)
+            }
+            try:
+                new, check_sign = matching.match(self._new, self._from_file, chosen)
+                self._refuse_shared_voltage(new)
+            except InvalidInstallation as error:
+                problems = error.problems
+            else:
+                left_out = [
+                    ref.entity for ref in found.values() if (ref.field, ref.entity) not in chosen
+                ]
+                if left_out:
+                    names = ", ".join(dict.fromkeys(left_out))
+                    self._notes.append(f"**Sensors left out:** {escape(names)}\n")
+                if check_sign:
+                    self._notes.append(
+                        f"**Check the direction of:** {escape(', '.join(check_sign))}. The file "
+                        "reverses the sign, but you chose another sensor.\n"
+                    )
+                self._new = new
+                return await self.async_step_review()
+        here = {
+            label: ref.entity for label, ref in found.items() if self._exists(ref)
+        }
+        return self._form(
+            "match",
+            {probatio.Optional(label): _entity(ref.field) for label, ref in found.items()},
+            here if user_input is None else user_input,
+            problems,
+            found=str(len(here)),
+            total=str(len(found)),
+        )
+
+    def _exists(self, ref: matching.Reference) -> bool:
+        domains = STATUS_DOMAINS if ref.field == CONF_GRID_STATUS else ["sensor"]
+        if ref.entity.partition(".")[0] not in domains:
+            return False
+        return bool(
+            self.hass.states.get(ref.entity) or er.async_get(self.hass).async_get(ref.entity)
+        )
 
     async def async_step_review(
         self, user_input: dict[str, Any] | None = None
@@ -365,6 +485,12 @@ class InstallationFlow(OptionsFlow):
                 "If something was only renamed or moved, change it with the form instead. "
                 "Otherwise its sensors and history are lost.\n"
             )
+        if await async_would_clear(self.hass, self.config_entry, supply(self._new)):
+            lines.append(
+                "**This clears the load steps collected so far,** because the supply gets other "
+                "sensors. Its resistance will be unknown until there are enough new ones.\n"
+            )
+        lines += self._notes
         if self._fixes:
             lines += ["**Put right while reading**\n", *(f"- {escape(fix)}" for fix in self._fixes), ""]
         lines += ["**Result**\n", overview(self._new)]
@@ -388,6 +514,19 @@ class InstallationFlow(OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         return await self.async_step_init()
+
+
+def _label(ref: matching.Reference) -> str:
+    """Home Assistant shows this as it is, because it has no translation."""
+    kind = {
+        CONF_POWER: "power",
+        CONF_CURRENT: "current",
+        CONF_VOLTAGE: "voltage",
+        CONF_GRID_STATUS: "grid connected",
+    }[ref.field]
+    more = len(ref.items) - MAX_NAMES
+    names = ", ".join(ref.items[:MAX_NAMES]) + (f" and {more} more" if more > 0 else "")
+    return f"{ref.entity} ({kind}): {names}"
 
 
 # Between an item and its form
@@ -473,15 +612,20 @@ def _changed(item: Item, form: dict[str, Any]) -> Item:
             new["tests"] = (*others, test)
     if (entered := form.get("sensors")) is not None:
         shown = ("power", "current", "invert", "voltage", "grid_status")
+        if item.kind == "grid":
+            shown += (CONF_UPDATE_INTERVAL, CONF_MIN_STEP)
         sensors = {k: v for k, v in item.sensors.items() if k not in shown}
         for key in shown:
             value = entered.get(key)
             if isinstance(value, list):
                 value = value[0] if len(value) == 1 else value or None
+            elif isinstance(value, float):
+                value = _tidy(value)
             if value is not None and value is not False:
                 sensors[key] = value
-        if "voltage" not in sensors:
-            sensors.pop("voltage_offset", None)
+        before = item.sensors.get("voltage")
+        if sensors.get("voltage") != (single(before) or before):
+            sensors.pop("voltage_offset", None)  # It corrects one particular sensor
         new["sensors"] = sensors
     return replace(item, **new)
 
