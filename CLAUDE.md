@@ -12,7 +12,7 @@ This repo is public. `README.md` documents the options and calculations; keep it
 - `docker compose up -d` starts Home Assistant on port 8123. The test dashboard is **Impedance dev**, defined in `dev/dashboard.yaml`.
 - `dist/` is mounted into the container, so a rebuild plus a page reload shows the change. `dev/loader.js` avoids the browser cache, because Home Assistant lets browsers keep `/local` files for 31 days.
 - After changing `compose.yaml` or `dev/configuration.yaml`, run `docker compose up -d --force-recreate`.
-- `dev/simulator.yaml` is a simulated house for the test dashboard: loads, solar, battery mode, grid connection and an offline meter. Keep its sums balanced: house = grid + battery + solar.
+- `dev/simulator.yaml` is a simulated house for the test dashboard: loads, solar, battery mode, grid connection and an offline meter. It has a gateway between the supplies and the consumer unit. Keep its sums balanced: house = grid + battery + solar, and consumer unit = house - solar.
 - `npm test` runs the card's calculation and link route tests, then the Python tests in `test/python` (Python 3.11 or later, with PyYAML). `npm run build` type-checks and bundles.
 - `test/ha` tests the integration in a test Home Assistant. It needs Python 3.14 and a virtual environment outside the repo: `pip install -r test/ha/requirements.txt`, then `python -m pytest test/ha --asyncio-mode=auto -n auto`. CI runs it, with `hassfest`.
 - The integration is mounted read-only into the container. Restart Home Assistant after changing it.

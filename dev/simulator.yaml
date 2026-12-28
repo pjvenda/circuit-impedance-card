@@ -228,17 +228,36 @@ template:
              - states('sensor.sim_battery_power') | float(0)) | round(0) }}
           {% endif %}
 
+      # Through the cable from the gateway: everything but the solar, which joins
+      # at the consumer unit
+      - name: Sim consumer unit power
+        unique_id: sim_consumer_unit_power
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        state: "{{ (states('sensor.sim_house_power') | float(0) - states('sensor.sim_solar_power') | float(0)) | round(0) }}"
+
       # Voltages. Line plus neutral resistance to each point, at operating temperature.
+      # The supply is 0.1 ohms. Two decimals, because the 3 m of 25 mm2 cable to
+      # the consumer unit is only 0.0052 ohms.
+      - name: Sim gateway voltage
+        unique_id: sim_gateway_voltage
+        unit_of_measurement: V
+        device_class: voltage
+        state_class: measurement
+        state: >-
+          {% set noise = states('sensor.sim_noise') | float(0) %}
+          {% if is_state('input_boolean.sim_grid', 'off') %}{{ (230 + noise * 0.2) | round(2) }}
+          {% else %}{{ (241 + noise * 0.4 - 0.1 * states('sensor.sim_grid_power') | float(0) / 230) | round(2) }}
+          {% endif %}
       - name: Sim consumer unit voltage
         unique_id: sim_consumer_unit_voltage
         unit_of_measurement: V
         device_class: voltage
         state_class: measurement
         state: >-
-          {% set noise = states('sensor.sim_noise') | float(0) %}
-          {% if is_state('input_boolean.sim_grid', 'off') %}{{ (230 + noise * 0.2) | round(1) }}
-          {% else %}{{ (241 + noise * 0.4 - 0.1 * states('sensor.sim_grid_power') | float(0) / 230) | round(1) }}
-          {% endif %}
+          {{ (states('sensor.sim_gateway_voltage') | float(0)
+             - 0.0052 * states('sensor.sim_consumer_unit_power') | float(0) / 230) | round(2) }}
       - name: Sim kitchen voltage
         unique_id: sim_kitchen_voltage
         unit_of_measurement: V

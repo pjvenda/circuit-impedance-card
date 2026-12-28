@@ -215,6 +215,7 @@ As of 2026-12-28. Update this when it changes.
 
 - **Last built:** stage 1 of [circuit resistance](sensors.md#specification-circuit-resistance), confirmed by the owner on 2026-12-28. It estimates the wiring to hard-wired appliances and sub-boards, and to smart plugs if turned on. Checked in a separate Home Assistant with 5 steps each on the simulator: 0.273 Ω and 0.276 Ω for a true 0.267 Ω, and 0.334 Ω for 0.326 Ω. The full 20 steps, and hours of silence before a step, are covered by the tests only.
 - **Also built:** the card shows those results in the details panel, in all three views. See the [specification](sensors.md#specification-resistance-on-the-card). Zs and Ze are labelled line-earth (L-E) wherever they show (owner, 2026-12-28).
+- **Simulator:** it now has a gateway between the supplies and the consumer unit. A separate Home Assistant with 5 load steps each gave 0.107 Ω for the supply (0.10 Ω true), 0.0054 Ω for the cable to the consumer unit (0.0052 Ω) and 0.267 Ω for the kettle plug (0.267 Ω).
 - **Proposed next, for the owner to choose:** [general circuits](sensors.md#stage-2-general-circuits) and [editing on the diagram](#setting-up-circuits), while readings collect. The diagram could come first if filling in the installation with forms is what holds things up.
 - **Needs time, not work:** alert limits depend on at least 4 weeks of readings from real meters. The integration has not been installed on the owner's own system yet.
 - An older version of the integration cannot read an installation once this one has opened it.

@@ -143,7 +143,9 @@ class Wiring(unittest.TestCase):
             ("marked so", on_circuit(volts, sensors=flow)),
             ("neither it nor C", on_circuit(volts, single_load=True)),
             ("more connected", on_circuit(volts, {"plug": "P"}, single_load=True, sensors=flow)),
-            ("consumer unit", wired({"appliance": "A", "sensors": METERS}, root=None)["a"]),
+            ("Add one to Main", wired({"appliance": "A", "sensors": METERS}, root=None)["a"]),
+            # The far end has a sensor, so the one missing is on what feeds it
+            ("Add one to Main", wired({"board": "A", "sensors": METERS}, root=None)["a"]),
             ("no power or current", wired({"plug": "A", "estimate": True, "sensors": volts})["a"]),
             ("where along it", wired({"circuit": "A", "sensors": METERS})["a"]),
         ):

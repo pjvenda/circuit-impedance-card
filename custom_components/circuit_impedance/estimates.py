@@ -207,7 +207,8 @@ def wiring(home: Installation, item: Item) -> Wiring | str:
         (i for i in path if KINDS[i.kind].passes and single(i.sensors.get(CONF_VOLTAGE))), None
     )
     if end is None:
-        return "nothing it is fed from has a voltage sensor of its own. Add one to the consumer unit"
+        nearest = next(i for i in path if KINDS[i.kind].passes)
+        return f"nothing it is fed from has a voltage sensor of its own. Add one to {nearest.name}"
     upstream = single(end.sensors[CONF_VOLTAGE])
     if upstream == voltage:
         return f"it has the same voltage sensor as {end.name}, so there is nothing to compare"
