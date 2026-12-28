@@ -46,7 +46,7 @@ Every calculated value is an estimate. None of this replaces inspection and test
 | Finding and describing spurs on ring circuits | Requested (owner, 2026-12-28), noted for [later](sensors.md#later) |
 | Resistance estimator | **Built** (not released, tried on one incomer) |
 | Resistance monitoring in this repo | Decided |
-| Companion integration | Supply resistance and describing circuits **built** (not released). Resistance for each circuit, baseline and alerts decided, not built |
+| Companion integration | Supply resistance, describing circuits, and the wiring to appliances, plugs and sub-boards **built** (not released). General circuits, baseline and alerts not built |
 | Correcting a voltage probe by hand (`voltage_offset`) | **Built** (not released) |
 | Suggested calibration of voltage probes | Requested. Needs a probe marked as reliable; idle readings are enough to start with |
 | Drift alerts | Required; design open |
@@ -211,12 +211,11 @@ Open: baseline period, alert thresholds, minimum load, and whether the trend app
 
 As of 2026-12-28. Update this when it changes.
 
-- **Last built:** the supply estimate uses the installation's own sensors, and an import asks which sensors to use. An upgrade from the earlier version was checked in a separate Home Assistant: all steps were kept, and the simulator's 0.10 Ω read as 0.105 Ω.
-- **Next:** [circuit resistance](sensors.md#specification-circuit-resistance). The specification was revised with the owner on 2026-12-28: hard-wired appliances and sub-boards first, smart plugs optional, general circuits as a second stage. The owner has not confirmed it yet. Do not build it before that.
+- **Last built:** stage 1 of [circuit resistance](sensors.md#specification-circuit-resistance), confirmed by the owner on 2026-12-28. It estimates the wiring to hard-wired appliances and sub-boards, and to smart plugs if turned on. Checked in a separate Home Assistant with 5 steps each on the simulator: 0.273 Ω and 0.276 Ω for a true 0.267 Ω, and 0.334 Ω for 0.326 Ω. The full 20 steps, and hours of silence before a step, are covered by the tests only.
+- **Next:** show the results on the card, before stage 2 (owner, 2026-12-28). No specification yet.
 - **Waiting for the owner:**
-  1. Confirming stage 1 of that specification, including its additions to the installation format.
-  2. Whether showing the results on the card can be the step after it, before stage 2.
-- **Proposed after that:** the card shows the results, then [general circuits](sensors.md#stage-2-general-circuits) and [editing on the diagram](#setting-up-circuits), while readings collect. The diagram could come first if filling in the installation with forms is what holds things up.
+  1. How the results should look on the card, once there is a proposal.
+- **Proposed after that:** [general circuits](sensors.md#stage-2-general-circuits) and [editing on the diagram](#setting-up-circuits), while readings collect. The diagram could come first if filling in the installation with forms is what holds things up.
 - **Needs time, not work:** alert limits depend on at least 4 weeks of readings from real meters. The integration has not been installed on the owner's own system yet.
 - An older version of the integration cannot read an installation once this one has opened it.
 
@@ -227,7 +226,7 @@ As of 2026-12-28. Update this when it changes.
 3. **Resistance estimator:** Python with tests and no Home Assistant code. Built, with a command to run it on exported history. The first trial on real meters gave a steady result for the incomer. No circuit has had enough large steps yet. See [Trial on exported history](sensors.md#trial-on-exported-history).
 4. **Integration,** starting with the incomer only. Built to its [specification](sensors.md#step-4-specification-incomer-only). Next, run it on real meters for at least 4 weeks before choosing thresholds. Step 5 can go ahead meanwhile.
 5. **Circuit setup** in the integration. Built: the forms, import and export, and the card shows the installation from the integration.
-6. **Per-circuit resistance, baseline, drift and alerts,** with thresholds chosen from the real spread. The first part is built: the supply estimate uses [the installation's own sensors](sensors.md#specification-use-the-installations-sensors), so none are entered twice. Next, resistance for each circuit: [proposed specification](sensors.md#specification-circuit-resistance).
+6. **Per-circuit resistance, baseline, drift and alerts,** with thresholds chosen from the real spread. The first part is built: the supply estimate uses [the installation's own sensors](sensors.md#specification-use-the-installations-sensors), so none are entered twice. So is the wiring to appliances, plugs and sub-boards: [circuit resistance](sensors.md#specification-circuit-resistance). Next, the card shows the results, then general circuits.
 7. **Inferred cable data.** Built in the integration, ahead of step 6. See [the rules](schema.md#working-out-what-is-missing).
 8. **Board card.**
 

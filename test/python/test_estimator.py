@@ -106,6 +106,39 @@ class Circuit(unittest.TestCase):
         estimator.advance(300)
         self.assertEqual(estimator.estimate().steps, 0)
 
+    def test_a_load_that_was_idle_for_hours(self):
+        # Its meter says nothing at 0 A, as some do not write unchanged values
+        load = lambda t: 13.0 if t > 20000 and int(t // 100) % 2 else 0.0
+        random, end = rng(4), 23000
+        incomer = lambda t: 240 - SUPPLY * load(t)
+        for quiet in (True, False):
+            estimator = Estimator(
+                Settings(report_within=5, max_silence=600, quiet_when_idle=quiet), upstream=True)
+            feed(
+                estimator,
+                current=sample(random, load, 20101, on_change=True),
+                voltage=sample(random, lambda t: incomer(t) - CIRCUIT * load(t), 20101),
+                upstream=sample(random, incomer, 20101),
+            )
+            # The first step after hours of silence
+            self.assertEqual(len(estimator.steps), 1 if quiet else 0)
+        estimator = Estimator(Settings(max_silence=600, quiet_when_idle=True))
+        estimator.add("current", 0, 0.0)
+        estimator.add("voltage", 0, 240.0)
+        estimator.advance(700)
+        self.assertTrue(estimator.estimate().missing)  # The voltage still has to report
+
+    def test_a_check_meter_may_be_quiet_but_not_unavailable(self):
+        estimator = Estimator(
+            Settings(max_silence=600, quiet_when_idle=True), upstream=True, breaker=True)
+        estimator.add("breaker", 0, 0.0)
+        for t in range(0, 7200, 60):
+            for name, value in (("current", 0.0), ("voltage", 240.0), ("upstream", 240.0)):
+                estimator.add(name, t, value)
+        self.assertFalse(estimator.estimate().missing)
+        estimator.add("breaker", 7200, None)
+        self.assertTrue(estimator.estimate().missing)
+
     def test_slow_rise(self):
         random = rng(3)
         load = switching(random, 400, 4, 13)

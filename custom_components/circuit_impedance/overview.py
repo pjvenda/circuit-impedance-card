@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import re
 
+from .estimates import Source, Wiring, estimates
 from .inference import MOST_ZE, QUOTED_ZE, Findings, Value, infer
-from .installation import Installation, Item, _write_breaker, _write_cable
+from .installation import KINDS, Installation, Item, _write_breaker, _write_cable
 from .reference import LIST_URL, cite
-from .supply import Supply, supply
 
 
 def escape(text: str) -> str:
@@ -56,11 +56,11 @@ def summary(item: Item, findings: Findings) -> str:
             parts.append(f"Ze {item.ze:g} Ω")
         elif ze := findings.inferred.get("ze"):
             parts.append(f"Ze ≈ {ze.value:g} Ω")
-    if item.parent and item.kind != "plug" and findings.r1_r2 is None:
+    if item.parent and KINDS[item.kind].has_cable and findings.r1_r2 is None:
         parts.append("cable resistance unknown")
     elif findings.zs and item.kind != "grid":
         parts.append(f"Zs {_ohms(findings.zs, bool(findings.missing))}")
-    elif findings.added and item.parent and item.kind not in ("plug", "grid"):
+    elif findings.added and item.parent and item.kind != "grid" and KINDS[item.kind].has_cable:
         parts.append(f"cables add {_ohms(findings.added, bool(findings.missing))}")
     if findings.tested:
         parts.append(f"tested {findings.tested.value:.2f} Ω")
@@ -78,19 +78,27 @@ def overview(installation: Installation) -> str:
         discrepancies += [f"- **{escape(item.name)}:** {d}" for d in found[item.id].discrepancies]
     if discrepancies:
         lines += ["", "**Discrepancies in what was entered**", "", *discrepancies]
+    supply, *wiring = estimates(installation).items()
+    lines += ["", f"**Supply resistance:** {_estimate(supply[1])}", ""]
+    if wiring:
+        lines += ["**Resistance of the wiring, line and neutral**", ""]
+        lines += [f"- **{escape(installation.item(id).name)}:** {_estimate(found)}" for id, found in wiring]
+        lines.append("")
     lines += [
-        "",
-        f"**Supply resistance:** {_estimate(supply(installation))}",
-        "",
         f"The figures behind this come from [published sources]({LIST_URL}), which do not replace BS 7671.",
     ]
     return "\n".join(lines)
 
 
-def _estimate(found: Supply | str) -> str:
+def _estimate(found: Source | str) -> str:
     if isinstance(found, str):
-        return f"not estimated, because {found}."
-    return f"estimated from {escape(found.voltage)} and {escape(found.flow)}."
+        return f"not estimated, because {escape(found)}."
+    text = f"estimated from {escape(found.voltage)} and {escape(found.flow)}"
+    if isinstance(found, Wiring):
+        text += f", compared with {escape(found.upstream)} at {escape(found.upstream_name)}"
+        if found.check:
+            text += f". Checked against {escape(found.check.entity)}"
+    return f"{text}."
 
 
 def explain(findings: Findings) -> list[str]:

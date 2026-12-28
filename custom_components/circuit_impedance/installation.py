@@ -25,7 +25,7 @@ MAX_ITEMS = 1000
 # Conductor sizes in mm². The same as the resistance table in src/model.ts.
 SIZES = (1, 1.5, 2.5, 4, 6, 10, 16, 25, 35)
 EARTHING = ("TN-S", "TN-C-S", "TT")
-# What the supply estimate can work with: seconds, then amps
+# What the resistance estimates can work with: seconds, then amps
 SENSOR_LIMITS = {"update_interval": (5, 60), "min_step": (2, 20)}
 
 
@@ -37,6 +37,8 @@ class Kind:
     supply: bool = False
     passes: bool = False
     """Only passes power on, so load and supply do not apply."""
+    has_cable: bool = True
+    """False for something on a circuit, whose place along it is not known."""
 
 
 KINDS = {
@@ -45,7 +47,8 @@ KINDS = {
     "junction": Kind(connects=True, passes=True),
     "circuit": Kind(connects=True, load=True),
     "spur": Kind(connects=True, load=True),
-    "plug": Kind(connects=False, load=True),
+    "plug": Kind(connects=False, load=True, has_cable=False),
+    "appliance": Kind(connects=False, load=True, has_cable=False),
     "grid": Kind(connects=False, load=True, supply=True),
     "battery": Kind(connects=False, load=True, supply=True),
     "solar": Kind(connects=False, supply=True),
@@ -106,6 +109,10 @@ class Item:
     backup: bool | None = None
     load: bool | None = None
     supply: bool | None = None
+    single_load: bool | None = None
+    """A circuit that feeds only one appliance."""
+    estimate: bool | None = None
+    """Whether to estimate the resistance of the wiring to here."""
     notes: str | None = None
     sensors: dict[str, Any] = field(default_factory=dict)
 
@@ -116,6 +123,20 @@ class Item:
     @property
     def can_supply(self) -> bool:
         return KINDS[self.kind].supply if self.supply is None else self.supply
+
+    @property
+    def can_estimate(self) -> bool:
+        """Whether the resistance of the wiring to here can be estimated."""
+        return self.kind in ("plug", "appliance") or (
+            self.kind == "board" and self.parent is not None
+        )
+
+    @property
+    def wants_estimate(self) -> bool:
+        """A plug can be moved, so its estimate has to be asked for."""
+        if self.estimate is None:
+            return self.can_estimate and self.kind != "plug"
+        return self.estimate
 
     @property
     def latest_test(self) -> Test | None:
@@ -388,7 +409,7 @@ class _Reader:
         if children is None:
             return
         if not KINDS[kind].connects:
-            self.problems.append(f"{name}: nothing can be connected to a {kind}")
+            self.problems.append(f"{name}: nothing can be connected to {'an' if kind == 'appliance' else 'a'} {kind}")
         elif not isinstance(children, list):
             self.problems.append(f"{name}: connected must be a list, with - before each item")
         else:
@@ -413,8 +434,8 @@ class _Reader:
                 self.problems.append(
                     f"{item.name}: the first item has no cable of its own to measure power or current in"
                 )
-        elif item.kind == "plug":
-            refuse(_LINK, "does not apply to a plug")
+        elif not kind.has_cable:
+            refuse(_LINK, f"does not apply to {'an' if item.kind == 'appliance' else 'a'} {item.kind}")
         if kind.passes:
             refuse(("load", "supply"), f"does not apply to a {item.kind}")
         elif not item.can_load and not item.can_supply:
@@ -427,6 +448,10 @@ class _Reader:
             refuse(("tests",), f"does not apply to a {item.kind}")
         if item.kind != "grid":
             refuse(("earthing",), "only applies to the grid")
+        if item.kind != "circuit":
+            refuse(("single_load",), "only applies to a circuit")
+        if not item.can_estimate:
+            refuse(("estimate",), "only applies to an appliance, a plug, or a board fed from another")
         if "grid_status" in item.sensors and item.kind not in ("grid", "gateway"):
             self.problems.append(f"{item.name}: grid_status only applies to the grid or a gateway")
 
@@ -640,7 +665,7 @@ def _write_item(item: Item, sensors: bool) -> dict[str, Any]:
         out["breaker"] = _write_breaker(item.breaker)
     if item.cable:
         out["cable"] = _write_cable(item.cable)
-    for key in ("r1_r2", "ze", "earthing", "load", "supply", "backup", "lighting", "notes"):
+    for key in ("r1_r2", "ze", "earthing", "load", "supply", "backup", "lighting", "single_load", "estimate", "notes"):
         if (value := getattr(item, key)) is not None:
             out[key] = value
     if item.tests:

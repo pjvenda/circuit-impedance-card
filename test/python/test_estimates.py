@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from alone import load  # noqa: E402
 
 installation, supply, migration, overview = (
-    load("installation"), load("supply"), load("migration"), load("overview")
+    load("installation"), load("estimates"), load("migration"), load("overview")
 )
 read = installation.read
 SETUP = {"name": "Supply", "voltage": "sensor.v", "power": "sensor.p", "invert": False,
@@ -68,6 +68,114 @@ class Sensors(unittest.TestCase):
         for field, value in (("update_interval", 4), ("update_interval", 61), ("min_step", 1), ("min_step", 21)):
             with self.assertRaisesRegex(installation.InvalidInstallation, "must be from"):
                 home({"power": "sensor.p", field: value})
+
+
+VOLTS = {"voltage": "sensor.v"}
+METERS = {"power": "sensor.p", "voltage": "sensor.far"}
+
+
+def wired(*items, root=VOLTS):
+    return supply.estimates(home(None, root, *items))
+
+
+class Wiring(unittest.TestCase):
+    def test_the_example(self):
+        text = (ROOT / "test/installations/appliances.yaml").read_text()
+        house = read(installation.load_yaml(text))
+        found = supply.estimates(house)
+        heater, charger, kettle, garage = (
+            found[id] for id in ("immersion_heater", "car_charger", "kettle_plug", "garage"))
+        # The only load on its circuit, so the circuit's meter is its own
+        self.assertEqual((heater.flow, heater.voltage, heater.upstream, heater.check),
+                         ("sensor.water_heating_power", "sensor.immersion_voltage", "sensor.board_voltage", None))
+        # It can supply the house, so positive is supplying
+        self.assertEqual((charger.flow, charger.invert), ("sensor.charger_power", True))
+        self.assertEqual((kettle.check.entity, kettle.min_step, kettle.between),
+                         ("sensor.kitchen_power", 3, ("kitchen_radial",)))
+        self.assertEqual((garage.flow, garage.min_step, garage.upstream_name, garage.between),
+                         ("sensor.garage_power", 2, "Consumer unit", ()))
+        self.assertEqual(found["toaster_plug"], supply.TURNED_OFF)
+        self.assertEqual(set(supply.running(house)),
+                         {None, "immersion_heater", "car_charger", "kettle_plug", "garage"})
+        text = overview.overview(house).replace("\\", "")
+        self.assertIn("**Toaster plug:** not estimated, because it is turned off", text)
+        self.assertIn("compared with sensor.board_voltage at Consumer unit. Checked against sensor.kitchen_power", text)
+
+    def test_what_is_on_by_default(self):
+        found = wired({"plug": "A", "sensors": METERS}, {"appliance": "B", "sensors": METERS},
+                      {"board": "C", "sensors": METERS}, {"plug": "D", "estimate": True, "sensors": METERS},
+                      {"appliance": "E", "estimate": False, "sensors": METERS})
+        on = [id for id, each in found.items() if isinstance(each, supply.Wiring)]
+        self.assertEqual(on, ["b", "c", "d"])
+        self.assertNotIn("main", found)
+
+    def test_the_nearest_board_with_one_voltage_sensor(self):
+        def end(shed, circuit=None):
+            return wired({"board": "Shed", "sensors": shed, "connected": [
+                {"circuit": "C", "sensors": circuit, "connected": [{"appliance": "A", "sensors": METERS}]}]})["a"]
+        self.assertEqual(end({"voltage": "sensor.shed"}).upstream_id, "shed")
+        for shed in (None, {"voltage": ["sensor.x", "sensor.y"]}):
+            self.assertEqual(end(shed).upstream_id, "main")
+            self.assertEqual(end(shed).between, ("c", "shed"))
+        # A meter at the breaker shows the board's voltage, so it is never an end
+        self.assertEqual(end(None, {"voltage": "sensor.c"}).upstream_id, "main")
+
+    def test_the_nearest_meter_is_the_check(self):
+        def check(spur, circuit):
+            return wired({"circuit": "C", "sensors": circuit, "connected": [
+                {"spur": "S", "sensors": spur, "connected": [{"appliance": "A", "sensors": METERS}]}]})["a"].check
+        self.assertEqual(check({"current": "sensor.s"}, {"power": "sensor.c"}), supply.Meter("sensor.s", False))
+        self.assertEqual(check({"power": ["sensor.s", "sensor.t"]}, {"power": "sensor.c", "invert": True}),
+                         supply.Meter("sensor.c", True, True))
+        self.assertIsNone(check(None, {"power": "sensor.p"}))  # Its own meter proves nothing
+
+    def test_says_why_there_is_none(self):
+        volts = {"voltage": "sensor.far"}
+
+        def on_circuit(own, *others, **circuit):
+            return wired({"circuit": "C", **circuit, "connected": [{"appliance": "A", "sensors": own}, *others]})["a"]
+        flow = {"power": "sensor.c"}
+        for reason, found in (
+            ("no voltage sensor", on_circuit({"power": "sensor.p"})),
+            ("several voltage", on_circuit({**METERS, "voltage": ["sensor.a", "sensor.b"]})),
+            ("several power", on_circuit({**METERS, "power": ["sensor.a", "sensor.b"]})),
+            ("same voltage sensor as Main", on_circuit({**METERS, "voltage": "sensor.v"})),
+            ("marked so", on_circuit(volts, sensors=flow)),
+            ("neither it nor C", on_circuit(volts, single_load=True)),
+            ("more connected", on_circuit(volts, {"plug": "P"}, single_load=True, sensors=flow)),
+            ("consumer unit", wired({"appliance": "A", "sensors": METERS}, root=None)["a"]),
+            ("no power or current", wired({"plug": "A", "estimate": True, "sensors": volts})["a"]),
+            ("where along it", wired({"circuit": "A", "sensors": METERS})["a"]),
+        ):
+            with self.subTest(reason):
+                self.assertIn(reason, found)
+        self.assertNotIn("c", wired({"circuit": "C", "sensors": flow}))
+
+    def test_a_battery_on_the_way_could_feed_the_load(self):
+        def shed(kind, sensors=None):
+            return wired({"board": "Shed", "sensors": sensors, "connected": [
+                {kind: "Source"}, {"appliance": "A", "sensors": METERS}]})["a"]
+        self.assertIn("Source is connected on the way to Main", shed("battery"))
+        self.assertIsInstance(shed("solar"), supply.Wiring)
+        self.assertIsInstance(shed("battery", {"voltage": "sensor.shed"}), supply.Wiring)
+
+    def test_what_the_steps_describe(self):
+        def measured(circuit="C", **changes):
+            sensors = {**METERS, **changes}
+            return wired({"circuit": circuit, "breaker": "B32", "connected": [
+                {"appliance": "A", "sensors": sensors}]})["a"].measured
+        same = measured()
+        self.assertEqual(measured(update_interval=10, min_step=5, voltage_offset=1), same)
+        for other in (measured("D"), measured(power="sensor.q"), measured(voltage="sensor.w"), measured(invert=True)):
+            self.assertNotEqual(other, same)
+
+    def test_where_the_fields_apply(self):
+        for item in ({"circuit": "A", "estimate": True}, {"plug": "A", "single_load": True},
+                     {"appliance": "A", "cable": "2.5/1.5"}, {"appliance": "A", "connected": [{"plug": "B"}]}):
+            with self.subTest(item), self.assertRaises(installation.InvalidInstallation):
+                home(None, None, item)
+        with self.assertRaises(installation.InvalidInstallation):
+            read({"board": "A", "estimate": True})
 
 
 class Migration(unittest.TestCase):

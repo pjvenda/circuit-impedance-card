@@ -11,7 +11,7 @@ These notes cover how to derive resistance from live voltage and current, and wh
 | Voltage change ÷ current change gives a usable source resistance | Worked through by hand with the owner. Coded in `estimator.py` and tested on synthetic data and tried on one real incomer |
 | Creating and maintaining sensors is part of the project's own setup, not left to the user | **Owner decision, 2026-12-26** |
 | Do that in a companion integration that also ships the card | **Approved by the owner, 2026-12-26.** The specification may still be refined |
-| Using the current of the plug or appliance itself for circuits | Proposal, from reasoning and arithmetic. Not tested on real meters |
+| Using the current of the plug or appliance itself for circuits | **Built, 2026-12-28.** Checked on the simulator, not on real meters |
 | Estimates up to smart plugs are optional | **Owner decision, 2026-12-28** |
 | Architecture details, setup flow, estimator details, thresholds, entity names | Proposal |
 | Calculator project notes mentioned in `CLAUDE.md` | **Owner decision, 2026-12-26:** these notes replace them |
@@ -398,7 +398,7 @@ An older version of the integration cannot read the entry afterwards.
 
 ### Code
 
-- `supply.py` works out the estimate's sensors and settings from an installation, or why there are none. Circuits can be added to it next.
+- `supply.py` works out the estimate's sensors and settings from an installation, or why there are none. It is now `estimates.py`, which also covers circuits.
 - `migration.py` moves the setup form's sensors, for entry version 2.
 - `matching.py` matches the sensors named in an import.
 - None of these import Home Assistant. `collector.py` and `diagnostics.py` use `supply.py` instead of `entry.data`.
@@ -413,7 +413,7 @@ An older version of the integration cannot read the entry afterwards.
 
 ## Specification: circuit resistance
 
-Status: **proposed. Revised with the owner on 2026-12-28, not confirmed and not built.** Second part of step 6 in the [strategy](strategy.md#order-of-work).
+Status: **stage 1 confirmed by the owner and built, 2026-12-28.** Checked on the simulator, not yet run on real meters. Stage 2 is proposed and not built. Second part of step 6 in the [strategy](strategy.md#order-of-work).
 
 **Goal:** the line-neutral resistance of the wiring from a board to points where voltage is measured, collected in the same way as the supply's. Collecting takes weeks, so it comes before showing the results.
 
@@ -456,7 +456,7 @@ Stage 1 mostly uses what the estimator already does. [Stage 2](#stage-2-general-
 
 **Voltage** comes from the item's own sensor.
 
-**Current** comes from the item's own `power` or `current` sensor. An appliance without one can use the meter on its circuit, but only if that circuit has `single_load: yes`. The software cannot check this, so the form explains that anything else on the circuit makes the result wrong.
+**Current** comes from the item's own `power` or `current` sensor. An appliance without one can use the meter on its circuit, but only if that circuit has `single_load: yes`. The software cannot check this, so the form explains that anything else on the circuit makes the result wrong. There is no estimate if the installation shows a second appliance or plug on that circuit.
 
 As for the supply, power is preferred, lists are not used and `voltage_offset` is ignored.
 
@@ -466,6 +466,8 @@ As for the supply, power is preferred, lists are not used and `voltage_offset` i
 - A voltage sensor on a circuit or spur is never used, at either end. A meter at the breaker often reports voltage as well, and that is the board's voltage, not the far end's.
 - The sensor on the grid is not used either. Enter a voltage measured at the consumer unit on the consumer unit.
 - On a ring, the result depends on where the appliance or plug is on it, so compare it only with its own earlier results.
+- **Another supply on the way** prevents an estimate, unless it is solar. If a battery joins at a sub-board without a voltage sensor, it can feed a load beyond that board itself. The current then does not flow through all of the wiring, and the result would be wrong. The overview asks for a voltage sensor on that board. (Added while building.)
+- **Sign:** for an appliance that can also supply the house, positive means supplying, as elsewhere in the format.
 
 ### Moving or reusing a plug
 
@@ -477,7 +479,7 @@ As for the supply, power is preferred, lists are not used and `voltage_offset` i
 | Moved to another circuit, and the installation not updated | If the old circuit has a meter, steps are rejected because the two disagree. If not, they mix as above |
 
 - The form says this when the estimate is turned on for a plug.
-- Turning an estimate off stops it and keeps its steps. Turning it on again asks whether to keep them or start again.
+- Turning an estimate off stops it and keeps its steps. Turning it on again asks whether to keep them or start again. An import that turns one on continues with them, and its review says so.
 - Planned with the drift alerts: a sudden, lasting change asks whether the plug has been moved. It never resets by itself, because a failing connection could look the same.
 
 ### Collecting
@@ -585,10 +587,9 @@ How this could work, from reasoning only and not tested. X is the socket where t
 - To settle: how to start and end such a test, how the format describes where a spur joins the ring (positions around a ring are unsupported at present), and how that would affect Zs, which now treats every spur as joining at the ring's (r1+r2)/4 point.
 - Word the result as a guess, as in [Wording](schema.md#wording). Confirming a spur is for a qualified electrician.
 
-### To confirm
+### Next
 
-1. **Stage 1** as described here, including the three additions to the format.
-2. **The card** shows these results in the next step, before stage 2.
+The card shows these results in the next step, before stage 2 (owner, 2026-12-28).
 
 ## What the integration changes
 
@@ -619,7 +620,7 @@ This is the detail for the sensor work. The [strategy](strategy.md) has the orde
 3. ~~Write the estimator and its tests, with no Home Assistant code.~~ Built.
 4. **Started:** done for one incomer, circuits still to do. Run the estimator on exported history from real meters. This shows within days whether they are good enough, and the results should refine the specification before the integration is built. Home Assistant keeps full-detail history for 10 days by default; long-term statistics are hourly and no use for finding steps. **Exports are real house data. Never store them in the repo.**
 5. Integration with the incomer only: one resistance sensor. See the [specification](#step-4-specification-incomer-only). It needs one meter, so it tests the idea cheaply. Run it for a few weeks and look at the spread before choosing thresholds.
-6. Per-segment resistance for circuits: [proposed specification](#specification-circuit-resistance).
+6. Per-segment resistance for circuits: [stage 1 is built](#specification-circuit-resistance).
 7. ~~Card reads from the integration.~~ Built, as are the Load and Voltage views.
 8. Baseline, drift and alerts.
 9. Board card.

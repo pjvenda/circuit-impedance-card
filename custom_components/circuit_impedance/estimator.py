@@ -79,6 +79,9 @@ class Settings:
     missing, in seconds. Otherwise a frozen voltage sensor looks like steps
     without a voltage change. Not for exported history, which leaves out
     repeated values."""
+    quiet_when_idle: bool = False
+    """The current sensor may say nothing for hours while its load is off. It
+    is then taken as unchanged. The voltage sensors still have to report."""
 
     def __post_init__(self) -> None:
         if self.report_within is not None and self.report_within > self.window:
@@ -124,7 +127,7 @@ class Estimate:
     """True when voltage clearly rises with current. The sign of the current is
     probably reversed, and the resistance is not reported."""
     missing: bool
-    """True when the latest voltage, current or grid reading is missing."""
+    """True when the latest voltage, current, breaker or grid reading is missing."""
     steps: int
     """All accepted steps, including those no longer kept."""
     last_step: float | None
@@ -304,7 +307,7 @@ class Estimator:
             proportional=_proportional(steps) if result is not None else None,
             too_coarse=too_coarse,
             reversed=backwards,
-            missing=not self._present([n for n in self._signals if n not in (*self._sources, BREAKER)]),
+            missing=not self._present([n for n in self._signals if n not in self._sources]),
             steps=self._accepted,
             last_step=steps[-1].time if steps else None,
             rejected=dict(self._rejected),
@@ -314,7 +317,8 @@ class Estimator:
         """Ends the last reading of each sensor that has stopped reporting."""
         limit = self.settings.max_silence
         silent = []
-        for name in (CURRENT, *self._voltages) if limit is not None else ():
+        names = self._voltages if self.settings.quiet_when_idle else (CURRENT, *self._voltages)
+        for name in names if limit is not None else ():
             readings = self._signals[name].readings
             if readings and readings[-1][1] is not None and time - readings[-1][0] > limit:
                 self._signals[name].add(readings[-1][0] + limit, None)

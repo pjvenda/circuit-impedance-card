@@ -17,7 +17,12 @@ from homeassistant.data_entry_flow import section
 from homeassistant.helpers import entity_registry as er, selector
 
 from . import editing, matching
-from .collector import async_would_clear
+from .collector import (
+    async_clear,
+    async_with_steps,
+    async_would_clear,
+    async_would_resume,
+)
 from .const import (
     CONF_CURRENT,
     CONF_GRID_STATUS,
@@ -28,6 +33,7 @@ from .const import (
     CONF_VOLTAGE,
     DOMAIN,
 )
+from .estimates import single, supply
 from .inference import infer
 from .installation import (
     EARTHING,
@@ -46,14 +52,14 @@ from .installation import (
     write,
 )
 from .overview import details, escape, overview
-from .supply import single, supply
 
 WHOLE = "*"  # Never an item id
+SUPPLY = "*"
 MAX_TEXT = 200_000
 MAX_LISTED = 20
 MAX_NAMES = 3
 
-SAME_FORM = (("board", "gateway", "junction"), ("circuit", "spur"))
+SAME_FORM = (("board", "gateway", "junction"), ("circuit", "spur"), ("plug", "appliance"))
 LINE = "\u2003"
 
 
@@ -112,6 +118,9 @@ class InstallationFlow(OptionsFlow):
     _from_file: set[str]
     """Ids of the items whose sensors came from the file."""
     _notes: list[str]
+    _resumed: dict[str, str]
+    """Estimates being turned on that have earlier steps."""
+    _restart: str
 
     @property
     def _home(self) -> Installation | None:
@@ -181,10 +190,10 @@ class InstallationFlow(OptionsFlow):
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if self._home is None:
             return self.async_show_menu(step_id="init", menu_options=["start", "import"])
-        return self.async_show_menu(
-            step_id="init",
-            menu_options=["overview", "add", "edit", "remove", "import", "export"],
-        )
+        options = ["overview", "add", "edit", "remove", "import", "export"]
+        if await async_with_steps(self.hass, self.config_entry, self._home):
+            options.append("restart")
+        return self.async_show_menu(step_id="init", menu_options=options)
 
     async def async_step_start(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         self._save(editing.starter())
@@ -239,11 +248,7 @@ class InstallationFlow(OptionsFlow):
             except InvalidInstallation as error:
                 problems = error.problems
             else:
-                if await async_would_clear(self.hass, self.config_entry, supply(new)):
-                    self._new = new
-                    return await self.async_step_confirm()
-                self._save(new)
-                return await self.async_step_init()
+                return await self._ask_or_save(new)
         worked_out = details(item, infer(home)[item.id])
         return self._form(
             "details",
@@ -254,13 +259,69 @@ class InstallationFlow(OptionsFlow):
             worked_out=f"**Worked out so far** (≈ is a guess)\n\n{worked_out}" if worked_out else "",
         )
 
+    async def _ask_or_save(self, new: Installation) -> ConfigFlowResult:
+        self._new = new
+        if await async_would_clear(self.hass, self.config_entry, self._home, new):
+            return await self.async_step_confirm()
+        return await self._resume_or_save()
+
     async def async_step_confirm(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Warns that the steps collected so far will be cleared."""
+        """Warns that steps collected so far will be deleted."""
         if user_input is None:
-            return self._form("confirm", {})
+            lost = await async_would_clear(self.hass, self.config_entry, self._home, self._new)
+            return self._form("confirm", {}, names=escape(", ".join(lost)))
+        return await self._resume_or_save()
+
+    async def _resume_or_save(self) -> ConfigFlowResult:
+        self._resumed = await async_would_resume(
+            self.hass, self.config_entry, self._home, self._new
+        )
+        if self._resumed:
+            return await self.async_step_resume()
         self._save(self._new)
+        return await self.async_step_init()
+
+    async def async_step_resume(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Something may have been moved while its estimate was off."""
+        if user_input is None:
+            return self._form(
+                "resume",
+                {probatio.Required("steps"): _select(["keep", "clear"], "steps")},
+                names=escape(", ".join(self._resumed.values())),
+            )
+        if user_input["steps"] == "clear":
+            for id in self._resumed:
+                await async_clear(self.hass, self.config_entry, id)
+        self._save(self._new)
+        return await self.async_step_init()
+
+    async def async_step_restart(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Chooses an estimate to start again."""
+        if user_input is not None:
+            self._restart = user_input["estimate"]
+            return await self.async_step_restart_confirm()
+        found = await async_with_steps(self.hass, self.config_entry, self._home)
+        options = [selector.SelectOptionDict(value=id or SUPPLY, label=n) for id, n in found.items()]
+        return self._form("restart", {
+            probatio.Required("estimate"): selector.SelectSelector(
+                selector.SelectSelectorConfig(options=options, mode=selector.SelectSelectorMode.DROPDOWN)
+            )
+        })
+
+    async def async_step_restart_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        item = None if self._restart == SUPPLY else self._restart
+        if user_input is None:
+            name = self._home.item(item).name if item else "Supply"
+            return self._form("restart_confirm", {}, name=escape(name))
+        await async_clear(self.hass, self.config_entry, item)
         return await self.async_step_init()
 
     def _details_schema(self, home: Installation, item: Item) -> dict[Any, Any]:
@@ -279,8 +340,14 @@ class InstallationFlow(OptionsFlow):
             schema[probatio.Required("connected_to")] = self._items(*below, connects=True)
         if item.kind in ("circuit", "spur"):
             schema[probatio.Required("lighting", default=False)] = selector.BooleanSelector()
+        if item.kind == "circuit":
+            schema[probatio.Required("single_load", default=False)] = selector.BooleanSelector()
+        if item.can_estimate:
+            schema[probatio.Required("estimate", default=item.wants_estimate)] = (
+                selector.BooleanSelector()
+            )
 
-        if item.parent is not None and item.kind != "plug":
+        if item.parent is not None and KINDS[item.kind].has_cable:
             cable: dict[Any, Any] = {}
             if item.kind == "circuit":
                 cable[probatio.Required("shape", default="unknown")] = _select(
@@ -324,10 +391,10 @@ class InstallationFlow(OptionsFlow):
         sensors[optional("voltage")] = _entity("voltage", multiple=True)
         if item.kind in ("grid", "gateway"):
             sensors[optional("grid_status")] = _entity("grid_status")
-        if item.kind == "grid":
+        if _has_timing(item):
             for key, unit in ((CONF_UPDATE_INTERVAL, "s"), (CONF_MIN_STEP, "A")):
                 sensors[optional(key)] = _number(unit, SENSOR_LIMITS[key])
-        needed = item.kind == "grid" or item.parent is None
+        needed = _has_timing(item) or item.parent is None
         add("sensors", sensors, collapsed=not needed)
         schema[optional("notes")] = TEXT
         return schema
@@ -353,8 +420,7 @@ class InstallationFlow(OptionsFlow):
             except InvalidInstallation as error:
                 problems = error.problems
             else:
-                self._save(left)
-                return await self.async_step_init()
+                return await self._ask_or_save(left)
         schema = {}
         if connected:
             schema[probatio.Required("connected", default="keep")] = _select(
@@ -485,10 +551,16 @@ class InstallationFlow(OptionsFlow):
                 "If something was only renamed or moved, change it with the form instead. "
                 "Otherwise its sensors and history are lost.\n"
             )
-        if await async_would_clear(self.hass, self.config_entry, supply(self._new)):
+        if lost := await async_would_clear(self.hass, self.config_entry, self._home, self._new):
             lines.append(
-                "**This clears the load steps collected so far,** because the supply gets other "
-                "sensors. Its resistance will be unknown until there are enough new ones.\n"
+                f"**This clears the load steps collected so far for {escape(', '.join(lost))},** "
+                "because they no longer apply. A resistance is unknown until there are enough new "
+                "ones.\n"
+            )
+        if on := await async_would_resume(self.hass, self.config_entry, self._home, self._new):
+            lines.append(
+                f"**Continues with earlier load steps:** {escape(', '.join(on.values()))}. If one "
+                "was moved meanwhile, start its estimate again afterwards.\n"
             )
         lines += self._notes
         if self._fixes:
@@ -532,6 +604,10 @@ def _label(ref: matching.Reference) -> str:
 # Between an item and its form
 
 
+def _has_timing(item: Item) -> bool:
+    return item.kind == "grid" or item.can_estimate
+
+
 def _shown(item: Item) -> dict[str, Any]:
     cable, breaker = item.cable or Cable(), item.breaker or Breaker()
     test = item.latest_test
@@ -544,6 +620,8 @@ def _shown(item: Item) -> dict[str, Any]:
         "kind": item.kind,
         "connected_to": item.parent,
         "lighting": bool(item.lighting),
+        "single_load": bool(item.single_load),
+        "estimate": item.wants_estimate,
         "notes": item.notes,
         "cable": {
             "shape": {None: "unknown", True: "ring", False: "radial"}[cable.ring],
@@ -579,6 +657,17 @@ def _changed(item: Item, form: dict[str, Any]) -> Item:
     new["parent"] = form.get("connected_to", item.parent)
     if form.get("lighting", bool(item.lighting)) != bool(item.lighting):
         new["lighting"] = form["lighting"]
+    single_load = form.get("single_load", bool(item.single_load))
+    if new["kind"] != "circuit":
+        new["single_load"] = None
+    elif single_load != bool(item.single_load):
+        new["single_load"] = single_load
+    plain = replace(item, kind=new["kind"], estimate=None)
+    if not plain.can_estimate:
+        new["estimate"] = None
+    elif new["kind"] != item.kind or form.get("estimate", item.wants_estimate) != item.wants_estimate:
+        wanted = form.get("estimate", item.wants_estimate)
+        new["estimate"] = None if wanted == plain.wants_estimate else wanted
     if (entered := form.get("cable")) is not None:
         before = item.cable or Cable()
         shape = {"ring": True, "radial": False, "unknown": None}
@@ -612,7 +701,7 @@ def _changed(item: Item, form: dict[str, Any]) -> Item:
             new["tests"] = (*others, test)
     if (entered := form.get("sensors")) is not None:
         shown = ("power", "current", "invert", "voltage", "grid_status")
-        if item.kind == "grid":
+        if _has_timing(item):
             shown += (CONF_UPDATE_INTERVAL, CONF_MIN_STEP)
         sensors = {k: v for k, v in item.sensors.items() if k not in shown}
         for key in shown:

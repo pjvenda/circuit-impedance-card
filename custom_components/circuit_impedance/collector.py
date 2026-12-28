@@ -1,8 +1,9 @@
-"""Feeds live readings to the estimator, and stores its steps."""
+"""Feeds live readings to the estimators, and stores their steps."""
 
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Any
@@ -26,7 +27,6 @@ from homeassistant.core import (
 from homeassistant.helpers.event import (
     async_track_state_change_event,
     async_track_state_report_event,
-    async_track_time_interval,
 )
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
@@ -37,8 +37,18 @@ from homeassistant.util.unit_conversion import (
 )
 
 from .const import CONF_CURRENT, CONF_POWER, CONF_VOLTAGE, DOMAIN
-from .estimator import CURRENT, GRID, VOLTAGE, Estimate, Estimator, Settings
-from .supply import Supply, grid_connected
+from .estimates import TURNED_OFF, Source, Wiring, estimates, grid_connected
+from .estimator import (
+    BREAKER,
+    CURRENT,
+    GRID,
+    UPSTREAM,
+    VOLTAGE,
+    Estimate,
+    Estimator,
+    Settings,
+)
+from .installation import Installation
 
 TICK = timedelta(seconds=10)
 SAVE_DELAY = 10
@@ -66,49 +76,127 @@ class Status(StrEnum):
     OK = "ok"
 
 
-def store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
-    return Store(hass, 1, f"{DOMAIN}.{entry_id}")
+def store(hass: HomeAssistant, entry_id: str, item: str | None = None) -> Store[dict[str, Any]]:
+    """The steps of one estimate. Without an item, those of the supply."""
+    return Store(hass, 1, f"{DOMAIN}.{entry_id}" + (f".{item}" if item else ""))
 
 
-async def async_would_clear(hass: HomeAssistant, entry: ConfigEntry, new: Supply | str) -> bool:
-    """Whether steps collected so far do not describe these sensors.
+async def _collected(
+    hass: HomeAssistant, entry: ConfigEntry, item: str | None
+) -> dict[str, Any] | None:
+    """What the steps collected so far describe. None if there are none."""
+    if entry.state is ConfigEntryState.LOADED and item in entry.runtime_data:
+        collector: Collector = entry.runtime_data[item]
+        return collector.source.measured if collector.estimate.steps else None
+    stored = await store(hass, entry.entry_id, item).async_load()
+    return stored["measured"] if stored and stored["estimator"]["steps"] else None
+
+
+def _names(home: Installation | None) -> dict[str | None, str]:
+    """Everything that may have collected steps, now or before."""
+    items = home.items if home else ()
+    return {None: "Supply", **{item.id: item.name for item in items if item.can_estimate}}
+
+
+async def async_with_steps(
+    hass: HomeAssistant, entry: ConfigEntry, home: Installation | None
+) -> dict[str | None, str]:
+    """Names of the estimates that have collected steps."""
+    return {
+        id: name for id, name in _names(home).items() if await _collected(hass, entry, id) is not None
+    }
+
+
+async def async_would_clear(
+    hass: HomeAssistant, entry: ConfigEntry, home: Installation | None, new: Installation
+) -> list[str]:
+    """Names of the estimates whose steps would not describe the new installation.
 
     Without sensors there is no estimate, but the steps are kept.
     """
-    if isinstance(new, str):
-        return False
-    if entry.state is ConfigEntryState.LOADED and entry.runtime_data:
-        collector: Collector = entry.runtime_data
-        return collector.estimate.steps > 0 and collector.supply.measured != new.measured
-    stored = await store(hass, entry.entry_id).async_load()
-    return bool(
-        stored and stored["estimator"]["steps"] and stored["measured"] != new.measured
-    )
+    after, left = estimates(new), {item.id for item in new.items}
+    lost = []
+    for id, name in _names(home).items():
+        if (measured := await _collected(hass, entry, id)) is None:
+            continue
+        found = after.get(id)
+        gone = id is not None and id not in left
+        if gone or (found is not None and not isinstance(found, str) and found.measured != measured):
+            lost.append(name)
+    return lost
 
 
-def settings_for(update_interval: float, min_step: float) -> Settings:
+async def async_would_resume(
+    hass: HomeAssistant, entry: ConfigEntry, home: Installation | None, new: Installation
+) -> dict[str, str]:
+    """Names of the estimates that are being turned on and have earlier steps."""
+    before = estimates(home)
+    return {
+        id: found.name
+        for id, found in estimates(new).items()
+        if isinstance(found, Wiring)
+        and before.get(id) == TURNED_OFF
+        and await _collected(hass, entry, id) == found.measured
+    }
+
+
+async def async_clear(hass: HomeAssistant, entry: ConfigEntry, item: str | None) -> None:
+    """Deletes the steps of one estimate, which starts again if it is running."""
+    if entry.state is ConfigEntryState.LOADED and item in entry.runtime_data:
+        await entry.runtime_data[item].async_clear()
+    else:
+        await store(hass, entry.entry_id, item).async_remove()
+
+
+def settings_for(source: Source) -> Settings:
     """Timing from the time the slowest sensor takes to show a change."""
     return Settings(
-        min_step=min_step,
-        guard=update_interval,
-        window=max(30.0, update_interval + 10),
-        report_within=update_interval,
+        min_step=source.min_step,
+        guard=source.update_interval,
+        window=max(30.0, source.update_interval + 10),
+        report_within=source.update_interval,
         max_silence=MAX_SILENCE,
+        quiet_when_idle=isinstance(source, Wiring),
     )
+
+
+@dataclass(frozen=True)
+class _Input:
+    """What one sensor is used for."""
+
+    signal: str
+    field: str
+    sign: int = 1
+
+
+def _inputs(source: Source) -> dict[str, _Input]:
+    def flow(signal: str, is_power: bool, invert: bool) -> _Input:
+        return _Input(signal, CONF_POWER if is_power else CONF_CURRENT, -1 if invert else 1)
+
+    inputs = {
+        source.voltage: _Input(VOLTAGE, CONF_VOLTAGE),
+        source.flow: flow(CURRENT, source.is_power, source.invert),
+    }
+    if isinstance(source, Wiring):
+        inputs[source.upstream] = _Input(UPSTREAM, CONF_VOLTAGE)
+        if check := source.check:
+            inputs[check.entity] = flow(BREAKER, check.is_power, check.invert)
+    elif source.grid_status:
+        inputs[source.grid_status] = _Input(GRID, GRID)
+    return inputs
 
 
 class Collector:
-    """Follows the supply of one installation."""
+    """Follows one estimate: the supply, or the wiring to an item."""
 
-    def __init__(self, hass: HomeAssistant, entry_id: str, supply: Supply) -> None:
+    def __init__(
+        self, hass: HomeAssistant, entry_id: str, item: str | None, source: Source
+    ) -> None:
         self._hass = hass
-        self.supply = supply
-        self._store = store(hass, entry_id)
-        self._sign = -1 if supply.invert else 1
-        self._settings = settings_for(supply.update_interval, supply.min_step)
-        self._signals = {supply.voltage: VOLTAGE, supply.flow: CURRENT}
-        if supply.grid_status:
-            self._signals[supply.grid_status] = GRID
+        self.source = source
+        self._store = store(hass, entry_id, item)
+        self._settings = settings_for(source)
+        self._inputs = _inputs(source)
         self.estimator = self._new_estimator()
         self._latest = 0.0
         self._grid_on = True
@@ -117,10 +205,13 @@ class Collector:
         self.estimate: Estimate = self.estimator.estimate()
 
     def _new_estimator(self) -> Estimator:
+        used = {each.signal: each.field for each in self._inputs.values()}
         return Estimator(
             self._settings,
-            grid=bool(self.supply.grid_status),
-            watts=[CURRENT] if self.supply.is_power else [],
+            upstream=UPSTREAM in used,
+            breaker=BREAKER in used,
+            grid=GRID in used,
+            watts=[signal for signal, field in used.items() if field == CONF_POWER],
         )
 
     @property
@@ -143,26 +234,35 @@ class Collector:
     async def async_load(self) -> None:
         stored = await self._store.async_load()
         # Steps from other sensors, or with the other sign, no longer apply
-        if stored and stored["measured"] == self.supply.measured:
+        if stored and stored["measured"] == self.source.measured:
             self.estimator.restore(stored["estimator"])
         self._saved = self.estimator.estimate().steps
 
     async def async_save(self) -> None:
         await self._store.async_save(self._to_store())
 
+    async def async_clear(self) -> None:
+        """Forgets the steps and starts again."""
+        self.estimator = self._new_estimator()
+        self._read_all()
+        self._update()
+        await self.async_save()
+
     def _to_store(self) -> dict[str, Any]:
-        return {"measured": self.supply.measured, "estimator": self.estimator.dump()}
+        return {"measured": self.source.measured, "estimator": self.estimator.dump()}
 
     @callback
     def async_start(self) -> CALLBACK_TYPE:
-        """Starts listening. Returns a function that stops it."""
+        """Starts listening. Returns a function that stops it.
+
+        Something else has to call `tick` regularly.
+        """
         self._read_all()
         self._update()
-        entities = list(self._signals)
+        entities = list(self._inputs)
         stops = [
             async_track_state_change_event(self._hass, entities, self._changed),
             async_track_state_report_event(self._hass, entities, self._reported),
-            async_track_time_interval(self._hass, self._tick, TICK),
         ]
 
         @callback
@@ -189,19 +289,20 @@ class Collector:
         self._add(event.data["entity_id"], state, event.data["last_reported"].timestamp())
 
     @callback
-    def _tick(self, now: datetime) -> None:
+    def tick(self, now: datetime) -> None:
+        """Moves the clock on, so that a step completes without a new reading."""
         time = self._in_order(dt_util.utcnow().timestamp())
         self.estimator.advance(time)
         self._update()
 
     def _read_all(self) -> None:
         now = self._in_order(dt_util.utcnow().timestamp())
-        for entity in self._signals:
+        for entity in self._inputs:
             self._add(entity, self._hass.states.get(entity), now)
 
     def _add(self, entity: str, state: State | None, time: float) -> None:
-        name = self._signals[entity]
-        value = self._value(name, state)
+        used = self._inputs[entity]
+        name, value = used.signal, _value(used, state)
         time = self._in_order(time)  # May replace the estimator
         self.estimator.add(name, time, value)
         if name == GRID:
@@ -218,24 +319,6 @@ class Collector:
         self._latest = max(self._latest, time)
         return self._latest
 
-    def _value(self, name: str, state: State | None) -> float | None:
-        """A reading in volts, amps or watts. None when there is none."""
-        if state is None:
-            return None
-        if name == GRID:
-            connected = grid_connected(state.state)
-            return None if connected is None else float(connected)
-        try:
-            value = float(state.state)
-        except ValueError:
-            return None
-        field = CONF_VOLTAGE if name == VOLTAGE else CONF_POWER if self.supply.is_power else CONF_CURRENT
-        converter, base = UNITS[field]
-        unit = state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
-        if unit not in converter.VALID_UNITS:
-            return None
-        return converter.convert(value, unit, base) * (self._sign if name == CURRENT else 1)
-
     @callback
     def _update(self) -> None:
         self.estimate = self.estimator.estimate()
@@ -244,3 +327,21 @@ class Collector:
             self._store.async_delay_save(self._to_store, SAVE_DELAY)
         for listener in self._listeners:
             listener()
+
+
+def _value(used: _Input, state: State | None) -> float | None:
+    """A reading in volts, amps or watts. None when there is none."""
+    if state is None:
+        return None
+    if used.signal == GRID:
+        connected = grid_connected(state.state)
+        return None if connected is None else float(connected)
+    try:
+        value = float(state.state)
+    except ValueError:
+        return None
+    converter, base = UNITS[used.field]
+    unit = state.attributes.get(ATTR_UNIT_OF_MEASUREMENT)
+    if unit not in converter.VALID_UNITS:
+        return None
+    return converter.convert(value, unit, base) * used.sign

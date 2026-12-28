@@ -47,8 +47,10 @@ export interface WorkedOut {
   notes?: string[];
   /** Entered values that do not usually go together. May contain links. */
   discrepancies?: string[];
-  /** A smart plug: its position is not known, so it has no Zs */
+  /** A smart plug or appliance: its position is not known, so it has no Zs */
   plug?: boolean;
+  /** With `plug`: it is a hard-wired appliance */
+  appliance?: boolean;
   /** Can use power itself, so the circuits below it are not all of its load */
   own_load?: boolean;
 }

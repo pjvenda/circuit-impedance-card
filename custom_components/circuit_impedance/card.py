@@ -8,10 +8,10 @@ from __future__ import annotations
 
 from typing import Any
 
+from .estimates import grid_of, grid_status
 from .inference import Findings, infer, might_be_ring
-from .installation import Breaker, Cable, Installation, Item, _plain, _write_cable
+from .installation import KINDS, Breaker, Cable, Installation, Item, _plain, _write_cable
 from .overview import explain
-from .supply import grid_of, grid_status
 
 _SENSORS = ("power", "current", "voltage", "voltage_offset", "invert")
 _SOURCES = ("battery", "solar", "generator")
@@ -88,9 +88,7 @@ class _Card:
             node["lighting"] = item.lighting
         if item.kind in ("circuit", "spur"):
             node["own_load"] = True
-        if item.kind == "plug":
-            node["plug"] = True
-        return node | _test(item) | self._words(item)
+        return node | _place(item) | _test(item) | self._words(item)
 
     def _source(self, item: Item) -> dict[str, Any]:
         source: dict[str, Any] = {
@@ -100,10 +98,7 @@ class _Card:
             "connects_to": item.parent,
             **{key: item.sensors[key] for key in _SENSORS if key in item.sensors},
         }
-        if item.kind == "plug":
-            source["plug"] = True
-        else:
-            source |= self._link(item)
+        source |= self._link(item) if KINDS[item.kind].has_cable else _place(item)
         if item.breaker and (protection := _protection(item.breaker)):
             source["protection"] = protection
         # Solar cannot keep a house supplied alone, so Zs never comes from it
@@ -119,7 +114,7 @@ class _Card:
     def _link(self, item: Item) -> dict[str, Any]:
         """The cable of an item, completed with guesses where there are any."""
         findings, cable = self.found[item.id], item.cable or Cable()
-        if item.kind == "plug":
+        if not KINDS[item.kind].has_cable:
             return {}
         inferred = [key for key in ("live", "cpc", "length") if key in findings.inferred]
         full = {
@@ -162,6 +157,13 @@ def _protection(breaker: Breaker) -> dict[str, Any] | None:
         for key in ("type", "rating", "max_zs")
         if (value := getattr(breaker, key)) is not None
     }
+
+
+def _place(item: Item) -> dict[str, Any]:
+    """Marks something whose place along its circuit is not known."""
+    if KINDS[item.kind].has_cable:
+        return {}
+    return {"plug": True, **({"appliance": True} if item.kind == "appliance" else {})}
 
 
 def _test(item: Item) -> dict[str, Any]:

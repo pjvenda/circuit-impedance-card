@@ -170,11 +170,11 @@ async def estimating(hass, dialog):
     await dialog.send(dialog.shown())
     await dialog.send({})
     await hass.async_block_till_done()
-    results = dialog.entry.runtime_data.estimator.dump()
+    results = dialog.entry.runtime_data[None].estimator.dump()
     results |= {"steps": [[0, 0, 20, 2]], "accepted": 1}
-    dialog.entry.runtime_data.estimator.restore(results)
-    dialog.entry.runtime_data._update()
-    assert dialog.entry.runtime_data.estimate.steps == 1
+    dialog.entry.runtime_data[None].estimator.restore(results)
+    dialog.entry.runtime_data[None]._update()
+    assert dialog.entry.runtime_data[None].estimate.steps == 1
     return dialog
 
 
@@ -191,22 +191,22 @@ async def test_changing_a_supply_sensor_asks_before_clearing(hass, estimating):
     form = await edit_grid(estimating, power=["sensor.other"])
     assert form["step_id"] == "confirm"
     assert estimating.entry.options == before
-    assert estimating.entry.runtime_data.estimate.steps == 1
+    assert estimating.entry.runtime_data[None].estimate.steps == 1
     assert (await estimating.send({}))["type"] is FlowResultType.MENU
     await hass.async_block_till_done()
     assert estimating.home.item("grid").sensors["power"] == "sensor.other"
-    assert estimating.entry.runtime_data.estimate.steps == 0
+    assert estimating.entry.runtime_data[None].estimate.steps == 0
 
 
 async def test_timing_and_removing_a_sensor_do_not_ask(hass, estimating):
     done = await edit_grid(estimating, update_interval=10.0, min_step=6.0)
     assert done["type"] is FlowResultType.MENU
     await hass.async_block_till_done()
-    assert estimating.entry.runtime_data.supply.update_interval == 10
-    assert estimating.entry.runtime_data.estimate.steps == 1
+    assert estimating.entry.runtime_data[None].source.update_interval == 10
+    assert estimating.entry.runtime_data[None].estimate.steps == 1
     assert (await edit_grid(estimating, power=[]))["type"] is FlowResultType.MENU
     await hass.async_block_till_done()
-    assert estimating.entry.runtime_data is None
+    assert estimating.entry.runtime_data == {}
     # Another sensor would clear the steps that were kept
     assert (await edit_grid(estimating, power=["sensor.other"]))["step_id"] == "confirm"
 

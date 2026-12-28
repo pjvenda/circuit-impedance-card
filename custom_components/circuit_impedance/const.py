@@ -15,3 +15,5 @@ CONF_INSTALLATION = "installation"
 
 DEFAULT_UPDATE_INTERVAL = 30
 DEFAULT_MIN_STEP = 4
+# Loads on circuits are smaller than those of the whole house
+DEFAULT_ITEM_MIN_STEP = 2

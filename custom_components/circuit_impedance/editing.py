@@ -10,7 +10,7 @@ from copy import deepcopy
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from .installation import FORMAT, Installation, InvalidInstallation, Item, check, read, write
+from .installation import FORMAT, KINDS, Installation, InvalidInstallation, Item, check, read, write
 
 _TOP = ("format", "voltage", "temperature_factor")
 
@@ -126,7 +126,7 @@ def extract(installation: Installation, id: str, *, sensors: bool = False) -> di
     top = replace(
         top,
         parent=None,
-        breaker=installation.breaker(id) if top.kind != "plug" else None,
+        breaker=installation.breaker(id) if KINDS[top.kind].has_cable else None,
         lighting=(installation.lighting(id) or None) if top.kind in ("circuit", "spur") else None,
     )
     nested = write(Installation((top, *rest)), sensors=sensors)

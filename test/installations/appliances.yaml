@@ -1,0 +1,42 @@
+# Hard-wired appliances and smart plugs with sensors, and a sub-board
+board: Consumer unit
+sensors: { voltage: sensor.board_voltage }
+connected:
+  - grid: Grid
+    ze: 0.35
+    earthing: TN-C-S
+    cable: 25/16, 3 m
+    sensors: { power: sensor.grid_power }
+  - circuit: Water heating
+    breaker: B16
+    cable: radial 2.5/1.5, 15 m
+    single_load: yes
+    sensors: { power: sensor.water_heating_power }
+    connected:
+      - appliance: Immersion heater
+        sensors: { voltage: sensor.immersion_voltage }
+  - circuit: Car charging
+    breaker: B40
+    cable: radial 6/2.5, 12 m
+    connected:
+      - appliance: Car charger
+        supply: yes
+        sensors: { power: sensor.charger_power, voltage: sensor.charger_voltage }
+  - circuit: Kitchen radial
+    breaker: B20
+    cable: radial 2.5/1.5, 25 m
+    sensors: { power: sensor.kitchen_power }
+    connected:
+      - plug: Kettle plug
+        estimate: yes
+        sensors: { power: sensor.kettle_power, voltage: sensor.kettle_voltage, min_step: 3 }
+      - plug: Toaster plug
+        sensors: { power: sensor.toaster_power, voltage: sensor.toaster_voltage }
+  - board: Garage
+    breaker: C40
+    cable: 6/6, 20 m
+    sensors: { power: sensor.garage_power, voltage: sensor.garage_voltage }
+    connected:
+      - circuit: Garage sockets
+        breaker: B16
+        cable: radial 2.5/1.5, 10 m

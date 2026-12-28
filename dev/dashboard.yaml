@@ -63,6 +63,13 @@ views:
                 voltage: sensor.sim_garage_sockets_voltage
                 protection: { type: B, rating: 16 }
                 cable: { live: 2.5, cpc: 1.5, length: 10 }
+              - id: immersion
+                name: Immersion heater
+                parent: cu
+                power: sensor.sim_immersion_power
+                voltage: sensor.sim_immersion_voltage
+                protection: { type: B, rating: 16 }
+                cable: { live: 2.5, cpc: 1.5, length: 15 }
               - id: lights
                 name: Lights
                 parent: cu
@@ -83,8 +90,10 @@ views:
                   - input_boolean.sim_kettle
                   - input_boolean.sim_oven
                   - input_boolean.sim_heater
+                  - input_boolean.sim_immersion
                   - input_boolean.sim_lights
                   - input_boolean.sim_cycle
+                  - input_boolean.sim_cycle_circuits
               - type: entities
                 title: Simulated sources
                 show_header_toggle: false

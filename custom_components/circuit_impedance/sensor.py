@@ -15,18 +15,21 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
-from . import CircuitImpedanceEntry
+from . import CircuitImpedanceEntry, device_id
 from .collector import Collector, Status
 from .const import DOMAIN
+from .estimates import Wiring
 
 
 @dataclass(frozen=True, kw_only=True)
 class Description(SensorEntityDescription):
     value: Callable[[Collector], str | float | datetime | None]
+    for_items: bool = True
+    """Shown for items without having to turn it on. The supply shows all."""
 
 
 SENSORS = (
@@ -54,6 +57,7 @@ SENSORS = (
         entity_category=EntityCategory.DIAGNOSTIC,
         state_class=SensorStateClass.TOTAL_INCREASING,
         value=lambda c: c.estimate.steps,
+        for_items=False,
     ),
     Description(
         key="last_accepted_step",
@@ -61,6 +65,7 @@ SENSORS = (
         entity_category=EntityCategory.DIAGNOSTIC,
         device_class=SensorDeviceClass.TIMESTAMP,
         value=lambda c: None if (t := c.estimate.last_step) is None else dt_util.utc_from_timestamp(t),
+        for_items=False,
     ),
 )
 
@@ -70,7 +75,11 @@ async def async_setup_entry(
     entry: CircuitImpedanceEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    async_add_entities(EstimateSensor(entry, description) for description in SENSORS)
+    async_add_entities(
+        EstimateSensor(entry, item, collector, description)
+        for item, collector in entry.runtime_data.items()
+        for description in SENSORS
+    )
 
 
 class EstimateSensor(SensorEntity):
@@ -81,16 +90,22 @@ class EstimateSensor(SensorEntity):
     _unrecorded_attributes = frozenset({"rejected_steps", "standard_error"})
     entity_description: Description
 
-    def __init__(self, entry: CircuitImpedanceEntry, description: Description) -> None:
+    def __init__(
+        self,
+        entry: CircuitImpedanceEntry,
+        item: str | None,
+        collector: Collector,
+        description: Description,
+    ) -> None:
         self.entity_description = description
-        self._collector = entry.runtime_data
-        self._attr_unique_id = f"{entry.entry_id}_{description.key}"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, entry.entry_id)},
-            name=entry.title,
-            model="Line-neutral resistance estimate",
-            entry_type=DeviceEntryType.SERVICE,
-        )
+        self._collector = collector
+        self._attr_unique_id = f"{device_id(entry, item)}_{description.key}"
+        # Setting up the entry has created the device
+        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, device_id(entry, item))})
+        if isinstance(collector.source, Wiring):
+            self._attr_entity_registry_enabled_default = description.for_items
+            if description.key == "resistance_status":
+                self._attr_options = [s for s in Status if s is not Status.GRID_DISCONNECTED]
 
     @property
     def native_value(self) -> str | float | datetime | None:
@@ -98,6 +113,9 @@ class EstimateSensor(SensorEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any] | None:
+        source = self._collector.source
+        if self.entity_description.key == "loop_resistance" and isinstance(source, Wiring):
+            return {"from": source.upstream_name, "to": source.name}
         if self.entity_description.key != "resistance_status":
             return None
         estimate = self._collector.estimate

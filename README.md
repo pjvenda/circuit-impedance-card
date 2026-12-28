@@ -173,7 +173,7 @@ Only copper conductors are supported. Reactance is ignored, which matters mainly
 
 ## Circuit Impedance integration (early version)
 
-A separate integration in this repo lets you describe your installation in forms, for the card to show. It also estimates the line-neutral resistance of your supply, from how far the voltage moves when loads switch. A rising value over time can mean a deteriorating connection. It has no alerts yet, and the card does not show it.
+A separate integration in this repo lets you describe your installation in forms, for the card to show. It also estimates the line-neutral resistance of your supply, and of the wiring to appliances and boards that have their own sensors, from how far the voltage moves when loads switch. A rising value over time can mean a deteriorating connection. It has no alerts yet, and the card does not show it.
 
 > The resistance is an estimate. It is not Zs or Ze, says nothing about the earth path, and does not replace inspection and testing.
 
@@ -184,7 +184,7 @@ A separate integration in this repo lets you describe your installation in forms
 3. Give it a name, then press its settings button. Choose **Start with a consumer unit and grid**, or **Import** a description.
 4. Under **Change an item**, add the voltage sensor to the consumer unit, and the power or current sensor to the grid. On the grid, also set **Slowest sensor** to how long the slowest of these takes to show a change. If you are not sure, leave it empty for 30 seconds.
 
-The resistance entities appear once these sensors are set. Until then, the overview says what is missing. Each must be a single sensor, because several added together change at different moments.
+The resistance entities of the supply appear once these sensors are set. Until then, the overview says what is missing. Each must be a single sensor, because several added together change at different moments.
 
 | Entity | Shows |
 | --- | --- |
@@ -217,11 +217,24 @@ The overview shows calculated Zs and works out some of what is missing. Every gu
 
 **Importing sensors:** if the text names sensors, the import lists each one so that you can choose the matching sensor in your Home Assistant. Those with the same name are already chosen. Any left empty is not imported.
 
-Changing a sensor of the supply, or its direction, clears the steps collected so far. You are asked first. The diagnostics download contains readings from your home, so do not post it publicly.
+**Resistance of the wiring:** the integration can also estimate the line and neutral resistance from a board to a point where voltage is measured. It needs a voltage sensor on the board, and on one of these:
+
+| Item | Needs | Estimate |
+| --- | --- | --- |
+| **Hard-wired appliance**, such as a car charger or immersion heater | Voltage at the appliance, and its power or current. If only the circuit has a meter, mark the circuit as **Feeds only one appliance** | On |
+| **Board** fed from another board | Voltage at that board, and the power or current through its cable | On |
+| **Smart plug** | Voltage, and power or current | Off. Turn on **Estimate the resistance of the wiring to here** if it stays in its socket |
+
+- Only loads that switch by about 460 W or more count, and 20 are needed.
+- **If you move a smart plug to another socket,** choose **Start an estimate again** in the settings menu. The integration cannot tell, and the result would shift as if the wiring had changed. A different appliance in the same plug and socket does not matter.
+- A meter on the circuit, if there is one, is used to leave out moments when something else on the circuit switched too.
+- The overview lists what each estimate uses, or why there is none.
+
+Changing a sensor or its direction, or what is between the two ends, clears the steps collected so far. You are asked first. The diagnostics download contains readings from your home, so do not post it publicly.
 
 ## Plans
 
-See [Strategy and planned functionality](docs/strategy.md) for what is coming, including resistance for each circuit, alerts and a consumer unit view. Those are not available yet.
+See [Strategy and planned functionality](docs/strategy.md) for what is coming, including resistance on the card and for general circuits, alerts and a consumer unit view. Those are not available yet.
 
 ## Development
 

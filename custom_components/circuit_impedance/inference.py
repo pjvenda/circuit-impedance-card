@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from math import log
 
-from .installation import Cable, Installation, Item
+from .installation import KINDS, Cable, Installation, Item
 from .reference import by_size, cite, values
 
 # Published figures, by size in mm². reference.json says where each came from.
@@ -122,7 +122,7 @@ class _Inference:
             findings = self.found[item.id]
             if test := item.latest_test:
                 findings.tested = Value(test.zs, Source.TESTED, test.date or "")
-            if item.parent is not None and item.kind != "plug":
+            if item.parent is not None and KINDS[item.kind].has_cable:
                 self._cable(item, findings)
             if self.grid:
                 self._total(item, findings)
@@ -262,7 +262,7 @@ class _Inference:
             above = self.home.item(item.parent)
             before, missing = self._hot(above), list(self.found[above.id].missing)
             guesses = self._guesses(above)
-        if item.parent is not None and item.kind != "plug":
+        if item.parent is not None and KINDS[item.kind].has_cable:
             if own is None:
                 missing.append(item.name)
             else:
@@ -272,8 +272,8 @@ class _Inference:
         findings.missing = missing
         source = Source.ESTIMATED if guesses else Source.CALCULATED
         findings.added = Value(before, source, "; ".join(guesses))
-        # Where a plug sits along its circuit is not known
-        if self.ze is None or item.kind == "plug":
+        # Where a plug or appliance sits along its circuit is not known
+        if self.ze is None or not KINDS[item.kind].has_cable:
             return
         if self.ze.guess:
             guesses = [self.ze.basis, *guesses]

@@ -23,6 +23,10 @@ input_boolean:
     name: Fan heater (garage)
     icon: mdi:radiator
     initial: false
+  sim_immersion:
+    name: Immersion heater (its own circuit)
+    icon: mdi:water-boiler
+    initial: false
   sim_lights:
     name: Lights
     icon: mdi:lightbulb-group
@@ -44,6 +48,10 @@ input_boolean:
     name: Switch the oven and kettle every minute
     icon: mdi:sync
     initial: false
+  sim_cycle_circuits:
+    name: Switch the kettle, immersion and garage heater every minute
+    icon: mdi:sync
+    initial: false
 
 # Load steps for the resistance estimate. The battery is idle, because it would
 # otherwise cover the loads and leave no steps in the grid power.
@@ -63,6 +71,20 @@ automation:
         data: { option: Idle }
       - action: "input_boolean.turn_{{ 'off' if is_state('input_boolean.sim_oven', 'on') else 'on' }}"
         target: { entity_id: [input_boolean.sim_oven, input_boolean.sim_kettle] }
+  # One load on each circuit, for the estimates of the wiring to them
+  - id: sim_cycle_circuits
+    alias: Simulator circuit cycle
+    triggers:
+      - trigger: time_pattern
+        minutes: "/1"
+    conditions:
+      - condition: state
+        entity_id: input_boolean.sim_cycle_circuits
+        state: "on"
+    actions:
+      - action: "input_boolean.turn_{{ 'off' if is_state('input_boolean.sim_immersion', 'on') else 'on' }}"
+        target:
+          entity_id: [input_boolean.sim_kettle, input_boolean.sim_immersion, input_boolean.sim_heater]
 
 input_number:
   sim_solar:
@@ -126,6 +148,24 @@ template:
         state: >-
           {% set noise = states('sensor.sim_noise') | float(0) %}
           {{ ((120 + 2800 * is_state('input_boolean.sim_kettle', 'on') + 2200 * is_state('input_boolean.sim_oven', 'on')) * (1 + noise * 0.01)) | round(0) }}
+      # A smart plug, 15 m along the 25 m kitchen cable. The oven is at its end.
+      - name: Sim kettle plug power
+        unique_id: sim_kettle_plug_power
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        state: >-
+          {% set noise = states('sensor.sim_noise') | float(0) %}
+          {{ (2800 * is_state('input_boolean.sim_kettle', 'on') * (1 + noise * 0.01)) | round(0) }}
+      # Measured at the board. The appliance itself only shows its voltage.
+      - name: Sim immersion power
+        unique_id: sim_immersion_power
+        unit_of_measurement: W
+        device_class: power
+        state_class: measurement
+        state: >-
+          {% set noise = states('sensor.sim_noise') | float(0) %}
+          {{ (3000 * is_state('input_boolean.sim_immersion', 'on') * (1 + noise * 0.01)) | round(0) }}
       - name: Sim garage sockets power
         unique_id: sim_garage_sockets_power
         unit_of_measurement: W
@@ -152,6 +192,7 @@ template:
           {% set kitchen = 120 + 2800 * is_state('input_boolean.sim_kettle', 'on') + 2200 * is_state('input_boolean.sim_oven', 'on') %}
           {{ (kitchen + states('sensor.sim_sockets_power') | float(0)
              + states('sensor.sim_garage_sockets_power') | float(0)
+             + states('sensor.sim_immersion_power') | float(0)
              + states('sensor.sim_lights_power') | float(0)) | round(0) }}
       - name: Sim solar power
         unique_id: sim_solar_power
@@ -206,7 +247,25 @@ template:
         availability: "{{ is_state('input_boolean.sim_kitchen_meter', 'on') }}"
         state: >-
           {{ (states('sensor.sim_consumer_unit_voltage') | float(0)
-             - 0.445 * states('sensor.sim_kitchen_power') | float(0) / 230) | round(1) }}
+             - (0.445 * states('sensor.sim_kitchen_power') | float(0)
+                - 0.178 * states('sensor.sim_kettle_plug_power') | float(0)) / 230) | round(1) }}
+      - name: Sim kettle plug voltage
+        unique_id: sim_kettle_plug_voltage
+        unit_of_measurement: V
+        device_class: voltage
+        state_class: measurement
+        state: >-
+          {% set oven = 120 + 2200 * is_state('input_boolean.sim_oven', 'on') %}
+          {{ (states('sensor.sim_consumer_unit_voltage') | float(0)
+             - 0.267 * (oven + states('sensor.sim_kettle_plug_power') | float(0)) / 230) | round(1) }}
+      - name: Sim immersion voltage
+        unique_id: sim_immersion_voltage
+        unit_of_measurement: V
+        device_class: voltage
+        state_class: measurement
+        state: >-
+          {{ (states('sensor.sim_consumer_unit_voltage') | float(0)
+             - 0.267 * states('sensor.sim_immersion_power') | float(0) / 230) | round(1) }}
       - name: Sim garage sockets voltage
         unique_id: sim_garage_sockets_voltage
         unit_of_measurement: V

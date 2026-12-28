@@ -223,15 +223,15 @@ async def test_clock_set_back_keeps_the_steps(hass, supply, freezer):
     await supply.steps(4)
     count = int(shown(hass, STEPS))
     freezer.move_to(dt_util.utcnow() - timedelta(hours=1))
-    entry.runtime_data._tick(dt_util.utcnow())
+    entry.runtime_data[None].tick(dt_util.utcnow())
     supply.on = False
     supply.send(0)
-    entry.runtime_data._read_all()
+    entry.runtime_data[None]._read_all()
     await supply.wait(50)
     supply.on = False
     for amps in (20.0, 0.0, 20.0):
         await supply.wait(50, amps)
-    entry.runtime_data._tick(dt_util.utcnow())
+    entry.runtime_data[None].tick(dt_util.utcnow())
     assert int(shown(hass, STEPS)) >= count + 2
 
 
@@ -257,22 +257,22 @@ async def test_only_changes_to_the_estimate_reload_it(hass, supply):
     entry = await start(hass)
     await supply.wait(50)
     await supply.steps(4)
-    count, collector = int(shown(hass, STEPS)), entry.runtime_data
+    count, collector = int(shown(hass, STEPS)), entry.runtime_data[None]
     assert count > 0
 
     options = described()
     options["installation"]["connected"][1]["breaker"] = "B32"
     await change(hass, entry, options)
-    assert entry.runtime_data is collector
+    assert entry.runtime_data[None] is collector
 
     await change(hass, entry, described(update_interval=10))
-    assert entry.runtime_data is not collector
-    assert entry.runtime_data.estimator.settings.guard == 10
+    assert entry.runtime_data[None] is not collector
+    assert entry.runtime_data[None].estimator.settings.guard == 10
     assert int(shown(hass, STEPS)) == count
 
     # Without its sensors there is no estimate, but the steps come back with them
     await change(hass, entry, described(power=None, invert=None))
-    assert entry.runtime_data is None
+    assert entry.runtime_data == {}
     assert shown(hass, STEPS) == "unavailable"
     await change(hass, entry, described())
     assert int(shown(hass, STEPS)) == count
@@ -332,5 +332,5 @@ async def test_diagnostics_leave_out_entity_names(hass, supply):
     await supply.wait(50)
     await supply.steps(3)
     found = await async_get_config_entry_diagnostics(hass, entry)
-    assert found["results"]["steps"]
+    assert found["estimates"][0]["results"]["steps"]
     assert not any(name in str(found) for name in (VOLTS, GRID, STATUS))

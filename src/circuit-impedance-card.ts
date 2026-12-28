@@ -177,7 +177,7 @@ function supplyRows(node: TreeNode): [string, string][] {
   return rows;
 }
 
-/** Whether to leave out "no cable data". A plug never has any. */
+/** Whether to leave out "no cable data". A plug or appliance never has any. */
 const hasLinkData = (node: TreeNode): boolean =>
   node.config?.cable !== undefined || node.config?.r1_r2 !== undefined || !!node.config?.plug;
 
@@ -483,7 +483,8 @@ class CircuitImpedanceCard extends LitElement {
   /** Why there is no Zs to show, whatever supplies the node */
   private _unknownZs(node: TreeNode): { short: string; text: string } | undefined {
     if (node.config?.plug) {
-      return { short: "plug", text: "No Zs, because where a plug is on its circuit is not known" };
+      const [short, what] = node.config.appliance ? ["no Zs", "an appliance"] : ["plug", "a plug"];
+      return { short, text: `No Zs, because where ${what} is on its circuit is not known` };
     }
     if (!node.config) {
       return node.zeKnown || this._live?.gridOff ? undefined : { short: "no Ze", text: "Ze is not known" };

@@ -60,5 +60,18 @@
   {"id": "joint_box", "kind": "junction", "parent": "cafe_ring", "cable": [null, null, 6, null], "breaker": ["B", 32], "lighting": false, "load": false, "supply": false, "backed_up": false},
   {"id": "7", "kind": "spur", "parent": "joint_box", "cable": null, "breaker": ["B", 32], "lighting": false, "load": true, "supply": false, "backed_up": false},
   {"id": "immersion_heater", "kind": "circuit", "parent": "board_main", "cable": [2.5, null, 11, null], "breaker": [null, 15], "lighting": false, "load": true, "supply": false, "backed_up": false}
+ ],
+ "appliances": [
+  {"id": "consumer_unit", "kind": "board", "parent": null, "cable": null, "breaker": null, "lighting": false, "load": false, "supply": false, "backed_up": false},
+  {"id": "grid", "kind": "grid", "parent": "consumer_unit", "cable": [25, 16, 3, null], "breaker": null, "lighting": false, "load": true, "supply": true, "backed_up": false},
+  {"id": "water_heating", "kind": "circuit", "parent": "consumer_unit", "cable": [2.5, 1.5, 15, false], "breaker": ["B", 16], "lighting": false, "load": true, "supply": false, "backed_up": false},
+  {"id": "immersion_heater", "kind": "appliance", "parent": "water_heating", "cable": null, "breaker": ["B", 16], "lighting": false, "load": true, "supply": false, "backed_up": false},
+  {"id": "car_charging", "kind": "circuit", "parent": "consumer_unit", "cable": [6, 2.5, 12, false], "breaker": ["B", 40], "lighting": false, "load": true, "supply": false, "backed_up": false},
+  {"id": "car_charger", "kind": "appliance", "parent": "car_charging", "cable": null, "breaker": null, "lighting": false, "load": true, "supply": true, "backed_up": false},
+  {"id": "kitchen_radial", "kind": "circuit", "parent": "consumer_unit", "cable": [2.5, 1.5, 25, false], "breaker": ["B", 20], "lighting": false, "load": true, "supply": false, "backed_up": false},
+  {"id": "kettle_plug", "kind": "plug", "parent": "kitchen_radial", "cable": null, "breaker": ["B", 20], "lighting": false, "load": true, "supply": false, "backed_up": false},
+  {"id": "toaster_plug", "kind": "plug", "parent": "kitchen_radial", "cable": null, "breaker": ["B", 20], "lighting": false, "load": true, "supply": false, "backed_up": false},
+  {"id": "garage", "kind": "board", "parent": "consumer_unit", "cable": [6, 6, 20, null], "breaker": ["C", 40], "lighting": false, "load": false, "supply": false, "backed_up": false},
+  {"id": "garage_sockets", "kind": "circuit", "parent": "garage", "cable": [2.5, 1.5, 10, false], "breaker": ["B", 16], "lighting": false, "load": true, "supply": false, "backed_up": false}
  ]
 }

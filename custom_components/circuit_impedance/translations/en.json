@@ -4,7 +4,7 @@
     "step": {
       "user": {
         "title": "Your installation",
-        "description": "Describes your boards, circuits and supplies for the card, and estimates the line-neutral resistance of your supply if there are sensors for it. Only a name is needed now. Next, press the settings button on the integration to describe the installation and choose its sensors.\n\nThis does not replace inspection and testing. Single-phase supplies only.",
+        "description": "Describes your boards, circuits and supplies for the card, and estimates the line-neutral resistance of your supply and wiring where there are sensors for it. Only a name is needed now. Next, press the settings button on the integration to describe the installation and choose its sensors.\n\nThis does not replace inspection and testing. Single-phase supplies only.",
         "data": {
           "name": "Name"
         }
@@ -52,7 +52,8 @@
           "edit": "Change an item",
           "remove": "Remove an item",
           "import": "Import",
-          "export": "Export"
+          "export": "Export",
+          "restart": "Start an estimate again"
         }
       },
       "overview": {
@@ -82,7 +83,9 @@
           "kind": "Kind",
           "connected_to": "Connected to",
           "lighting": "Lighting circuit",
-          "notes": "Notes"
+          "notes": "Notes",
+          "single_load": "Feeds only one appliance",
+          "estimate": "Estimate the resistance of the wiring to here"
         },
         "sections": {
           "cable": {
@@ -138,7 +141,7 @@
           },
           "sensors": {
             "name": "Sensors",
-            "description": "Shown on the card. To estimate the resistance of the supply, it needs grid power or current, and a voltage sensor on the first item.",
+            "description": "Shown on the card. To estimate the resistance of the supply, it needs grid power or current, and a voltage sensor on the first item. For the wiring to an appliance, smart plug or board, choose its own sensors.",
             "data": {
               "power": "Power",
               "current": "Current",
@@ -149,20 +152,42 @@
               "min_step": "Smallest load change"
             },
             "data_description": {
-              "power": "For something that supplies the house, such as the grid, positive when supplying. Otherwise positive when using power. For the resistance estimate, choose one sensor that also shows exports. Power is better than current if you have both.",
+              "power": "For something that supplies the house, such as the grid, positive when supplying. Otherwise positive when using power. For a resistance estimate, choose one sensor. On the grid, it must also show exports. Power is better than current if you have both.",
               "current": "Signed in the same way as power.",
               "invert": "For a sensor with the opposite sign.",
-              "voltage": "Measured at this item. On the grid, only needed for a sensor at the meter when the first item has a different one. A plug on a circuit is not suitable for the supply, because it adds that circuit's wiring.",
+              "voltage": "Measured at this item. On the grid, only needed for a sensor at the meter when the first item has a different one. A plug on a circuit is not suitable for the supply, because it adds that circuit's wiring. A meter at the breaker measures the board's voltage, not the circuit's.",
               "grid_status": "On while the grid is connected.",
-              "update_interval": "How long the slowest of the supply's sensors takes to show a change. 30 seconds if left empty. Too short makes the resistance read low.",
-              "min_step": "Smaller changes in grid current are ignored. 4 A if left empty."
+              "update_interval": "How long the slowest sensor used for the estimate takes to show a change, including the voltage sensor of the board and any meter on the circuit. 30 seconds if left empty. Too short makes the resistance read low.",
+              "min_step": "Smaller changes in current are ignored. If left empty, 4 A for the grid and 2 A for anything else."
             }
           }
+        },
+        "data_description": {
+          "single_load": "Only for a circuit with nothing else on it. Its meter can then be used for an appliance that measures only voltage. Anything else on the circuit makes that result wrong.",
+          "estimate": "Line and neutral only, from voltage changes when a load of about 460 W or more switches. It needs a voltage sensor here and on a board it is fed from. For a smart plug, turn this on only if it stays in its socket. After moving it, choose \"Start an estimate again\", because a move looks the same as a change in the wiring."
         }
       },
       "confirm": {
         "title": "Clear the collected steps?",
-        "description": "You changed a sensor of the supply or its direction, so the load steps collected so far no longer apply. They will be deleted, and the resistance will be unknown until there are enough new ones.\n\nSubmit to save and clear them, or close to discard your change."
+        "description": "Your change means that the load steps collected for these no longer apply: **{names}**. They will be deleted, and a resistance is unknown until there are enough new ones.\n\nSubmit to save and delete them, or close to discard your change."
+      },
+      "resume": {
+        "title": "Keep the earlier steps?",
+        "description": "There are load steps from before for: **{names}**. Keep them only if it is still in the same place and the wiring has not been changed.",
+        "data": {
+          "steps": "Earlier steps"
+        }
+      },
+      "restart": {
+        "title": "Start an estimate again",
+        "description": "For a plug or appliance that was moved, or wiring that was repaired or changed.",
+        "data": {
+          "estimate": "Resistance of"
+        }
+      },
+      "restart_confirm": {
+        "title": "Delete the collected steps?",
+        "description": "The load steps collected for **{name}** will be deleted, and its resistance is unknown until there are enough new ones. The history in Home Assistant stays.\n\nSubmit to delete them, or close to keep them."
       },
       "remove": {
         "title": "Remove an item",
@@ -222,6 +247,7 @@
         "circuit": "Circuit",
         "spur": "Spur",
         "plug": "Smart plug",
+        "appliance": "Hard-wired appliance",
         "grid": "Grid",
         "battery": "Battery",
         "solar": "Solar",
@@ -253,6 +279,12 @@
       "options": {
         "keep": "Keep it, connected one level up",
         "remove": "Remove it too"
+      }
+    },
+    "steps": {
+      "options": {
+        "keep": "Keep them",
+        "clear": "Delete them and start again"
       }
     }
   }

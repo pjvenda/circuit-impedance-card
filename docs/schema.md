@@ -91,6 +91,7 @@ In code and documentation, an item is a *node*, and its cable and breaker are it
 | `circuit` | A circuit, up to its furthest point | Yes | yes | no |
 | `spur` | A branch off a circuit | Yes | yes | no |
 | `plug` | A smart plug or meter on a circuit, with no cable of its own | No | yes | no |
+| `appliance` | A hard-wired appliance on a circuit, with sensors at the appliance and no cable of its own | No | yes | no |
 | `grid` | The grid connection | No | yes | yes |
 | `battery` | A battery and its inverter | No | yes | yes |
 | `solar` | Panels and their inverter | No | no | yes |
@@ -101,7 +102,7 @@ In code and documentation, an item is a *node*, and its cable and breaker are it
 - One AC connection is one item. A hybrid inverter with panels and a battery is one `battery` item.
 - `load: no` does not make a small reverse reading an error, because inverters use a little power at night.
 - A `plug` shows no Zs, because its position along the circuit is not known.
-- Proposed, not built: an `appliance` kind for hard-wired appliances with their own sensors, and the fields `estimate` and `single_load`. See [circuit resistance](sensors.md#which-items-get-an-estimate).
+- An `appliance` is the same in this respect. Use it for something hard-wired that has sensors of its own, such as a car charger or immersion heater.
 
 ## Fields
 
@@ -109,7 +110,7 @@ All are optional unless stated.
 
 | Field | Applies to | Meaning |
 | --- | --- | --- |
-| `cable` | All but the root and `plug` | See below |
+| `cable` | All but the root, `plug` and `appliance` | See below |
 | `r1_r2` | As `cable` | R1+R2 of the link in Ω at 20 °C, used instead of cable data. For a ring, the value at the sockets |
 | `breaker` | As `cable` | See below. Items further along use it too, until one has its own. The breaker of an item that can supply is not passed on |
 | `lighting` | `circuit`, `spur` | Uses the lower voltage drop limit. Passed on like `breaker` |
@@ -118,6 +119,8 @@ All are optional unless stated.
 | `earthing` | `grid` | `TN-S`, `TN-C-S` or `TT`. Used only to guess a missing `ze` |
 | `backup` | Items that can supply | Whether it keeps running without the grid. See **Gateway** |
 | `load`, `supply` | See **Kinds** | Overrides the default |
+| `single_load` | `circuit` | `yes` if it feeds only one appliance. The circuit's meter can then be used for the [resistance estimate](sensors.md#which-items-get-an-estimate) of an appliance that measures only voltage |
+| `estimate` | `appliance`, `plug`, and any `board` but the root | Whether to estimate the resistance of the wiring to here. The default is `no` for a plug, because it can be moved, and `yes` for the others |
 | `notes` | All | Free text |
 | `id` | All | Written by the software. See **Ids** |
 
@@ -196,13 +199,14 @@ Sensors are kept apart from the design, because they belong to one Home Assistan
 | `invert` | With `power` or `current` | Reverses the sign |
 | `grid_status` | `gateway`, `grid` | Entity that is off while the grid is disconnected |
 | `update_interval` | With any sensor | How long the slowest sensor takes to show a change. 5 to 60 s, default 30 |
-| `min_step` | Items with a resistance estimate | Smallest load change used. 2 to 20 A, default 4 |
+| `min_step` | Items with a resistance estimate | Smallest load change used. 2 to 20 A, default 4 for the grid and 2 for anything else |
 
 - **Sign:** for an item that can supply, positive means supplying the house. For everything else, positive means using power.
 - **A meter at the breaker** goes on the circuit. **A smart plug** is a `plug` item on that circuit. Keeping them apart matters, because the resistance estimate needs the plug's own current. See [Impedance sensors](sensors.md).
+- **A meter at an appliance** goes on an `appliance` item. A voltage from the meter at the breaker is the board's voltage, so it is not used as the far end of the circuit.
 - **A house load meter** goes on the board it measures, such as a consumer unit behind a gateway.
 - In a file, sensors go in a `sensors` block inside the item. Exports leave it out unless asked.
-- **The supply estimate** uses the sensors of the grid and the first item. See [which ones](sensors.md#where-each-setting-goes). `update_interval` and `min_step` have no effect on other items yet.
+- **The supply estimate** uses the sensors of the grid and the first item. See [which ones](sensors.md#where-each-setting-goes).
 - `voltage` on the grid is for a sensor at the meter, when the first item has a different one. The card does not show it.
 
 ```yaml
@@ -255,7 +259,7 @@ Every published figure is in `custom_components/circuit_impedance/reference.json
 - The software creates an `id` from the name when an item is first saved. It never changes, so renaming or moving an item keeps its sensors and results.
 - Exports include ids. People writing by hand leave them out.
 - Importing an item without an id matches it only if its kind, name and place are all the same, and nothing else there shares them. Otherwise it is a new item, because a wrong match would join one circuit's history to another. The review before saving lists what would be added and removed.
-- Replacing a cable or moving a plug keeps the id but makes the resistance baseline out of date. The forms should offer to reset it. How that works for the collected steps is in a [proposed specification](sensors.md#changes-that-clear-the-steps).
+- Replacing a cable or moving a plug keeps the id but makes the resistance baseline out of date. What happens to the collected steps is in [Impedance sensors](sensors.md#changes-that-clear-the-steps). **Start an estimate again** in the settings menu clears them by hand.
 
 ## Import and export
 
@@ -306,7 +310,7 @@ One item is one form. Its sections match the layers, so a form never mixes desig
 | Sensors | Power, current, voltage, offset, sign, timing | Sensors |
 
 - Only the sections that apply to the kind are shown.
-- `voltage_offset`, and the timing (`update_interval`, `min_step`) of anything but the grid, are not on the forms yet. Importing them works, and the forms keep them. Choosing another voltage sensor removes the offset.
+- `voltage_offset`, and the timing (`update_interval`, `min_step`) of anything without a resistance estimate, are not on the forms yet. Importing them works, and the forms keep them. Choosing another voltage sensor removes the offset.
 - The first version uses Home Assistant's own forms, with import and export for larger changes. A visual tree editor can come later and use the same format.
 
 ## Storage in Home Assistant
@@ -338,6 +342,7 @@ The format must suit homes other than the owner's (owner, 2026-12-28). There are
 - solar connected to a board in an outbuilding
 - no grid, with a battery and a generator
 - rings, spurs and smart plugs, and a circuit that can supply the house
+- hard-wired appliances with sensors, and which wiring gets a resistance estimate
 
 Anything that cannot be described is listed here as unsupported, not approximated. At present that is three-phase supplies, more than one grid connection or gateway, and sockets at known positions around a ring. Describing where a spur joins a ring is [noted for later](sensors.md#later).
 

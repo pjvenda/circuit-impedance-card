@@ -23,7 +23,7 @@ from .const import (
 )
 from .editing import put, starter
 from .installation import SENSOR_LIMITS, Installation, Item, read, write
-from .supply import grid_of, grid_status, single
+from .estimates import grid_of, grid_status, single
 
 FLOWS = (CONF_POWER, CONF_CURRENT)
 TIMING = {CONF_UPDATE_INTERVAL: DEFAULT_UPDATE_INTERVAL, CONF_MIN_STEP: DEFAULT_MIN_STEP}
