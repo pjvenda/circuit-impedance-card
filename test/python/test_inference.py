@@ -51,7 +51,8 @@ class Impedance(unittest.TestCase):
     def test_earthing_gives_a_marked_ze(self):
         found = one({"grid": "Grid", "earthing": "TN-S"}, cable="radial 2.5/1.5, 25 m")
         self.assertTrue(found.zs.guess)
-        self.assertIn("a guess", found.zs.basis)
+        self.assertTrue(found.zs.guess)
+        self.assertIn("can be lower or higher", found.zs.basis)
         self.assertFalse(found.added.guess)
         self.assertAlmostEqual(found.zs.value, 0.8 + 1.2 * 0.48775, places=6)
         unknown = one({"grid": "Grid"}, cable="radial 2.5/1.5, 25 m")
@@ -83,7 +84,7 @@ class Impedance(unittest.TestCase):
         found = one(cable="2.5/1.5, 25 m")
         self.assertAlmostEqual(found.r1_r2.value, 0.48775, places=6)
         self.assertTrue(found.zs.guess)
-        self.assertIn("nobody has said", found.r1_r2.basis)
+        self.assertIn("treating it as a radial", found.r1_r2.basis)
         # Neither the breaker nor the use settles it
         for unsaid in ({"breaker": "B16"}, {"lighting": True}):
             self.assertTrue(one(**{"cable": "2.5/1.5, 25 m", **unsaid}).zs.guess)

@@ -65,7 +65,7 @@ Impedance, Load and Voltage show the same tree in one pane, switched with a sele
 - Selecting a node outlines the links back to the supply, not the nodes, and the details panel shows what each step adds. The other views should do the same.
 - Neutral lines use `--secondary-text-color`, because `--disabled-color` is too faint in dark themes.
 - Links that add nothing are drawn at the minimum width. A link without cable data says so and never shows zero. Its node shows no Zs, and the nodes below it show "≥" without a status, unless they are already over the limit.
-- A Zs that rests on a guess is marked "≈" and is not compared with a limit. The details panel lists each guess, why it was made and its source.
+- A Zs that rests on a guess is marked "≈" and is not compared with a limit. The item where the guess was made carries a "?" with a tooltip that says what it was based on, instead of the word "guess" (owner, 2026-12-28). The details panel lists each guess, why it was made and its source.
 
 - If a node's voltage sensor fails, its Zs is not shown (owner decision, 2026-12-26). A missing reading affects that node only. No voltage also affects the nodes below it.
 - The links leading only to that node lose their R1+R2 too and are drawn dashed. They end at the last working voltage sensor or where something else joins, so links shared with healthy circuits stay. Points along those links lose their Zs as well, because they have no working sensor of their own (owner decision, 2026-12-26).

@@ -93,6 +93,8 @@ interface NodeView {
   ratio?: number;
   status: Status | "flow";
   badge?: string;
+  /** Set if the value uses a guess made for this item: what it was based on */
+  guess?: string;
   /** Accessible description, without the name */
   description: string;
   size: number;
@@ -211,6 +213,12 @@ function linked(text: string) {
       ? html`<a href=${link[2]!} target="_blank" rel="noreferrer">${link[1]}</a>`
       : part;
   });
+}
+
+/** What was guessed about an item itself, in a few words for a tooltip */
+function guessText(basis?: string, inferred?: NodeConfig["inferred"]): string | undefined {
+  if (basis) return `Guess based on: ${basis}`;
+  return inferred?.length ? "Guess: part of the cable was not entered" : undefined;
 }
 
 /** What a source or the grid is doing, from the sign of its flow */
@@ -447,10 +455,11 @@ class CircuitImpedanceCard extends LitElement {
     const incomplete = !isMeasured && node.missing.length > 0;
     return {
       value: `${prefix}${isPart ? "+" : ""}${value.toFixed(2)}`,
-      sub: percent ?? (incomplete ? "part known" : isPart ? "no Ze" : !node.config && prefix ? "guess" : undefined),
+      sub: percent ?? (incomplete ? "part known" : isPart ? "no Ze" : undefined),
       ratio,
       status,
       badge: isMeasured ? "M" : undefined,
+      guess: isMeasured ? undefined : guessText((node.config ?? this._config!.supply).guess),
       description: [
         `${quantity} ${prefix}${ohms(value)}`,
         incomplete && `without ${node.missing.join(" and ")}, whose cable is not known`,
@@ -523,6 +532,7 @@ class CircuitImpedanceCard extends LitElement {
       ...common,
       value: `${prefixOf(result.isGuess, result.missing)}${result.zs.toFixed(2)}`,
       sub: result.missing.length > 0 ? "part known" : undefined,
+      guess: result.route.some((s) => s.link === node.id) ? guessText(node.config.guess) : undefined,
       status: "none",
       description: `estimated Zs from ${result.source.name} ${prefixOf(result.isGuess, result.missing)}${ohms(result.zs)}`,
     };
@@ -636,6 +646,7 @@ class CircuitImpedanceCard extends LitElement {
       ratio: isOrigin ? undefined : at.ratio,
       status: isOrigin || at.ratio === undefined ? "flow" : at.status,
       badge: at.isMeasured ? "M" : undefined,
+      guess: at.isGuess && !at.isMeasured ? guessText(node.config.guess, node.config.inferred) : undefined,
       description: [
         `${at.isMeasured ? "measured" : "estimated"} ${volts(at.volts)}`,
         live?.correction && `corrected by ${signed(live.correction)} V`,
@@ -913,6 +924,7 @@ class CircuitImpedanceCard extends LitElement {
     const ring = node.config?.cable?.ring ? ", ring final (two cable legs)" : "";
     const d = routePath(link.from, link.to, link.bend);
     const { top, under, bottom, unprobed } = this._viewOf(placed);
+    const guess = guessText(node.config?.guess, node.config?.inferred);
     const what =
       this._view === "load"
         ? (top ?? "no reading")
@@ -925,7 +937,7 @@ class CircuitImpedanceCard extends LitElement {
             : "no complete cable data";
     return svg`
       <g class="target" aria-hidden="true" @click=${() => this._select(node.id)}>
-        <title>${parent.node.name} to ${node.name}: ${what}${under ? `, ${under} lost in the cable` : ""}${bottom ? `, ${bottom}` : ""}${ring}</title>
+        <title>${parent.node.name} to ${node.name}: ${what}${under ? `, ${under} lost in the cable` : ""}${bottom ? `, ${bottom}` : ""}${ring}${guess ? `. ${guess}` : ""}</title>
         <path class="hover" stroke-width=${width + 2 * offset + 5} d=${d}></path>
         <path class="hit" stroke-width="16" d=${d}></path>
         <rect class="hit" x=${start + 8} y=${y - 25} width=${Math.max(0, end - start - 8)} height="62"></rect>
@@ -933,17 +945,18 @@ class CircuitImpedanceCard extends LitElement {
     `;
   }
 
-  private _renderBadge(x: number, y: number, kind: string, text: string) {
-    return svg`
+  private _renderBadge(x: number, y: number, kind: string, text: string, tooltip?: string) {
+    return svg`<g>
+      ${tooltip ? svg`<title>${tooltip}</title>` : nothing}
       <circle class="badge ${kind}" cx=${x} cy=${y} r="9"></circle>
       <text class="badge-text" x=${x} y=${y + 4}>${text}</text>
-    `;
+    </g>`;
   }
 
   private _renderNode(placed: PlacedNode) {
     const { node, x, y } = placed;
     const view = this._viewOf(placed);
-    const label = `${node.name}, ${view.description}`;
+    const label = [`${node.name}, ${view.description}`, view.guess].filter(Boolean).join(". ");
     const mark = STATUS_MARK[view.status];
     const offset = RADIUS * 0.75;
     const isSelected = node.id === this._selected;
@@ -976,6 +989,7 @@ class CircuitImpedanceCard extends LitElement {
         ${view.sub ? svg`<text class="percent ${view.sub.length > 8 ? "small" : ""}" x=${x} y=${y + (view.sub.length > 8 ? 12 : 14)}>${view.sub}</text>` : nothing}
         ${view.badge ? this._renderBadge(x - offset, y - offset, "measured", view.badge) : nothing}
         ${mark ? this._renderBadge(x + offset, y - offset, "status", mark) : nothing}
+        ${view.guess ? this._renderBadge(x + offset + 4, y + offset + 3, "guess", "?", view.guess) : nothing}
         <text class="name" x=${x} y=${y + RADIUS + 19}>${truncate(node.name, 24)}</text>
       </g>
     `;
@@ -1476,6 +1490,9 @@ class CircuitImpedanceCard extends LitElement {
       fill: var(--card-background-color, #fff);
       stroke: var(--status);
       stroke-width: 2;
+    }
+    .badge.guess {
+      stroke: var(--secondary-text-color, #666);
     }
     .badge.measured {
       stroke: var(--primary-color, #03a9f4);

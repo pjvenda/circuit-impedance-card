@@ -152,10 +152,7 @@ class _Inference:
         else:
             quoted = QUOTED_ZE[earthing]
             reason = f"{quoted} Ω is often quoted as the maximum for {earthing}"
-        basis = (
-            f"a guess, because Ze is not known. {reason}, "
-            "but the real value can be lower or higher"
-        )
+        basis = f"{reason}, but the real value can be lower or higher"
         self.found[self.grid.id].inferred["ze"] = value = Value(quoted, Source.ESTIMATED, basis)
         return value
 
@@ -207,7 +204,7 @@ class _Inference:
             total = (COPPER[live] + COPPER[cpc]) * cable.length / 1000
             guesses = [value.basis for value in findings.inferred.values()]
             if unsure:
-                guesses.append("taken as a radial, because nobody has said. A ring would be a quarter of this")
+                guesses.append("treating it as a radial, because ring or radial is not entered. A ring would be a quarter of this")
             source = Source.ESTIMATED if guesses else Source.CALCULATED
             findings.r1_r2 = Value(total / 4 if ring else total, source, "; ".join(guesses))
 

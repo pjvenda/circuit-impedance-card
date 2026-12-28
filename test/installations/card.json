@@ -78,7 +78,7 @@
      "inferred": [
       "ring"
      ],
-     "guess": "taken as a radial, because nobody has said. A ring would be a quarter of this",
+     "guess": "treating it as a radial, because ring or radial is not entered. A ring would be a quarter of this",
      "protection": {
       "type": "B",
       "rating": 20
@@ -101,7 +101,7 @@
      "inferred": [
       "ring"
      ],
-     "guess": "taken as a radial, because nobody has said. A ring would be a quarter of this",
+     "guess": "treating it as a radial, because ring or radial is not entered. A ring would be a quarter of this",
      "protection": {
       "type": "B",
       "rating": 6
@@ -198,9 +198,9 @@
     "voltage": 230,
     "name": "Grid",
     "ze": 0.64,
-    "guess": "a guess, because Ze is not known. 98% of existing UK supplies up to 100 A are said to be below 0.64 Ω, but the real value can be lower or higher",
+    "guess": "98% of existing UK supplies up to 100 A are said to be below 0.64 Ω, but the real value can be lower or higher",
     "notes": [
-     "Ze ≈ 0.64 Ω: a guess, because Ze is not known. 98% of existing UK supplies up to 100 A are said to be below 0.64 Ω, but the real value can be lower or higher. Source: [IET, 2018](https://electrical.theiet.org/wiring-matters/years/2018/72-september-2018/earth-fault-loop-impedance-revision-of-ena-engineering-recommendation-p23/)",
+     "Ze ≈ 0.64 Ω: 98% of existing UK supplies up to 100 A are said to be below 0.64 Ω, but the real value can be lower or higher. Source: [IET, 2018](https://electrical.theiet.org/wiring-matters/years/2018/72-september-2018/earth-fault-loop-impedance-revision-of-ena-engineering-recommendation-p23/)",
      "The network operator has to state the maximum Ze and the type of earthing in writing on a reasonable request ([ESQCR, 2002](https://www.legislation.gov.uk/uksi/2002/2665/regulation/28)).",
      "The size of the main cables is not known. They are often 16 or 25 mm², but can be as small as 10 mm², so no size is assumed. [Electrical Safety First](https://www.electricalsafetyfirst.org.uk/media/k2bf2kbh/best_practice-guide-1_issue-52.pdf) and [Electrical Safety First](https://www.electricalsafetyfirst.org.uk/resources-for-electricians/wiring-regulations-help/) mention the first two."
     ]
@@ -307,7 +307,7 @@
      "inferred": [
       "ring"
      ],
-     "guess": "taken as a radial, because nobody has said. A ring would be a quarter of this",
+     "guess": "treating it as a radial, because ring or radial is not entered. A ring would be a quarter of this",
      "protection": {
       "type": "D",
       "rating": 16
@@ -340,7 +340,7 @@
      "inferred": [
       "ring"
      ],
-     "guess": "taken as a radial, because nobody has said. A ring would be a quarter of this",
+     "guess": "treating it as a radial, because ring or radial is not entered. A ring would be a quarter of this",
      "protection": {
       "type": "B",
       "rating": 6
@@ -426,7 +426,7 @@
      "inferred": [
       "ring"
      ],
-     "guess": "taken as a radial, because nobody has said. A ring would be a quarter of this",
+     "guess": "treating it as a radial, because ring or radial is not entered. A ring would be a quarter of this",
      "protection": {
       "type": "B",
       "rating": 16
@@ -511,7 +511,7 @@
      "inferred": [
       "ring"
      ],
-     "guess": "taken as a radial, because nobody has said. A ring would be a quarter of this",
+     "guess": "treating it as a radial, because ring or radial is not entered. A ring would be a quarter of this",
      "protection": {
       "type": "B",
       "rating": 40
@@ -554,7 +554,7 @@
      "inferred": [
       "ring"
      ],
-     "guess": "taken as a radial, because nobody has said. A ring would be a quarter of this",
+     "guess": "treating it as a radial, because ring or radial is not entered. A ring would be a quarter of this",
      "protection": {
       "type": "B",
       "rating": 6
@@ -574,7 +574,7 @@
      "inferred": [
       "ring"
      ],
-     "guess": "taken as a radial, because nobody has said. A ring would be a quarter of this",
+     "guess": "treating it as a radial, because ring or radial is not entered. A ring would be a quarter of this",
      "protection": {
       "type": "B",
       "rating": 16
@@ -712,7 +712,7 @@
      "inferred": [
       "ring"
      ],
-     "guess": "taken as a radial, because nobody has said. A ring would be a quarter of this",
+     "guess": "treating it as a radial, because ring or radial is not entered. A ring would be a quarter of this",
      "protection": {
       "type": "B",
       "rating": 20
@@ -807,7 +807,7 @@
       "cpc",
       "ring"
      ],
-     "guess": "the earth size in 2.5 mm² twin and earth, if that is the cable; taken as a radial, because nobody has said. A ring would be a quarter of this",
+     "guess": "the earth size in 2.5 mm² twin and earth, if that is the cable; treating it as a radial, because ring or radial is not entered. A ring would be a quarter of this",
      "protection": {
       "rating": 15
      },
@@ -831,7 +831,7 @@
      "inferred": [
       "ring"
      ],
-     "guess": "taken as a radial, because nobody has said. A ring would be a quarter of this",
+     "guess": "treating it as a radial, because ring or radial is not entered. A ring would be a quarter of this",
      "protection": {
       "type": "B",
       "rating": 40

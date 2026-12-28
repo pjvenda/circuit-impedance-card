@@ -35,10 +35,10 @@ class Card(unittest.TestCase):
     def test_guesses_and_gaps_are_marked(self):
         config, nodes = card({"grid": "Grid"}, {"circuit": "A", "cable": "2.5 mm², 25 m"}, {"circuit": "B"})
         self.assertEqual(config["supply"]["ze"], 0.64)
-        self.assertIn("a guess", config["supply"]["guess"])
+        self.assertIn("98% of existing", config["supply"]["guess"])
         self.assertEqual(nodes["a"]["cable"], {"live": 2.5, "cpc": 1.5, "length": 25})
         self.assertEqual(nodes["a"]["inferred"], ["cpc", "ring"])
-        self.assertIn("nobody has said", nodes["a"]["guess"])
+        self.assertIn("treating it as a radial", nodes["a"]["guess"])
         self.assertTrue(nodes["b"]["missing"] and nodes["main"]["missing"])
         self.assertNotIn("cable", nodes["b"])
 

@@ -47,7 +47,7 @@ The card follows changes made there. Its only other options are `default_view`, 
 - **M** marks a measured value, which is compared with 80% of the maximum. Values without it are estimates.
 - **!** means close to the limit and **✕** means over it.
 - Each link shows the R1+R2 it adds at operating temperature. Links get thicker as the resistance they add rises, compared with the largest in the tree. A double line is a ring final, whose cable goes out and back as two legs.
-- **≈** marks a value that rests on a guess made by the integration, and **≥** one that leaves out a cable that is not known. Neither is compared with a limit, except that a Zs already over the limit without the missing cable is still shown as over it. Select the circle to see what was guessed and why.
+- **≈** marks a value that rests on a guess made by the integration, and **≥** one that leaves out a cable that is not known. Neither is compared with a limit, except that a Zs already over the limit without the missing cable is still shown as over it. **?** marks the item where a guess was made. Point at it to see what the guess was based on, or select the circle for the details and sources.
 - "no cable data" means neither `cable` nor `r1_r2` is set for that link, so what it adds or loses is unknown and its Zs is not shown. If a link really adds nothing, set `r1_r2: 0`. For the link from the supply, set `cable` on the consumer unit, but only if your `ze` does not already include that cable.
 - Select a circle, or the link feeding it, for details. The links back to the supply are highlighted and labelled with their breaker and cable, by line conductor size. The details give every conductor size, and a table shows what each step adds.
 
