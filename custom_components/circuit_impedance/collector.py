@@ -76,6 +76,11 @@ class Status(StrEnum):
     OK = "ok"
 
 
+def device_id(entry: ConfigEntry, item: str | None = None) -> str:
+    """Identifies the installation's device, or that of one item."""
+    return f"{entry.entry_id}_{item}" if item else entry.entry_id
+
+
 def store(hass: HomeAssistant, entry_id: str, item: str | None = None) -> Store[dict[str, Any]]:
     """The steps of one estimate. Without an item, those of the supply."""
     return Store(hass, 1, f"{DOMAIN}.{entry_id}" + (f".{item}" if item else ""))
@@ -230,6 +235,17 @@ class Collector:
         if estimate.proportional is False:
             return Status.INCONSISTENT
         return Status.OK
+
+    @property
+    def progress(self) -> dict[str, Any]:
+        """How many steps there are, for the card."""
+        steps, last = self.estimate.steps, self.estimate.last_step
+        return {
+            "collected_steps": steps,
+            "used_steps": min(steps, self._settings.use_steps),
+            "steps_needed": self._settings.min_steps,
+            "last_step": last and dt_util.utc_from_timestamp(last).isoformat(),
+        }
 
     async def async_load(self) -> None:
         stored = await self._store.async_load()

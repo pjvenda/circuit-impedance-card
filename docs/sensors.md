@@ -593,7 +593,7 @@ The card shows these results in the next step, before stage 2 (owner, 2026-12-28
 
 ## Specification: resistance on the card
 
-Status: **proposed 2026-12-28, not confirmed and not built.** Follows stage 1 of [circuit resistance](#specification-circuit-resistance).
+Status: **confirmed by the owner and built 2026-12-28.** Follows stage 1 of [circuit resistance](#specification-circuit-resistance).
 
 **Goal:** see the estimated resistance of the supply and of the wiring, and how far to trust it, by selecting an item on the card.
 
@@ -603,14 +603,15 @@ Status: **proposed 2026-12-28, not confirmed and not built.** Follows stage 1 of
 
 A block in the details panel, below what the view already shows. It is the same in the Impedance, Load and Voltage views. Made-up example:
 
-    Line-neutral resistance, estimated
+    Line and neutral (L-N) resistance, live estimate
     Consumer unit to Garage          0.334 Ω ± 0.004
     Status                           OK
     Load steps                       50 used, 212 collected
     Last step                        2 hours ago
 
-    From voltage changes when loads switch. This is not Zs, and says
-    nothing about the earth path.
+    Measured from voltage drop under load. Zs (L-E) is different: it uses
+    the earth wire, which this cannot check. Not a substitute for
+    inspection and testing.
 
 - **The supply's** is shown when the grid is selected: "Supply, up to the voltage sensor".
 - **The wiring's** is shown on the appliance, plug or board at its far end, and names both ends. It can cover several cables.
@@ -646,10 +647,13 @@ A block in the details panel, below what the view already shows. It is the same 
 4. Nothing changes for a card with its own YAML, or for items without an estimate.
 5. It is readable in light and dark themes, and by a screen reader.
 
-### To confirm
+### Decisions
 
-1. **All three views,** not only Impedance. Recommended, because it depends on neither Zs nor the present load.
+Owner, 2026-12-28:
+
+1. **All three views,** not only Impedance. It depends on neither Zs nor the present load.
 2. **No comparison with cable data yet.** The estimate also includes joints and terminals, the cable's temperature is not known, and the place of an appliance or plug along its circuit is not known. A difference could look like a fault when it is not one. For a sub-board, where the cable is fully described, it could be added later.
+3. **Say which impedance is meant.** Wherever the card or overview shows Zs or Ze, it is labelled line-earth (L-E), so it cannot be confused with this line-neutral (L-N) resistance.
 
 ## What the integration changes
 

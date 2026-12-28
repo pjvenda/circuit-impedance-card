@@ -12,12 +12,15 @@ from homeassistant.config_entries import (
     ConfigEntry,
     ConfigEntryChange,
 )
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from .card import card_config
+from .collector import device_id
 from .const import CONF_INSTALLATION, DOMAIN
-from .installation import read
+from .estimates import TURNED_OFF, Wiring, estimates
+from .installation import Installation, read
 
 
 @callback
@@ -25,10 +28,48 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, subscribe)
 
 
-def _message(entry: ConfigEntry) -> dict[str, Any]:
+def _message(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
     stored = entry.options.get(CONF_INSTALLATION)
-    config = card_config(read(stored)) if stored else None
+    if not stored:
+        return {"entry": entry.entry_id, "config": None}
+    home = read(stored)
+    config, found = card_config(home), _resistances(hass, entry, home)
+    if None in found and not config["supply"].get("off_grid"):
+        config["supply"]["resistance"] = found[None]
+    for each in (*config["nodes"], *config["sources"]):
+        if each["id"] in found:
+            each["resistance"] = found[each["id"]]
     return {"entry": entry.entry_id, "config": config}
+
+
+def _resistances(
+    hass: HomeAssistant, entry: ConfigEntry, home: Installation
+) -> dict[str | None, dict[str, Any]]:
+    """Where the card finds each estimate, or why there is none, by item id."""
+    registry = er.async_get(hass)
+    result: dict[str | None, dict[str, Any]] = {}
+    for id, source in estimates(home).items():
+        if isinstance(source, str):
+            item = home.item(id) if id else None
+            # Nobody expects one for a circuit, or a plug it was not turned on for
+            if item is None or (
+                item.can_estimate and not (item.kind == "plug" and source == TURNED_OFF)
+            ):
+                result[id] = {"reason": source}
+            continue
+        ids = {
+            name: registry.async_get_entity_id("sensor", DOMAIN, f"{device_id(entry, id)}_{key}")
+            for name, key in (("entity", "loop_resistance"), ("status", "resistance_status"))
+        }
+        if None in ids.values():
+            continue  # Not created yet. The registry says when they are
+        info: dict[str, Any] = dict(ids)
+        if any(registry.async_get(entity).disabled_by for entity in ids.values()):
+            info["disabled"] = True
+        if isinstance(source, Wiring):
+            info |= {"from": source.upstream_name, "to": source.name}
+        result[id] = info
+    return result
 
 
 @websocket_api.websocket_command(
@@ -53,6 +94,13 @@ def subscribe(
         connection.send_error(msg["id"], "several", f"Set entry to one of: {choices}")
         return
     entry = entries[0]
+    sent: dict[str, Any] = {}
+
+    @callback
+    def send(updated: ConfigEntry) -> None:
+        nonlocal sent
+        sent = _message(hass, updated)
+        connection.send_event(msg["id"], sent)
 
     @callback
     def changed(change: ConfigEntryChange, updated: ConfigEntry) -> None:
@@ -61,10 +109,29 @@ def subscribe(
         if change is ConfigEntryChange.REMOVED:
             connection.send_event(msg["id"], {"entry": entry.entry_id, "removed": True})
         else:
-            connection.send_event(msg["id"], _message(updated))
+            send(updated)
 
-    connection.subscriptions[msg["id"]] = async_dispatcher_connect(
-        hass, SIGNAL_CONFIG_ENTRY_CHANGED, changed
-    )
+    @callback
+    def renamed(event: Event[er.EventEntityRegistryUpdatedData]) -> None:
+        """The card finds the resistances by entity id, which people can change."""
+        if hass.config_entries.async_get_entry(entry.entry_id) and _message(hass, entry) != sent:
+            send(entry)
+
+    @callback
+    def ours(data: er.EventEntityRegistryUpdatedData) -> bool:
+        found = er.async_get(hass).async_get(data["entity_id"])
+        return found is not None and found.config_entry_id == entry.entry_id
+
+    stops = [
+        async_dispatcher_connect(hass, SIGNAL_CONFIG_ENTRY_CHANGED, changed),
+        hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, renamed, event_filter=ours),
+    ]
+
+    @callback
+    def stop() -> None:
+        for each in stops:
+            each()
+
+    connection.subscriptions[msg["id"]] = stop
     connection.send_result(msg["id"])
-    connection.send_event(msg["id"], _message(entry))
+    send(entry)

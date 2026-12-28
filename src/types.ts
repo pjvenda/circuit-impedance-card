@@ -33,8 +33,24 @@ export interface SensorConfig {
   invert?: boolean;
 }
 
+/** Where to find the estimated line-neutral resistance of the wiring to an item */
+export interface ResistanceInfo {
+  /** The names of the two ends. Left out for the supply. */
+  from?: string;
+  to?: string;
+  /** Entity with the resistance */
+  entity?: string;
+  /** Entity that says whether to trust it */
+  status?: string;
+  /** The entities are turned off in Home Assistant */
+  disabled?: boolean;
+  /** Why there is no estimate, instead of the above */
+  reason?: string;
+}
+
 /** Sent by the integration with an installation, never written by hand */
 export interface WorkedOut {
+  resistance?: ResistanceInfo;
   /** Its cable is not fully known, so what it adds is unknown and not zero */
   missing?: boolean;
   /** What R1+R2 is based on, when that is a guess */
@@ -110,6 +126,8 @@ export interface CardConfig {
     guess?: string;
     notes?: string[];
     discrepancies?: string[];
+    /** The resistance of the supply. Sent by the integration. */
+    resistance?: ResistanceInfo;
     /** There is no grid connection at all */
     off_grid?: boolean;
   };

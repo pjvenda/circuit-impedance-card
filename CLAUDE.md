@@ -37,6 +37,7 @@ This repo is public. `README.md` documents the options and calculations; keep it
 - `src/live.ts`: load, flow direction and routes from live sensors. No rendering.
 - `src/voltage.ts`: voltage and drop at each node, measured or estimated. No rendering.
 - `src/installation.ts`: follows an installation in the integration, through its WebSocket command. No rendering.
+- `src/resistance.ts`: what to show about an estimated line-neutral resistance. No rendering.
 - `src/layout.ts`: tree layout, left to right, one row per leaf, and the rounded link routes.
 - `src/circuit-impedance-card.ts`: Lit element, SVG rendering and details panel.
 - `src/types.ts`: config and tree types.
@@ -63,6 +64,7 @@ This repo is public. `README.md` documents the options and calculations; keep it
 - Do not change electrical constants or limits without saying so and giving the source.
 - Mark every guess as one, and never infer a cable size from a breaker.
 - Never lead people into decisions that belong to a qualified electrician (owner, 2026-12-28). Word guesses as guesses, not recommendations. Point out discrepancies only between entered values. Draw conclusions or recommend only what official documentation supports, and name the source wherever users see it. See [Wording](docs/schema.md#wording).
+- Wherever Zs or Ze is shown, say it is line-earth (L-E). Label the live estimate line-neutral (L-N) (owner, 2026-12-28).
 - Label calculated values as estimates. The card does not replace inspection and testing.
 - Use Home Assistant theme variables for colours, and check both light and dark themes.
 - Use British English in text and documentation.
@@ -105,7 +107,7 @@ Monitoring resistance over time and alerting when it drifts is a core purpose, b
 
 ## Status
 
-v0.1.0, not yet released. The Impedance, Load and Voltage views are built, with sources and live sensors. The integration describes the installation, which the card shows. It also estimates the resistance of the supply and of the wiring to appliances, sub-boards and chosen plugs, which the card does not show yet. It does not ship the card yet.
+v0.1.0, not yet released. The Impedance, Load and Voltage views are built, with sources and live sensors. The integration describes the installation, which the card shows. It also estimates the resistance of the supply and of the wiring to appliances, sub-boards and chosen plugs, which the card shows in its details panel. It does not ship the card yet.
 
 ## Next
 

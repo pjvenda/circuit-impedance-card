@@ -43,6 +43,7 @@ The card follows changes made there. Its only other options are `default_view`, 
 
 ## Reading the card
 
+- The Impedance (Zs) view shows Zs, the loop impedance through the line and earth conductors (L-E). At the supply it is Ze.
 - Each circle shows Zs in Ω. The arc and percentage show how much of the limit is used.
 - **M** marks a measured value, which is compared with 80% of the maximum. Values without it are estimates.
 - **!** means close to the limit and **✕** means over it.
@@ -50,6 +51,14 @@ The card follows changes made there. Its only other options are `default_view`, 
 - **≈** marks a value that rests on a guess made by the integration, and **≥** one that leaves out a cable that is not known. Neither is compared with a limit, except that a Zs already over the limit without the missing cable is still shown as over it. **?** marks the item where a guess was made. Point at it to see what the guess was based on, or select the circle for the details and sources.
 - "no cable data" means neither `cable` nor `r1_r2` is set for that link, so what it adds or loses is unknown and its Zs is not shown. If a link really adds nothing, set `r1_r2: 0`. For the link from the supply, set `cable` on the consumer unit, but only if your `ze` does not already include that cable.
 - Select a circle, or the link feeding it, for details. The links back to the supply are highlighted and labelled with their breaker and cable, by line conductor size. The details give every conductor size, and a table shows what each step adds.
+
+### Resistance on the card
+
+With the [integration](#circuit-impedance-integration-early-version), select the grid, an appliance, a smart plug or a sub-board in any view to see the estimated line and neutral (L-N) resistance of its wiring. It is not Zs, which uses the earth conductor (L-E). The estimate cannot check the earth.
+
+- It names both ends of the wiring measured, and shows the status, the load steps used and when the last one was. Select the value for its history.
+- **±** covers scatter only, not the accuracy of the sensors or temperature.
+- There is no value until there are 20 load steps, or while the status says it cannot be relied on. If an appliance or board has no estimate, the reason is shown.
 
 ### Load view
 
@@ -173,7 +182,7 @@ Only copper conductors are supported. Reactance is ignored, which matters mainly
 
 ## Circuit Impedance integration (early version)
 
-A separate integration in this repo lets you describe your installation in forms, for the card to show. It also estimates the line-neutral resistance of your supply, and of the wiring to appliances and boards that have their own sensors, from how far the voltage moves when loads switch. A rising value over time can mean a deteriorating connection. It has no alerts yet, and the card does not show it.
+A separate integration in this repo lets you describe your installation in forms, for the card to show. It also estimates the line-neutral resistance of your supply, and of the wiring to appliances and boards that have their own sensors, from how far the voltage moves when loads switch. A rising value over time can mean a deteriorating connection. It has no alerts yet. Select an item on the card to see its estimate: see [Resistance on the card](#resistance-on-the-card).
 
 > The resistance is an estimate. It is not Zs or Ze, says nothing about the earth path, and does not replace inspection and testing.
 

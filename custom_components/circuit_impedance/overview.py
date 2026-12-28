@@ -132,7 +132,7 @@ def details(item: Item, findings: Findings) -> str:
     """Everything worked out about one item, and why."""
     lines = [f"- {text}" for text in explain(findings)]
     if findings.zs and item.kind != "grid":
-        line = f"- Calculated Zs: {_ohms(findings.zs, bool(findings.missing))}"
+        line = f"- Calculated Zs (line-earth): {_ohms(findings.zs, bool(findings.missing))}"
         if findings.missing:
             line += f". Cable not known for {escape(', '.join(findings.missing))}"
         lines.append(line)

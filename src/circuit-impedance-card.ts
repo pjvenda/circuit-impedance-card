@@ -23,6 +23,7 @@ import {
   islandResults,
   type IslandResult,
 } from "./model";
+import { resistanceEntities, resistanceText } from "./resistance";
 import { readVoltages, type Voltages } from "./voltage";
 import { subscribe, type Hass, type Update } from "./installation";
 import { VIEWS } from "./types";
@@ -40,7 +41,7 @@ const CARD_TYPE = "circuit-impedance-card";
 const SOURCES_URL =
   "https://github.com/pjvenda/circuit-impedance-card/blob/main/docs/reference.md";
 const VIEW_NAMES: Record<View, string> = {
-  impedance: "Impedance",
+  impedance: "Impedance (Zs)",
   load: "Load",
   voltage: "Voltage",
 };
@@ -251,6 +252,8 @@ class CircuitImpedanceCard extends LitElement {
   private _tree?: TreeNode;
   private _layout?: Layout;
   private _entities: string[] = [];
+  /** Entities that are shown, but are not live sensors */
+  private _results: string[] = [];
   private _live?: Live;
   /** Results by node while the grid is off */
   private _island = new Map<string, IslandResult>();
@@ -319,6 +322,7 @@ class CircuitImpedanceCard extends LitElement {
     this._tree = tree;
     this._layout = layoutTree(tree);
     this._entities = configuredEntities(config);
+    this._results = resistanceEntities(config);
     if (!isUpdate) {
       this._view =
         config.default_view ?? (this._entities.length > 0 ? "load" : "impedance");
@@ -331,7 +335,7 @@ class CircuitImpedanceCard extends LitElement {
 
   private _clear(message: string): void {
     this._tree = this._layout = this._config = undefined;
-    this._entities = [];
+    this._entities = this._results = [];
     this._message = message;
   }
 
@@ -380,7 +384,7 @@ class CircuitImpedanceCard extends LitElement {
     if (!this._tree) return true;
     if (changed.size !== 1 || !changed.has("hass")) return true;
     const old = changed.get("hass") as { states: States } | undefined;
-    return this._entities.some(
+    return [...this._entities, ...this._results].some(
       (id) => old?.states[id] !== this.hass?.states[id],
     );
   }
@@ -446,12 +450,12 @@ class CircuitImpedanceCard extends LitElement {
     const isPart = !isMeasured && !node.zeKnown;
     const prefix = isMeasured ? "" : zsPrefix(node);
     const quantity = !node.config
-      ? "Ze"
+      ? "Ze (L-E)"
       : isMeasured
-        ? "measured Zs"
+        ? "measured Zs (L-E)"
         : isPart
           ? "Ze not known, the cables add"
-          : "estimated Zs";
+          : "estimated Zs (L-E)";
     const incomplete = !isMeasured && node.missing.length > 0;
     return {
       value: `${prefix}${isPart ? "+" : ""}${value.toFixed(2)}`,
@@ -535,7 +539,7 @@ class CircuitImpedanceCard extends LitElement {
       sub: result.missing.length > 0 ? "part known" : undefined,
       guess: result.route.some((s) => s.link === node.id) ? guessText(node.config.guess) : undefined,
       status: "none",
-      description: `estimated Zs from ${result.source.name} ${prefixOf(result.isGuess, result.missing)}${ohms(result.zs)}`,
+      description: `estimated Zs (L-E) from ${result.source.name} ${prefixOf(result.isGuess, result.missing)}${ohms(result.zs)}`,
     };
   }
 
@@ -717,6 +721,13 @@ class CircuitImpedanceCard extends LitElement {
       <ha-card .header=${this._config.title}>
         ${this._renderSelector()}
         ${
+          this._view === "impedance"
+            ? html`<p class="notice">
+                Zs: line-earth (L-E) loop impedance at each point, in Ω. At the supply it is Ze.
+              </p>`
+            : nothing
+        }
+        ${
           this._entities.length === 0 && this._view !== "impedance"
             ? html`<p class="notice" role="status">${this._noSensors()}</p>`
             : nothing
@@ -750,7 +761,7 @@ class CircuitImpedanceCard extends LitElement {
             viewBox="0 0 ${width} ${height}"
             style="min-width:${width * 0.8}px;max-width:${width * 1.4}px"
             role="group"
-            aria-label="Circuit ${VIEW_NAMES[this._view].toLowerCase()} tree"
+            aria-label="Circuit tree: ${VIEW_NAMES[this._view]}"
           >
             ${links.filter((n) => !route.has(n)).map((n) => this._renderLink(n))}
             ${[...route].map((n) => this._renderHighlight(n))}
@@ -782,6 +793,7 @@ class CircuitImpedanceCard extends LitElement {
                 ? this._renderIslandDetails(selected)
                 : this._renderDetails(selected, [...upstreamOf(placed)].reverse())
         }
+        ${selected ? this._renderResistance(selected) : nothing}
         ${selected ? this._renderWords(selected) : nothing}
       </ha-card>
     `;
@@ -790,6 +802,44 @@ class CircuitImpedanceCard extends LitElement {
   /** What the integration says about a node */
   private _words(node: TreeNode) {
     return node.config ?? this._config!.supply;
+  }
+
+  /** The live estimate from load steps. It says nothing about the earth path. */
+  private _renderResistance(node: TreeNode) {
+    const info = this._words(node).resistance;
+    if (!info) return nothing;
+    const { ends, value, entity, rows } = resistanceText(info, this.hass?.states ?? {}, Date.now());
+    return html`<div class="details">
+      <h4>Line and neutral (L-N) resistance, live estimate</h4>
+      ${
+        value
+          ? html`<dl><div>
+              <dt>${ends}</dt>
+              <dd><button
+                type="button"
+                class="history"
+                title="Show its history. ± covers scatter only, not the accuracy of the sensors or temperature."
+                aria-label="${value}. Show its history"
+                @click=${() => this._showHistory(entity!)}
+              >${value}</button></dd>
+            </div></dl>`
+          : ends
+            ? this._renderRows([[ends, "–"]])
+            : nothing
+      }
+      ${this._renderRows(rows)}
+      <p>
+        Measured from voltage drop under load. Zs (L-E) is different: it uses the earth wire, which
+        this cannot check. Not a substitute for inspection and testing.
+      </p>
+    </div>`;
+  }
+
+  /** Home Assistant's own dialog for an entity */
+  private _showHistory(entityId: string): void {
+    this.dispatchEvent(
+      new CustomEvent("hass-more-info", { detail: { entityId }, bubbles: true, composed: true }),
+    );
   }
 
   private _renderWords(node: TreeNode) {
@@ -946,7 +996,7 @@ class CircuitImpedanceCard extends LitElement {
         : this._view === "voltage"
           ? (top ?? (node.linkLoop === 0 ? "no cable data" : "voltage drop unknown"))
         : unprobed
-          ? "no voltage reading at the far end, so impedance is not shown"
+          ? "no voltage reading at the far end, so Zs (L-E) is not shown"
           : hasLinkData(node)
             ? `adds ${node.config?.guess ? "≈" : ""}${ohms(node.linkHot)}`
             : "no complete cable data";
@@ -1151,7 +1201,7 @@ class CircuitImpedanceCard extends LitElement {
     rows.push(...supplyRows(node));
     if (node.linkLoop) {
       rows.push([
-        "Line and neutral resistance, estimated",
+        "Line and neutral resistance of its cable, from cable data",
         `${isCableGuess(node) ? "≈" : ""}${ohms(node.linkLoop)}`,
       ]);
     }
@@ -1213,7 +1263,7 @@ class CircuitImpedanceCard extends LitElement {
     const { source, zs, missing } = result;
     const prefix = prefixOf(result.isGuess, missing);
     const rows: [string, string][] = [
-      [`Calculated Zs from ${source.name}`, `${prefix}${ohms(zs)}`],
+      [`Calculated Zs (L-E) from ${source.name}`, `${prefix}${ohms(zs)}`],
       ["Status", "Not compared with a limit"],
       ...(missing.length > 0
         ? [["Left out, because it is not known", missing.join(", ")] as [string, string]]
@@ -1269,7 +1319,7 @@ class CircuitImpedanceCard extends LitElement {
   private _renderSteps(
     caption: string,
     steps: { name: string; cable?: string; adds: string; total: string }[],
-    [adds, total] = ["Adds", "Zs"],
+    [adds, total] = ["Adds", "Zs (L-E)"],
   ) {
     return html`
       <table>
@@ -1293,9 +1343,9 @@ class CircuitImpedanceCard extends LitElement {
   private _renderDetails(node: TreeNode, route: PlacedNode[]) {
     const isSupply = !node.config;
     const prefix = zsPrefix(node);
-    const what = node.zeKnown ? "Calculated Zs" : "Added by the cables";
+    const what = node.zeKnown ? "Calculated Zs (L-E)" : "Added by the cables";
     const rows: [string, string][] = isSupply
-      ? [["Ze", `${prefix}${ohms(node.zsHot)}`]]
+      ? [["Ze (L-E)", `${prefix}${ohms(node.zsHot)}`]]
       : [
           ["Status", zsStatus(node)],
           [`${what}, operating temperature`, `${prefix}${ohms(node.zsHot)}`],
@@ -1310,17 +1360,17 @@ class CircuitImpedanceCard extends LitElement {
       const difference = node.measured - node.zsCold;
       const sign = difference < 0 ? "−" : "+";
       const date = node.config?.measured?.date;
-      rows.push([date ? `Measured Zs, ${date}` : "Measured Zs", ohms(node.measured)]);
+      rows.push([date ? `Measured Zs (L-E), ${date}` : "Measured Zs (L-E)", ohms(node.measured)]);
       // A guess may come from this very test, so comparing them means nothing.
       if (!prefix && node.zeKnown) {
         rows.push(["Measured vs calculated at 20 °C", `${sign}${ohms(Math.abs(difference))}`]);
       }
     }
     if (node.limit !== undefined) {
-      rows.push([`Maximum Zs (${node.protectionLabel})`, ohms(node.limit)]);
+      rows.push([`Maximum Zs (L-E), ${node.protectionLabel}`, ohms(node.limit)]);
       if (node.measured !== undefined) {
         rows.push([
-          "Maximum measured Zs (80%)",
+          "Maximum measured Zs (L-E), 80%",
           ohms(node.limit * MEASURED_LIMIT_FACTOR),
         ]);
       }
@@ -1625,6 +1675,20 @@ class CircuitImpedanceCard extends LitElement {
     dd {
       margin: 0;
       text-align: right;
+    }
+    h4 {
+      margin: 12px 0 4px;
+      font-size: 1em;
+      font-weight: 500;
+    }
+    .history {
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--primary-color, #03a9f4);
+      font: inherit;
+      text-decoration: underline;
+      cursor: pointer;
     }
     .details p {
       margin: 8px 0 0;

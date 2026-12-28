@@ -19,8 +19,8 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
-from . import CircuitImpedanceEntry, device_id
-from .collector import Collector, Status
+from . import CircuitImpedanceEntry
+from .collector import Collector, Status, device_id
 from .const import DOMAIN
 from .estimates import Wiring
 
@@ -87,7 +87,9 @@ class EstimateSensor(SensorEntity):
 
     _attr_has_entity_name = True
     _attr_should_poll = False
-    _unrecorded_attributes = frozenset({"rejected_steps", "standard_error"})
+    _unrecorded_attributes = frozenset({
+        "rejected_steps", "standard_error", "collected_steps", "used_steps", "steps_needed", "last_step"
+    })
     entity_description: Description
 
     def __init__(
@@ -122,6 +124,7 @@ class EstimateSensor(SensorEntity):
         return {
             "rejected_steps": {str(reason): n for reason, n in estimate.rejected.items()},
             "standard_error": None if estimate.error is None else round(estimate.error, 4),
+            **self._collector.progress,
         }
 
     async def async_added_to_hass(self) -> None:

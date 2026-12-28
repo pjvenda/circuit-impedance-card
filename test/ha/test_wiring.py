@@ -304,3 +304,49 @@ async def test_diagnostics_leave_out_names(hass, entry, collected):
     assert [each["of"] for each in found["estimates"]] == ["appliance", "plug", "board"]
     assert found["estimates"][0]["results"]["steps"]
     assert not any(name in str(found) for name in ("sensor.", "ettle", "Garage", "Main"))
+
+
+async def test_the_card_is_told_where_to_find_each_estimate(hass, entry, hass_ws_client):
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": f"{DOMAIN}/subscribe"})
+    assert (await client.receive_json())["success"]
+
+    async def nodes():
+        config = (await client.receive_json())["event"]["config"]
+        return {node["id"]: node.get("resistance") for node in config["nodes"]}, config
+
+    found, config = await nodes()
+    assert found["kettle"] == {
+        "entity": "sensor.home_kettle_loop_resistance",
+        "status": "sensor.home_kettle_resistance_status",
+        "from": "Main",
+        "to": "Kettle",
+    }
+    assert found["main"] is None and found["kitchen"] is None
+    assert "no power or current sensor" in config["supply"]["resistance"]["reason"]
+    attributes = hass.states.get(found["kettle"]["status"]).attributes
+    assert (attributes["collected_steps"], attributes["steps_needed"], attributes["last_step"]) == (0, 20, None)
+
+    registry = er.async_get(hass)
+    registry.async_update_entity("sensor.home_kettle_loop_resistance", new_entity_id="sensor.tea")
+    assert (await nodes())[0]["kettle"]["entity"] == "sensor.tea"
+    registry.async_update_entity("sensor.tea", disabled_by=er.RegistryEntryDisabler.USER)
+    assert (await nodes())[0]["kettle"]["disabled"] is True
+
+
+async def test_the_card_hears_of_an_estimate_that_is_turned_on(hass, entry, dialog, hass_ws_client):
+    await edit(dialog, "kettle", estimate=False)
+    await edit(dialog, "garage", estimate=False)
+    er.async_get(hass).async_remove("sensor.home_kettle_loop_resistance")  # As if it had never been on
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": f"{DOMAIN}/subscribe"})
+    await client.receive_json()
+    first = (await client.receive_json())["event"]["config"]["nodes"]
+    assert "resistance" not in next(n for n in first if n["id"] == "kettle")
+    assert next(n for n in first if n["id"] == "garage")["resistance"] == {"reason": "it is turned off"}
+    await edit(dialog, "kettle", estimate=True)
+    for _ in range(6):
+        nodes = (await client.receive_json())["event"]["config"]["nodes"]
+        if "resistance" in (kettle := next(n for n in nodes if n["id"] == "kettle")):
+            break
+    assert kettle["resistance"]["entity"] == "sensor.home_kettle_loop_resistance"
