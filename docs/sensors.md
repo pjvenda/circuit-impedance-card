@@ -194,6 +194,7 @@ The integration is approved. The details below are a starting point and may chan
 **Setup**
 
 - One config entry per installation (grid supply, incomer voltage and signed current sensors).
+- The next two points are replaced by one document per installation (owner decision, 2026-12-28). See [Storage in Home Assistant](schema.md#storage-in-home-assistant).
 - One config subentry per other source, such as solar or a battery.
 - One config subentry per circuit, with a reconfigure flow. The form is built on the server, so the parent list can offer the current circuits.
 - Match `NodeConfig` field names so both sources feed the same `buildTree`.

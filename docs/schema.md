@@ -10,6 +10,7 @@ Agreed with the owner so far:
 - The layout shows what is connected to what. There is one list, with no separate list of sources.
 - `load` and `supply` say what an item can do.
 - A backup gateway is a kind of board.
+- Home Assistant stores one document per installation.
 - Solar behind a gateway can keep running in a power cut.
 - The first version has one form per item, with import and export for larger changes.
 - A `circuit` described up to its furthest point is enough detail. Sockets around a ring are not listed.
@@ -248,6 +249,38 @@ One item is one form. Its sections match the layers, so a form never mixes desig
 - Only the sections that apply to the kind are shown.
 - The first version uses Home Assistant's own forms, with import and export for larger changes. A visual tree editor can come later and use the same format.
 
+## Storage in Home Assistant
+
+**One document per installation,** not one config sub-entry per item (owner decision, 2026-12-28). Tested on Home Assistant 2026.12.3 on 2026-12-28, with a throwaway integration and made-up installations of 12 to 150 items.
+
+| | One sub-entry per item | One document |
+| --- | --- | --- |
+| Importing 40 items | 40 reloads | 1 reload |
+| Importing 150 items | 150 reloads, about 4 s | 1 reload, under 0.1 s |
+| Deleting a board | Home Assistant does not ask the integration, so its circuits are left connected to nothing | The form can ask what to do with them |
+| An import that fails part way | Can leave half an installation | Nothing changes |
+| What the user sees | A flat list in alphabetical order | A list indented to show what is connected to what |
+| Opening one item | Directly from the integration page | Two steps more: open the settings, then choose the item |
+
+- The settings button opens a menu: change an item, add an item, import, export.
+- Design and sensors are saved together but in separate parts, so an export can leave sensors out.
+- A reload loses any load step in progress, so changes that do not affect sensors should not cause one.
+
+## Different installations
+
+The format must suit homes other than the owner's (owner, 2026-12-28). Before the forms are built, write a made-up example of each of these, and use them as shared tests:
+
+- one board with only a grid supply, no sensors, and names only
+- a gateway with the grid, battery and solar connected to it, and one board behind it
+- a gateway that backs up only some circuits
+- meter tails split between two boards
+- boards fed from other boards, several levels deep
+- solar connected to a board in an outbuilding
+- no grid, with a battery and a generator
+- rings, spurs and smart plugs, and a circuit that can supply the house
+
+Anything that cannot be described is listed here as unsupported, not approximated. At present that is three-phase supplies, more than one grid connection or gateway, and sockets at known positions around a ring.
+
 ## Changes from the present card options
 
 | Now | Proposed |
@@ -267,7 +300,6 @@ One item is one form. Its sections match the layers, so a form never mixes desig
 
 ## Open questions
 
-1. How the integration stores this in Home Assistant: one sub-entry per item, or one document. Test an import of about 40 items before choosing, because each change may reload the integration.
-2. How the setup entry from step 4 becomes the grid and gateway items without losing its collected steps.
-3. Whether to support three-phase supplies later. The format is single-phase only.
-4. Whether the card reads this format in both TypeScript and Python, or the integration converts it for the card. Reading it twice needs shared test files, so that the two cannot drift apart.
+1. How the setup entry from step 4 becomes the grid and gateway items without losing its collected steps.
+2. Whether to support three-phase supplies later. The format is single-phase only.
+3. Whether the card reads this format in both TypeScript and Python, or the integration converts it for the card. Reading it twice needs shared test files, so that the two cannot drift apart.
