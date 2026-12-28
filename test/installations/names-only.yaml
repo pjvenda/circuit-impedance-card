@@ -1,0 +1,7 @@
+# One board, names only: a first draft with no cable data or sensors
+board: Consumer unit
+connected:
+  - grid: Grid
+  - circuit: Sockets
+  - circuit: Cooker
+  - circuit: Lights

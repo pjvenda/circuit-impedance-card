@@ -16,6 +16,7 @@ jobs:
         with:
           node-version: lts/*
       - run: npm ci
+      - run: sudo apt-get install -y python3-yaml
       - run: npm test
       - run: npm run build
       - run: gh release upload "$TAG" dist/circuit-impedance-card.js --clobber

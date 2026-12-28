@@ -38,7 +38,7 @@ Every calculated value is an estimate. None of this replaces inspection and test
 | Live data as the main use of the card | Decided (owner, 2026-12-26) |
 | Multiple sources, two-way flow, configurable backup | **Built** (not released) |
 | Board card | Decided |
-| Installation format, with import and export | Proposed; see [Installation format](schema.md) |
+| Installation format, with import and export | Reader and checks **built**, not used yet. Import, export and forms to do; see [Installation format](schema.md) |
 | Setting up circuits visually | Decided, in the integration's setup dialogs |
 | Inferred cable length and size | Decided; rules below are proposed |
 | Resistance estimator | **Built** (not released, tried on one incomer) |

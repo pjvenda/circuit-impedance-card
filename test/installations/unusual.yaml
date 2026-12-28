@@ -1,0 +1,22 @@
+# Part-known cables, a circuit that can supply the house, and awkward names
+board: "Board: main"
+connected:
+  - grid: Grid
+    ze: 0.3
+  - circuit: Car charger
+    supply: yes
+    breaker: B40
+    cable: 10/4, 15 m
+  - circuit: Café ring
+    breaker: B32
+    cable: ring 2.5/1.5
+    connected:
+      - junction: Joint box
+        cable: 6 m
+        connected:
+          - spur: "7"
+            r1_r2: 0.12
+  - circuit: Immersion heater
+    breaker: { device: fuse, rating: 15 }
+    cable: { live: 2.5, length: 11 }
+    notes: Earth size not known

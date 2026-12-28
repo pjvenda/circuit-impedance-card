@@ -1,0 +1,39 @@
+# Whole house behind a gateway, with every supply connected to it
+gateway: Backup gateway
+sensors: { voltage: sensor.gateway_voltage, grid_status: binary_sensor.grid_connected }
+connected:
+  - grid: Grid
+    ze: 0.35
+    earthing: TN-C-S
+    cable: 25/16, 3 m
+    sensors: { power: sensor.grid_power, update_interval: 30, min_step: 4 }
+  - solar: Roof panels
+    breaker: B32
+    cable: 6/2.5, 12 m
+    sensors: { power: sensor.solar_power }
+  - battery: Battery
+    breaker: B32
+    cable: 6/2.5, 8 m
+    ze: 0.05
+    sensors: { power: sensor.battery_power }
+  - board: Consumer unit
+    cable: 25/16, 5 m
+    connected:
+      - circuit: Ground floor sockets
+        breaker: B32
+        cable: ring 2.5/1.5, 60 m
+        connected:
+          - spur: Utility room
+            cable: 2.5/1.5, 12 m
+          - plug: Freezer plug
+            sensors: { power: sensor.freezer_power, voltage: sensor.freezer_voltage }
+      - circuit: Kitchen radial
+        breaker: B20
+        cable: 2.5/1.5, 25 m
+        tests:
+          - { date: 2021-04-20, zs: 0.81 }
+          - { date: 2026-05-01, zs: 0.86 }
+      - circuit: Lights
+        breaker: B6
+        cable: 1.5/1, 35 m
+        lighting: yes

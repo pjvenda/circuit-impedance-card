@@ -1,0 +1,18 @@
+# Meter tails split between two boards
+junction: Meter tails
+connected:
+  - grid: Grid
+    ze: 0.35
+    cable: 25/16, 1 m
+  - board: House
+    cable: 25/16, 2 m
+    connected:
+      - circuit: Sockets
+        breaker: B32
+        cable: ring 2.5/1.5, 48 m
+  - board: Annexe
+    cable: { live: 16, neutral: 16, cpc: 10, length: 22 }
+    connected:
+      - circuit: Sockets     # The same name as in the house
+        breaker: B20
+        cable: 2.5/1.5, 16 m

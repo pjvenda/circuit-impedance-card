@@ -2,7 +2,7 @@
 
 How an electrical installation is described: what is connected to what, the cables and breakers, and which Home Assistant sensors belong where. The same description is written by hand, edited in forms, imported and exported.
 
-**Status: proposal, discussed with the owner on 2026-12-28. Not built.** For the options that work today, see the [README](../README.md). All examples are made up.
+**Status: proposal, discussed with the owner on 2026-12-28.** The code that reads, checks and writes it is built, in `custom_components/circuit_impedance/installation.py`. Nothing uses it yet: there are no forms, import or export, and the card cannot read it. For the options that work today, see the [README](../README.md). All examples are made up.
 
 Agreed with the owner so far:
 
@@ -157,11 +157,12 @@ The neutral is the same size as the line unless the long form says otherwise.
 
 A gateway cuts the path towards the grid. That is the grid's own cable if the grid is connected directly to the gateway, or the gateway's incoming cable if not.
 
-Everything on the other side of the cut stays supplied, as long as a battery or generator there has `backup`. This replaces the present lists of backed-up circuits.
+Everything on the other side of the cut stays supplied, as long as something there other than solar has `backup`. This replaces the present lists of backed-up circuits.
 
 - `backup` defaults to `yes` for a battery or solar on the backed-up side of a gateway, and `no` for everything else.
 - For solar it means that it keeps running alongside a battery or generator. Solar alone does not count as keeping the house supplied, and is not used to work out Zs in a power cut. Set `backup: no` if it shuts down.
-- Without a gateway, nothing is backed up.
+- Without a gateway, nothing is backed up, and `backup: yes` is refused because it would do nothing.
+- With no grid at all, everything that can supply counts as running, unless it has `backup: no`.
 
 A house with only some circuits backed up:
 
@@ -221,14 +222,15 @@ Sensors are kept apart from the design, because they belong to one Home Assistan
 
 ## Checks
 
-Refuse, naming the item and the field:
+List every problem at once, naming the item and the field. Refuse:
 
 - an unknown kind or field, so that a spelling mistake is not silently ignored
 - more than one grid or gateway, or a grid that is not connected to the root
 - `connected` under a kind that cannot have it
 - `load: no` with `supply: no`
 - cable sizes that are not in the resistance table, and sizes, lengths or ratings that are not above zero
-- the same `id` twice
+- the same `id` twice, or the same field twice in one item
+- `backup: yes` on the grid, or on something with no gateway between it and the grid
 - a `format` newer than the software knows
 
 Accept, and show as incomplete: a missing cable, breaker, `ze`, test or sensor, and an installation with no grid.
@@ -268,7 +270,7 @@ One item is one form. Its sections match the layers, so a form never mixes desig
 
 ## Different installations
 
-The format must suit homes other than the owner's (owner, 2026-12-28). Before the forms are built, write a made-up example of each of these, and use them as shared tests:
+The format must suit homes other than the owner's (owner, 2026-12-28). There are made-up examples in [test/installations/](../test/installations/). `expected.json` there gives what each one must be read as, so that any other reader can be checked against the same results. They cover:
 
 - one board with only a grid supply, no sensors, and names only
 - a gateway with the grid, battery and solar connected to it, and one board behind it
@@ -302,4 +304,4 @@ Anything that cannot be described is listed here as unsupported, not approximate
 
 1. How the setup entry from step 4 becomes the grid and gateway items without losing its collected steps.
 2. Whether to support three-phase supplies later. The format is single-phase only.
-3. Whether the card reads this format in both TypeScript and Python, or the integration converts it for the card. Reading it twice needs shared test files, so that the two cannot drift apart.
+3. Whether the card reads this format in both TypeScript and Python, or the integration converts it for the card. Reading it twice needs shared test files, so that the two cannot drift apart. Those now exist.

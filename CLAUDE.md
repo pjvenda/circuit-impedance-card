@@ -13,7 +13,7 @@ This repo is public. `README.md` documents the options and calculations; keep it
 - `dist/` is mounted into the container, so a rebuild plus a page reload shows the change. `dev/loader.js` avoids the browser cache, because Home Assistant lets browsers keep `/local` files for 31 days.
 - After changing `compose.yaml` or `dev/configuration.yaml`, run `docker compose up -d --force-recreate`.
 - `dev/simulator.yaml` is a simulated house for the test dashboard: loads, solar, battery mode, grid connection and an offline meter. Keep its sums balanced: house = grid + battery + solar.
-- `npm test` runs the card's calculation and link route tests, then the Python tests in `test/python` (Python 3.11 or later, no packages needed). `npm run build` type-checks and bundles.
+- `npm test` runs the card's calculation and link route tests, then the Python tests in `test/python` (Python 3.11 or later, with PyYAML). `npm run build` type-checks and bundles.
 - `test/ha` tests the integration in a test Home Assistant. It needs Python 3.14 and a virtual environment outside the repo: `pip install -r test/ha/requirements.txt`, then `python -m pytest test/ha --asyncio-mode=auto -n auto`. CI runs it, with `hassfest`.
 - The integration is mounted read-only into the container. Restart Home Assistant after changing it.
 - `npm run build` fails while `npm run dev` is running, because Vite allows one build at a time. Do not stop the watcher. Check with `npx tsc --noEmit && npx vite build --bypass-lock --outDir <folder outside the repo>`.
@@ -28,6 +28,8 @@ This repo is public. `README.md` documents the options and calculations; keep it
 - `src/types.ts`: config and tree types.
 - `custom_components/circuit_impedance/estimator.py`: line-neutral resistance from load steps. No Home Assistant imports.
 - `custom_components/circuit_impedance/collector.py`: feeds live readings to the estimator, stores its steps and works out the status. The other files there are the setup dialogs, sensors and diagnostics. It covers the supply only so far.
+- `custom_components/circuit_impedance/installation.py`: reads, checks and writes the format in `docs/schema.md`. No Home Assistant imports. Nothing uses it yet.
+- `test/installations/`: made-up examples of different homes, with the results every reader must give. Never add a real one.
 - `dev/trial.py`: runs the estimator on exported history. Never put exports in the repo.
 - Lit with TypeScript, bundled by Vite. Reactive properties use `static properties` with `declare`, not decorators.
 - Invalid config throws from `setConfig`, so Home Assistant shows the message in an error card.
@@ -66,7 +68,7 @@ This repo is public. `README.md` documents the options and calculations; keep it
 Read these before starting any feature, and update them in the same change when something is decided or built:
 
 - [docs/strategy.md](docs/strategy.md): purpose, principles, planned functionality with status, and order of work. This is the only place for the plan.
-- [docs/schema.md](docs/schema.md): proposed format for describing an installation, for the forms, import and export. Not built. It would replace the card's present options.
+- [docs/schema.md](docs/schema.md): proposed format for describing an installation, for the forms, import and export. Only its reader is built. It would replace the card's present options.
 - [docs/sensors.md](docs/sensors.md): deriving resistance from live readings, expected accuracy, estimator and the companion integration.
 - [docs/mockups/](docs/mockups/README.md): proposed views, using made-up data.
 
