@@ -241,16 +241,10 @@ People must not be led into decisions that belong to a qualified electrician (ow
 
 ### Sources
 
-| Used | Source |
-| --- | --- |
-| Copper resistance at 20 °C, 1 to 16 mm², and the earth size in twin and earth | [Prysmian 6242Y datasheet](https://datasheet.prysmian.com/pdf/datasheet/en-GB/312416/GB00_6242Y), a cable made to BS 6004 |
-| Copper resistance, 25 and 35 mm² | Not confirmed yet |
-| `temperature_factor` 1.2 | 50 °C of warming, from 20 to 70 °C, at 0.004 per °C. [IET Wiring Matters, May 2024](https://electrical.theiet.org/wiring-matters/years/2024/100-may-2024/why-are-the-values-of-maximum-earth-fault-loop-impedance-different/) gives both 70 °C as common and the 0.004 |
-| (r1 + r2) ÷ 4 for a ring | [IET Wiring Matters, March 2022](https://electrical.theiet.org/wiring-matters/years/2022/89-march-2022/resistance-readings-for-step-3-of-the-ring-final-circuit-test/), which calls it a rule of thumb |
-| Ze for TN-S and TN-C-S | [IET Wiring Matters, September 2018](https://electrical.theiet.org/wiring-matters/years/2018/72-september-2018/earth-fault-loop-impedance-revision-of-ena-engineering-recommendation-p23/). The figures come from a 1991 document that has been replaced, and network operators have no obligation to provide a particular maximum, so they are only a guess |
-| Common breaker sizes | Common practice, widely attributed to BS 7671 Appendix 15. Not checked against its text |
-| Sizes of meter tails | Common practice. No official source found |
-| The 0.1 Ω minimum, and how closely a cable size must fit | Our own choices, to avoid weak guesses |
+Every published figure is in `custom_components/circuit_impedance/reference.json`, with its source and how well supported it is. [Reference figures](reference.md) shows the same list for people. The sources do not replace BS 7671 (owner, 2026-12-28).
+
+- Wherever a guess or discrepancy relies on a figure, its source is named and linked.
+- The 0.1 Ω minimum, and how closely a cable size must fit, are our own choices to avoid weak guesses.
 
 ## Ids
 

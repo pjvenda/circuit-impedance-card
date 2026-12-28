@@ -5,7 +5,7 @@ so that a guess is never shown as a fact. Where a value could be one of
 several, the choices are described instead of picking one. A guess is never
 worded as advice. Discrepancies are pointed out only between entered values,
 and what to do about them is left to a qualified electrician. The source of
-each figure is under "Sources" in docs/schema.md.
+each figure is in reference.json.
 
 Results are estimates and do not replace inspection and testing.
 No Home Assistant code belongs here.
@@ -18,24 +18,22 @@ from enum import StrEnum
 from math import log
 
 from .installation import Cable, Installation, Item
+from .reference import by_size, cite, values
 
-# Copper, mΩ/m at 20 °C by size in mm². The same table as src/model.ts, which a
-# test compares it with. Up to 16 mm² from the Prysmian 6242Y datasheet.
-COPPER = {
-    1: 18.1, 1.5: 12.1, 2.5: 7.41, 4: 4.61, 6: 3.08, 10: 1.83, 16: 1.15, 25: 0.727, 35: 0.524,
+# Published figures, by size in mm². reference.json says where each came from.
+COPPER = by_size(values("copper_resistance"))
+TWIN_AND_EARTH = by_size(values("twin_and_earth"))
+
+# Standard socket circuits, by line size and whether it is a ring. For guesses
+# and comparisons only: not a limit.
+COMMON_BREAKER = {
+    (size, shape == "ring"): rating
+    for shape, table in values("common_socket_breakers").items()
+    for size, rating in by_size(table).items()
 }
 
-# Line and earth sizes in flat twin and earth cable, from the same datasheet
-TWIN_AND_EARTH = {1: 1, 1.5: 1, 2.5: 1.5, 4: 1.5, 6: 2.5, 10: 4, 16: 6}
-
-# Breakers commonly found on household socket circuits, by line size and whether
-# it is a ring. Common practice, for guesses and comparisons only: not a limit,
-# and not checked against BS 7671.
-COMMON_BREAKER = {(2.5, False): 20, (2.5, True): 32, (4, False): 32}
-
-# Ze often quoted as the maximum for a UK supply, ohms. For guesses only:
-# suppliers do not have to keep to it. TT depends on the earth rod.
-QUOTED_ZE = {"TN-S": 0.8, "TN-C-S": 0.35}
+# For guesses only: suppliers do not have to keep to it. TT depends on the earth rod.
+QUOTED_ZE = values("ze_by_earthing")
 
 # Our own choice: smaller differences between two tests are not used, ohms
 MIN_DIFFERENCE = 0.1
@@ -160,7 +158,8 @@ class _Inference:
         if are_tails(self.home, item) and live is None and measured is None:
             findings.notes.append(
                 "The size of the main cables is not known. They are often 16 or 25 mm², "
-                "but can be as small as 10 mm², so no size is assumed."
+                f"but can be as small as 10 mm², so no size is assumed. {cite('meter_tails')} "
+                "mention the first two."
             )
             return
         if live is None and cpc is None and cable.length and measured:
@@ -317,6 +316,6 @@ class _Inference:
             shape = "circuit" if might_be_ring(item) else "ring" if cable.ring else "radial"
             findings.discrepancies.append(
                 f"The breaker is entered as {rating:g} A and the cable as {size}. "
-                f"{common} A is common for a {size} {shape}. Check that both are entered correctly. "
+                f"{common} A is common for a {size} {shape} ({cite('common_socket_breakers')}). Check that both are entered correctly. "
                 "If they are, a qualified electrician can say whether they suit each other."
             )

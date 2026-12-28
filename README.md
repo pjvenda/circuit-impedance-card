@@ -153,6 +153,8 @@ A hybrid inverter is one source. Use a list for `power` only if its sensors add 
 - Where both ends of a link have a voltage based on readings, the link shows the difference between them. Voltage sensors can be offset from each other, so a small drop or rise between two sensors may not be real until they are corrected with `voltage_offset`.
 - Voltage is not estimated where a `voltage` sensor has failed or reads below 50 V, or along the links leading only to it.
 
+The resistances, limits and factors come from free published sources, listed in [Reference figures](docs/reference.md). They do not replace BS 7671.
+
 Only copper conductors are supported. Reactance is ignored, which matters mainly for conductors above 35 mm².
 
 ## Supply resistance integration (early version)
@@ -194,7 +196,7 @@ A separate integration in this repo estimates the line-neutral resistance of you
 - Lights
 ```
 
-The overview shows calculated Zs and works out some of what is missing. Every guess is marked ≈ with its reason. It is not a recommendation, and does not show what is really fitted. If values you entered do not usually go together, the overview points it out. Leave decisions about the wiring to a qualified electrician. The full format is in [Installation format](docs/schema.md). The card does not use this yet.
+The overview shows calculated Zs and works out some of what is missing. Every guess is marked ≈ with its reason. It is not a recommendation, and does not show what is really fitted. If values you entered do not usually go together, the overview points it out. Leave decisions about the wiring to a qualified electrician. The figures come from free published sources, listed in [Reference figures](docs/reference.md), which do not replace BS 7671. The full format is in [Installation format](docs/schema.md). The card does not use this yet.
 
 To change sensors later, use **Reconfigure**. Changing a sensor or its direction clears the steps collected so far. The diagnostics download contains readings from your home, so do not post it publicly.
 

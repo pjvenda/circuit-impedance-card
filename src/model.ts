@@ -10,6 +10,9 @@ import type {
   TreeNode,
 } from "./types";
 
+// The published figures below match reference.json in the integration, which
+// gives their sources. A test compares them.
+
 /** Copper conductor resistance, mΩ/m at 20 °C, by size in mm² */
 export const COPPER_MOHM_PER_M: Readonly<Record<string, number>> = {
   "1": 18.1,
@@ -36,7 +39,7 @@ const WARN_RATIO = 0.8;
 
 /**
  * Permitted voltage drop on a public supply, as a fraction of nominal.
- * Attributed to BS 7671 Appendix 4, not checked against the standard itself.
+ * Recommended in BS 7671 Appendix 4, as reported by the IET.
  */
 const DROP_LIMIT = { lighting: 0.03, other: 0.05 } as const;
 

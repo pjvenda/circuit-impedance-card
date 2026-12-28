@@ -26,14 +26,6 @@ def one(grid=None, **fields):
     return inference.infer(house({"circuit": "C", **fields}, grid=grid))["c"]
 
 
-class Tables(unittest.TestCase):
-    def test_copper_matches_the_card(self):
-        table = (ROOT / "src/model.ts").read_text().split("COPPER_MOHM_PER_M")[1].split("}")[0]
-        card = {float(size): float(r) for size, r in re.findall(r'"([\d.]+)": ([\d.]+)', table)}
-        self.assertEqual(inference.COPPER, card)
-        self.assertEqual(set(inference.COPPER), set(installation.SIZES))
-
-
 class Impedance(unittest.TestCase):
     def test_complete_circuit_is_calculated(self):
         text = (ROOT / "test/installations/gateway.yaml").read_text()
@@ -179,6 +171,7 @@ class Breakers(unittest.TestCase):
             text = one(cable=cable, breaker=breaker).discrepancies[0]
             self.assertIn(f"{common} A is common", text)
             self.assertIn("qualified electrician", text)
+            self.assertIn("[NAPIT, 2006](https://", text)
         for fine in ({"cable": "ring 2.5/1.5", "breaker": "B32"}, {"cable": "2.5/1.5", "breaker": "B20"},
                      {"cable": "10/4", "breaker": "B40"}, {"cable": "radial 2.5/1.5"},
                      {"cable": "ring 4/1.5", "breaker": "B40"}):

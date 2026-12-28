@@ -118,6 +118,13 @@ class Words(unittest.TestCase):
         text = overview.overview(home({"circuit": "A", "cable": "radial 2.5/1.5", "breaker": "B32"}))
         self.assertIn("**Discrepancies in what was entered**\n\n- **A:** The breaker is entered as 32 A", text)
 
+    def test_sources_are_named(self):
+        text = overview.overview(home({"circuit": "A"}))
+        self.assertIn("which do not replace BS 7671", text)
+        now = home({"circuit": "A", "cable": "ring 2.5 mm²"})
+        found = overview.infer(now)["a"]
+        self.assertIn("[NAPIT, 2006](https://", overview.details(now.item("a"), found))
+
     def test_missing_cables_give_a_least_value(self):
         text = overview.overview(home({"circuit": "A", "cable": "radial 2.5/1.5, 25 m"}))
         self.assertIn("cables add at least 0.59 Ω", text)

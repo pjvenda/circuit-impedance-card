@@ -79,7 +79,7 @@ Impedance, Load and Voltage show the same tree in one pane, switched with a sele
 
 - Nodes show voltage, marked "M" for a sensor or "≈" for an estimate. Links show the drop. The details panel compares the two where both exist.
 - Drop uses line and neutral resistance, not R1+R2, so cables need an optional neutral size that defaults to the line size.
-- Limits are 3% for lighting and 5% for other circuits on a public supply. Secondary sources agree and attribute them to BS 7671 Appendix 4. They have not been checked against the standard itself. Lighting circuits are marked with `lighting: true`.
+- Limits are 3% for lighting and 5% for other circuits on a public supply. They are recommended maximums from BS 7671 Appendix 4, as [reported by the IET](reference.md). They have not been checked against the standard itself. Lighting circuits are marked with `lighting: true`.
 
 - Without a voltage reading at the consumer unit, nominal voltage is assumed there, with a notice. Readings are never compared with an assumed voltage.
 - A failed voltage sensor is treated as in the Impedance view: nothing is estimated there or along the links leading only to it.
@@ -206,7 +206,7 @@ Open: baseline period, alert thresholds, minimum load, and whether the trend app
 7. **Inferred cable data.** Built in the integration, ahead of step 6. See [the rules](schema.md#working-out-what-is-missing).
 8. **Board card.**
 
-Before the first release, the owner checks the copper resistances and the B/C/D trip multiples in `src/model.ts` against BS 7671. The resistances up to 16 mm² match a manufacturer's datasheet, listed with the other [sources](schema.md#sources). The rest have not been verified against the published tables. The same applies to the common breaker sizes in `inference.py`.
+The electrical figures come from free published sources, listed in [Reference figures](reference.md). They do not replace BS 7671. Until the owner has a copy to check them against, they are used as they are and the source is shown to users (owner, 2026-12-28).
 
 ## Not planned
 

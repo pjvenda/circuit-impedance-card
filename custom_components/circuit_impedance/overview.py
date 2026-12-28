@@ -6,6 +6,7 @@ import re
 
 from .inference import Findings, Value, infer
 from .installation import Installation, Item, _write_breaker, _write_cable
+from .reference import LIST_URL, cite
 
 
 def escape(text: str) -> str:
@@ -71,11 +72,22 @@ def overview(installation: Installation) -> str:
         discrepancies += [f"- **{escape(item.name)}:** {d}" for d in found[item.id].discrepancies]
     if discrepancies:
         lines += ["", "**Discrepancies in what was entered**", "", *discrepancies]
+    lines += [
+        "",
+        f"The figures behind this come from [published sources]({LIST_URL}), which do not replace BS 7671.",
+    ]
     return "\n".join(lines)
 
 
 def details(item: Item, findings: Findings) -> str:
     """Everything worked out about one item, and why."""
+    topics = {
+        "live": "twin_and_earth",
+        "cpc": "twin_and_earth",
+        "length": "copper_resistance",
+        "breaker": "common_socket_breakers",
+        "ze": "ze_by_earthing",
+    }
     labels = {
         "live": ("Line size", "{:g} mm²"),
         "cpc": ("Earth size", "{:g} mm²"),
@@ -84,7 +96,7 @@ def details(item: Item, findings: Findings) -> str:
         "ze": ("Ze", "{:g} Ω"),
     }
     lines = [
-        f"- {labels[key][0]} ≈ {labels[key][1].format(value.value)}: {value.basis}"
+        f"- {labels[key][0]} ≈ {labels[key][1].format(value.value)}: {value.basis}. Source: {cite(topics[key])}"
         for key, value in findings.inferred.items()
     ]
     if findings.zs and item.kind != "grid":
