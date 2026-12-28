@@ -224,13 +224,20 @@ People often do not know a breaker, a cable size, or whether a circuit is a ring
 | Cable size | Length, ring or radial, and R1+R2 or a tested Zs. Only when one standard twin and earth size clearly fits | Unknown |
 | Earth size | Line size, taking the cable to be twin and earth | Unknown |
 | Ring or radial | Never guessed, whatever the breaker or cable size | Calculated as a radial, which gives the higher Zs, and marked |
-| Breaker | Never guessed | Unknown |
-| Main cables, such as meter tails | Never guessed | Left out of Zs, and said so |
-| `ze` | Never guessed, not even from the earthing type | The resistance added by the cables is shown without a Zs |
+| Breaker | Cable size and shape, on socket circuits: 20 A for a 2.5 mm² radial, 32 A for a 2.5 mm² ring or a 4 mm² radial. Shown as common, never as what is fitted or should be, and gives no Zs limit | Unknown. For 2.5 mm² that may be a ring, both are given |
+| Main cables, such as meter tails | Never guessed. Described as often 16 or 25 mm², but as small as 10 mm² | Left out of Zs, and said so |
+| `ze` | The earthing type: 0.8 Ω for TN-S, 0.35 Ω for TN-C-S | The resistance added by the cables is shown without a Zs |
 
 - A cable size is **never** worked out from the breaker, because an undersized cable is exactly the fault that would hide.
 - A tested Zs is used only if it is at least 0.1 Ω above the point before it. A smaller difference says little about the cable.
-- The software draws no conclusions about whether a circuit is safe or correct, and gives no advice, unless official documentation supports it (owner, 2026-12-28).
+
+### Wording
+
+People must not be led into decisions that belong to a qualified electrician (owner, 2026-12-28).
+
+- **A guess** is worded as a guess ("perhaps", "is common"), never as a recommendation or a limit.
+- **A discrepancy** is pointed out only between values the user entered, never against a guess. It states both values and what is common, and leaves the judgement to a qualified electrician.
+- Built: an entered breaker larger than is common for the entered cable. Planned: loads seen by sensors against the breaker and cable. Comparing a load with a cable needs its current rating, which depends on how it is installed.
 
 ### Sources
 
@@ -240,13 +247,10 @@ People often do not know a breaker, a cable size, or whether a circuit is a ring
 | Copper resistance, 25 and 35 mm² | Not confirmed yet |
 | `temperature_factor` 1.2 | 50 °C of warming, from 20 to 70 °C, at 0.004 per °C. [IET Wiring Matters, May 2024](https://electrical.theiet.org/wiring-matters/years/2024/100-may-2024/why-are-the-values-of-maximum-earth-fault-loop-impedance-different/) gives both 70 °C as common and the 0.004 |
 | (r1 + r2) ÷ 4 for a ring | [IET Wiring Matters, March 2022](https://electrical.theiet.org/wiring-matters/years/2022/89-march-2022/resistance-readings-for-step-3-of-the-ring-final-circuit-test/), which calls it a rule of thumb |
+| Ze for TN-S and TN-C-S | [IET Wiring Matters, September 2018](https://electrical.theiet.org/wiring-matters/years/2018/72-september-2018/earth-fault-loop-impedance-revision-of-ena-engineering-recommendation-p23/). The figures come from a 1991 document that has been replaced, and network operators have no obligation to provide a particular maximum, so they are only a guess |
+| Common breaker sizes | Common practice, widely attributed to BS 7671 Appendix 15. Not checked against its text |
+| Sizes of meter tails | Common practice. No official source found |
 | The 0.1 Ω minimum, and how closely a cable size must fit | Our own choices, to avoid weak guesses |
-
-Left out for lack of support:
-
-- **Ze from the earthing type.** 0.35 Ω (TN-C-S) and 0.8 Ω (TN-S) come from a 1991 document that has been replaced. Network operators have [no obligation to provide a particular maximum](https://electrical.theiet.org/wiring-matters/years/2018/72-september-2018/earth-fault-loop-impedance-revision-of-ena-engineering-recommendation-p23/).
-- **Breaker size from the cable,** such as 20 A for a 2.5 mm² radial or 32 A for a ring. This is widely attributed to BS 7671 Appendix 15, but the text itself has not been checked. It could be added once someone with the standard confirms it.
-- **Typical sizes of meter tails.** Only forum posts were found.
 
 ## Ids
 

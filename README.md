@@ -194,7 +194,7 @@ A separate integration in this repo estimates the line-neutral resistance of you
 - Lights
 ```
 
-The overview shows calculated Zs and works out some of what is missing. Every guess is marked ≈ with its reason. The full format is in [Installation format](docs/schema.md). The card does not use this yet.
+The overview shows calculated Zs and works out some of what is missing. Every guess is marked ≈ with its reason. It is not a recommendation, and does not show what is really fitted. If values you entered do not usually go together, the overview points it out. Leave decisions about the wiring to a qualified electrician. The full format is in [Installation format](docs/schema.md). The card does not use this yet.
 
 To change sensors later, use **Reconfigure**. Changing a sensor or its direction clears the steps collected so far. The diagnostics download contains readings from your home, so do not post it publicly.
 

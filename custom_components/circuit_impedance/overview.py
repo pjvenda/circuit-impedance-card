@@ -33,6 +33,8 @@ def summary(item: Item, findings: Findings) -> str:
             )
         if breaker:
             parts.append(escape(breaker))
+    elif breaker := findings.inferred.get("breaker"):
+        parts.append(f"breaker unknown, perhaps ≈ {breaker.value:g} A")
     if item.cable:
         cable = _write_cable(item.cable)
         if isinstance(cable, dict):
@@ -59,13 +61,16 @@ def summary(item: Item, findings: Findings) -> str:
 
 
 def overview(installation: Installation) -> str:
-    """The whole tree."""
+    """The whole tree, then any discrepancies in what was entered."""
     found = infer(installation)
     depth: dict[str | None, int] = {None: -1}
-    lines = []
+    lines, discrepancies = [], []
     for item in installation.items:
         depth[item.id] = depth[item.parent] + 1
         lines.append(f"{'  ' * depth[item.id]}- {summary(item, found[item.id])}")
+        discrepancies += [f"- **{escape(item.name)}:** {d}" for d in found[item.id].discrepancies]
+    if discrepancies:
+        lines += ["", "**Discrepancies in what was entered**", "", *discrepancies]
     return "\n".join(lines)
 
 
@@ -75,6 +80,8 @@ def details(item: Item, findings: Findings) -> str:
         "live": ("Line size", "{:g} mm²"),
         "cpc": ("Earth size", "{:g} mm²"),
         "length": ("Length", "{:.0f} m"),
+        "breaker": ("Breaker", "{:g} A"),
+        "ze": ("Ze", "{:g} Ω"),
     }
     lines = [
         f"- {labels[key][0]} ≈ {labels[key][1].format(value.value)}: {value.basis}"
@@ -87,5 +94,5 @@ def details(item: Item, findings: Findings) -> str:
         lines.append(line)
         if findings.zs.guess:
             lines.append(f"- That rests on a guess: {escape(findings.zs.basis)}")
-    lines += [f"- {text}" for text in findings.notes]
+    lines += [f"- {text}" for text in (*findings.notes, *findings.discrepancies)]
     return "\n".join(lines)

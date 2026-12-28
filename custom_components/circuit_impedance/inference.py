@@ -2,8 +2,10 @@
 
 Nothing here changes the installation. Every value says how it was obtained,
 so that a guess is never shown as a fact. Where a value could be one of
-several, the choices are described instead of picking one. It gives no verdicts
-or advice. The source of each figure is under "Sources" in docs/schema.md.
+several, the choices are described instead of picking one. A guess is never
+worded as advice. Discrepancies are pointed out only between entered values,
+and what to do about them is left to a qualified electrician. The source of
+each figure is under "Sources" in docs/schema.md.
 
 Results are estimates and do not replace inspection and testing.
 No Home Assistant code belongs here.
@@ -25,6 +27,15 @@ COPPER = {
 
 # Line and earth sizes in flat twin and earth cable, from the same datasheet
 TWIN_AND_EARTH = {1: 1, 1.5: 1, 2.5: 1.5, 4: 1.5, 6: 2.5, 10: 4, 16: 6}
+
+# Breakers commonly found on household socket circuits, by line size and whether
+# it is a ring. Common practice, for guesses and comparisons only: not a limit,
+# and not checked against BS 7671.
+COMMON_BREAKER = {(2.5, False): 20, (2.5, True): 32, (4, False): 32}
+
+# Ze often quoted as the maximum for a UK supply, ohms. For guesses only:
+# suppliers do not have to keep to it. TT depends on the earth rod.
+QUOTED_ZE = {"TN-S": 0.8, "TN-C-S": 0.35}
 
 # Our own choice: smaller differences between two tests are not used, ohms
 MIN_DIFFERENCE = 0.1
@@ -68,9 +79,11 @@ class Findings:
     """Items on the way whose cable is not known. If there are any, `added`
     and `zs` leave them out, and are the least they can be unless guessed."""
     inferred: dict[str, Value] = field(default_factory=dict)
-    """length, live or cpc, when not entered."""
+    """ze, length, live, cpc or breaker, when not entered."""
     notes: list[str] = field(default_factory=list)
     """What is not known, and possibilities that cannot be decided between."""
+    discrepancies: list[str] = field(default_factory=list)
+    """Entered values that do not usually go together."""
 
 
 def might_be_ring(item: Item) -> bool:
@@ -113,6 +126,8 @@ class _Inference:
                 self._cable(item, findings)
             if self.grid:
                 self._total(item, findings)
+            if item.kind == "circuit":
+                self._breaker(item, findings)
         return self.found
 
     def _supply_impedance(self) -> Value | None:
@@ -120,10 +135,18 @@ class _Inference:
             return None
         if self.grid.ze is not None:
             return Value(self.grid.ze, Source.ENTERED)
-        self.found[self.grid.id].notes.append(
-            "Ze is not known, so only the resistance added by the cables can be shown."
+        quoted = QUOTED_ZE.get(self.grid.earthing or "")
+        if quoted is None:
+            self.found[self.grid.id].notes.append(
+                "Ze is not known, so only the resistance added by the cables can be shown."
+            )
+            return None
+        basis = (
+            f"a guess, because Ze is not known. {quoted} Ω is often quoted as the maximum "
+            f"for {self.grid.earthing}, but the real value can be lower or higher"
         )
-        return None
+        self.found[self.grid.id].inferred["ze"] = value = Value(quoted, Source.ESTIMATED, basis)
+        return value
 
     # One cable
 
@@ -136,7 +159,8 @@ class _Inference:
 
         if are_tails(self.home, item) and live is None and measured is None:
             findings.notes.append(
-                "The size of the main cables is not known. No size is assumed."
+                "The size of the main cables is not known. They are often 16 or 25 mm², "
+                "but can be as small as 10 mm², so no size is assumed."
             )
             return
         if live is None and cpc is None and cable.length and measured:
@@ -196,7 +220,7 @@ class _Inference:
         if item.latest_test:
             return item.latest_test.zs
         if item.parent is None:
-            if self.ze is None:
+            if self.ze is None or self.ze.guess:
                 return None
             tails = self.found[self.grid.id].r1_r2
             # Unknown tails add little next to MIN_DIFFERENCE
@@ -242,6 +266,9 @@ class _Inference:
         # Where a plug sits along its circuit is not known
         if self.ze is None or item.kind == "plug":
             return
+        if self.ze.guess:
+            guesses = [self.ze.basis, *guesses]
+            source = Source.ESTIMATED
         findings.zs = Value(self.ze.value + before, source, "; ".join(guesses))
 
     def _hot(self, item: Item) -> float:
@@ -251,3 +278,45 @@ class _Inference:
     def _guesses(self, item: Item) -> list[str]:
         added = self.found[item.id].added
         return [added.basis] if added and added.guess else []
+
+    # Breakers
+
+    def _breaker(self, item: Item, findings: Findings) -> None:
+        cable = item.cable or Cable()
+        entered = cable.live is not None
+        live = cable.live if entered else getattr(findings.inferred.get("live"), "value", None)
+        radial, ring = COMMON_BREAKER.get((live, False)), COMMON_BREAKER.get((live, True))
+        if radial is None or self.home.lighting(item.id):
+            return
+        rating = item.breaker.rating if item.breaker else None
+        size = f"{live:g} mm²"
+        # For 4 mm², only the radial figure is known
+        either = might_be_ring(item) and ring is not None
+        common = ring if cable.ring else radial
+        if rating is None:
+            if either:
+                findings.notes.append(
+                    f"The breaker is not known. On a {size} socket circuit, {radial} A is common "
+                    f"for a radial and {ring} A for a ring."
+                )
+            elif common and not might_be_ring(item):
+                shape = "ring" if cable.ring else "radial"
+                findings.inferred["breaker"] = Value(
+                    common, Source.ESTIMATED,
+                    f"a guess. {common} A is common on a {size} {shape} for sockets, "
+                    "but what is fitted may differ",
+                )
+        elif not entered:
+            return
+        elif either and radial < rating <= ring:
+            findings.notes.append(
+                f"Ring or radial is not entered. {rating:g} A with {size} is common for a ring, "
+                f"while {radial} A is common for a radial."
+            )
+        elif (common := ring if either else common) and rating > common:
+            shape = "circuit" if might_be_ring(item) else "ring" if cable.ring else "radial"
+            findings.discrepancies.append(
+                f"The breaker is entered as {rating:g} A and the cable as {size}. "
+                f"{common} A is common for a {size} {shape}. Check that both are entered correctly. "
+                "If they are, a qualified electrician can say whether they suit each other."
+            )

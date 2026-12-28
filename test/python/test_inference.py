@@ -56,11 +56,12 @@ class Impedance(unittest.TestCase):
         self.assertIsNone(found.zs)
         self.assertAlmostEqual(found.added.value, 1.2 * 0.48775, places=6)
 
-    def test_ze_is_never_guessed_from_the_earthing(self):
-        for earthing in ("TN-S", "TN-C-S", "TT"):
-            found = one({"grid": "Grid", "earthing": earthing}, cable="radial 2.5/1.5, 25 m")
-            self.assertIsNone(found.zs)
-            self.assertFalse(found.added.guess)
+    def test_earthing_gives_a_marked_ze(self):
+        found = one({"grid": "Grid", "earthing": "TN-S"}, cable="radial 2.5/1.5, 25 m")
+        self.assertTrue(found.zs.guess)
+        self.assertIn("a guess", found.zs.basis)
+        self.assertFalse(found.added.guess)
+        self.assertIsNone(one({"grid": "Grid", "earthing": "TT"}, cable="radial 2.5/1.5, 25 m").zs)
 
     def test_missing_cables_are_named_and_not_guessed(self):
         found = one(breaker="B20")
@@ -75,7 +76,7 @@ class Impedance(unittest.TestCase):
         for id in ("grid", "cu"):
             found = inference.infer(home)[id]
             self.assertEqual(found.inferred, {})
-            self.assertIn("No size is assumed", found.notes[0])
+            self.assertIn("so no size is assumed", found.notes[0])
 
     def test_unknown_shape_is_taken_as_a_radial_and_marked(self):
         found = one(cable="2.5/1.5, 25 m")
@@ -140,24 +141,58 @@ class Cables(unittest.TestCase):
 
     def test_nothing_is_inferred_from_a_guess(self):
         grid = {"grid": "Grid", "earthing": "TN-C-S"}
-        self.assertEqual(one(grid, cable="radial 2.5/1.5", tests=[{"zs": RADIAL}]).inferred, {})
+        self.assertEqual(one(grid, cable="radial 2.5/1.5", breaker="B20", tests=[{"zs": RADIAL}]).inferred, {})
         shed = {"board": "Shed", "cable": "6 mm², 10 m", "connected": [
             {"circuit": "Light", "cable": "radial 1.5/1", "tests": [{"zs": 0.9}]}]}
         self.assertEqual(inference.infer(house(shed))["light"].inferred, {})
 
     def test_small_differences_are_ignored(self):
         for zs in (0.40, 0.30):
-            self.assertEqual(one(cable="radial 2.5/1.5", tests=[{"zs": zs}]).inferred, {})
+            self.assertEqual(one(cable="radial 2.5/1.5", breaker="B20", tests=[{"zs": zs}]).inferred, {})
 
 
 class Breakers(unittest.TestCase):
-    def test_nothing_is_said_about_the_size(self):
-        for fields in ({"cable": "radial 2.5/1.5"}, {"cable": "radial 2.5/1.5", "breaker": "B32"}):
-            found = one(**fields)
-            self.assertEqual((found.inferred, found.notes), ({}, []))
+    def common(self, **fields):
+        return one(**fields).inferred.get("breaker")
+
+    def test_guess_from_the_cable(self):
+        self.assertEqual(self.common(cable="radial 2.5/1.5").value, 20)
+        self.assertEqual(self.common(cable="ring 2.5/1.5").value, 32)
+        self.assertEqual(self.common(cable="radial 4/1.5").value, 32)
+        self.assertEqual(self.common(cable="radial 25 m", r1_r2=0.48775).value, 20)
+        self.assertIn("what is fitted may differ", self.common(cable="ring 2.5/1.5").basis)
+        for unknown in ({"cable": "4/1.5"}, {"cable": "ring 4/1.5"}, {"cable": "radial 10/4"},
+                        {"cable": "radial 2.5/1.5", "lighting": True}):
+            self.assertIsNone(self.common(**unknown))
+
+    def test_both_are_given_when_the_shape_is_unknown(self):
+        found = one(cable="2.5/1.5")
+        self.assertNotIn("breaker", found.inferred)
+        self.assertIn("20 A is common for a radial and 32 A for a ring", found.notes[0])
 
     def test_cable_is_never_inferred_from_the_breaker(self):
         self.assertEqual(one(breaker="B32", r1_r2=0.4).inferred, {})
+
+    def test_discrepancies_between_entered_values(self):
+        for cable, breaker, common in (("radial 2.5/1.5", "B32", 20), ("ring 2.5/1.5", "B40", 32),
+                                       ("2.5/1.5", "B40", 32), ("4/1.5", "B40", 32)):
+            text = one(cable=cable, breaker=breaker).discrepancies[0]
+            self.assertIn(f"{common} A is common", text)
+            self.assertIn("qualified electrician", text)
+        for fine in ({"cable": "ring 2.5/1.5", "breaker": "B32"}, {"cable": "2.5/1.5", "breaker": "B20"},
+                     {"cable": "10/4", "breaker": "B40"}, {"cable": "radial 2.5/1.5"},
+                     {"cable": "ring 4/1.5", "breaker": "B40"}):
+            self.assertEqual(one(**fine).discrepancies, [])
+
+    def test_an_unstated_shape_is_not_a_discrepancy(self):
+        found = one(cable="2.5/1.5", breaker="B32")
+        self.assertEqual(found.discrepancies, [])
+        self.assertIn("Ring or radial is not entered", found.notes[0])
+
+    def test_a_guess_is_never_a_discrepancy(self):
+        found = one(cable="radial 25 m", r1_r2=0.48775, breaker="B32")
+        self.assertEqual(found.inferred["live"].value, 2.5)
+        self.assertEqual(found.discrepancies, [])
 
 
 class Examples(unittest.TestCase):

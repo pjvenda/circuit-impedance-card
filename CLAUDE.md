@@ -44,7 +44,7 @@ This repo is public. `README.md` documents the options and calculations; keep it
 - Add or update tests for any change to `src/model.ts` or the integration.
 - Do not change electrical constants or limits without saying so and giving the source.
 - Mark every guess as one, and never infer a cable size from a breaker.
-- Draw no conclusions and give no recommendations, in the software, the documentation or replies, unless official documentation supports them (owner, 2026-12-28). List the source in [docs/schema.md](docs/schema.md#sources). Forum posts and search summaries do not count.
+- Never lead people into decisions that belong to a qualified electrician (owner, 2026-12-28). Word guesses as guesses, not recommendations. Point out discrepancies only between entered values. Draw conclusions or recommend only what official documentation supports, and list sources in [docs/schema.md](docs/schema.md#sources). See [Wording](docs/schema.md#wording).
 - Label calculated values as estimates. The card does not replace inspection and testing.
 - Use Home Assistant theme variables for colours, and check both light and dark themes.
 - Use British English in text and documentation.

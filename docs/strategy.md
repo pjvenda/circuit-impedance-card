@@ -206,7 +206,7 @@ Open: baseline period, alert thresholds, minimum load, and whether the trend app
 7. **Inferred cable data.** Built in the integration, ahead of step 6. See [the rules](schema.md#working-out-what-is-missing).
 8. **Board card.**
 
-Before the first release, the owner checks the copper resistances and the B/C/D trip multiples in `src/model.ts` against BS 7671. The resistances up to 16 mm² match a manufacturer's datasheet, listed with the other [sources](schema.md#sources). The rest have not been verified against the published tables.
+Before the first release, the owner checks the copper resistances and the B/C/D trip multiples in `src/model.ts` against BS 7671. The resistances up to 16 mm² match a manufacturer's datasheet, listed with the other [sources](schema.md#sources). The rest have not been verified against the published tables. The same applies to the common breaker sizes in `inference.py`.
 
 ## Not planned
 

@@ -112,7 +112,11 @@ class Words(unittest.TestCase):
         ]}))
         self.assertIn("**Known** · B20 · radial 2.5/1.5, 25 m · Zs 1.39 Ω", text)
         self.assertIn("**Unsaid** · 2.5/1.5, 25 m · Zs ≈ 1.39 Ω", text)
-        self.assertIn("**Partly** · radial 2.5 mm² · ≈ 1.5 mm² earth · ≈ 25 m", text)
+        self.assertIn("**Partly** · breaker unknown, perhaps ≈ 20 A · radial 2.5 mm² · ≈ 1.5 mm² earth · ≈ 25 m", text)
+
+    def test_discrepancies_are_listed(self):
+        text = overview.overview(home({"circuit": "A", "cable": "radial 2.5/1.5", "breaker": "B32"}))
+        self.assertIn("**Discrepancies in what was entered**\n\n- **A:** The breaker is entered as 32 A", text)
 
     def test_missing_cables_give_a_least_value(self):
         text = overview.overview(home({"circuit": "A", "cable": "radial 2.5/1.5, 25 m"}))
