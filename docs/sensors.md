@@ -199,10 +199,17 @@ The integration is approved. The details below are a starting point and may chan
 - One config subentry per circuit, with a reconfigure flow. The form is built on the server, so the parent list can offer the current circuits.
 - Match `NodeConfig` field names so both sources feed the same `buildTree`.
 
-**Card config: exactly one of**
+### Card config: exactly one of
 
-- `entry: <id>`: circuits come from the integration, through a WebSocket command it provides.
-- `nodes: [...]`: manual YAML, as now. Keep this working without any sensors.
+- Neither, or `entry: <id>`: circuits come from the integration, through its WebSocket command. The id is needed only if there are several installations. **Built, 2026-12-28.**
+- `nodes: [...]`: manual YAML. Keep this working without any sensors.
+
+The command is `circuit_impedance/subscribe`, with an optional `entry`. It is in `websocket.py`.
+
+- It sends `{ entry, config }` at once and after every change. `config` is what the card would accept as YAML, plus marks for guesses and gaps, or null if nothing has been described yet.
+- It sends `{ entry, removed: true }` when the installation is removed.
+- Errors are `not_found`, and `several` when an `entry` is needed.
+- Any signed-in user can call it, because people who are not administrators also see dashboards. It includes names, notes on guesses, test results and entity names.
 
 **Entities, only where the inputs exist**
 
@@ -333,7 +340,7 @@ Then leave it running for at least 4 weeks before choosing drift thresholds in s
 
 These are reflected in the [strategy](strategy.md) and `CLAUDE.md`:
 
-- **Setting up circuits:** circuit editing moves to the integration. The card editor shrinks to choosing the installation and view, so the undocumented `ha-form` dependency may not be needed. YAML-only users have no visual circuit editor.
+- **Setting up circuits:** circuit editing is in the integration. A card editor would only choose the installation and view, so the undocumented `ha-form` dependency may not be needed. YAML-only users have no visual circuit editor.
 - **Design decisions, "must have a visual editor":** met by the integration's setup dialogs.
 - **Design decisions, "estimating from live sensors is out of scope":** still true for the card, in scope for the project.
 - **Drift monitoring:** the source of the values is settled (the integration). Thresholds and minimum load stay open.
@@ -358,8 +365,8 @@ This is the detail for the sensor work. The [strategy](strategy.md) has the orde
 3. ~~Write the estimator and its tests, with no Home Assistant code.~~ Built.
 4. **Started:** done for one incomer, circuits still to do. Run the estimator on exported history from real meters. This shows within days whether they are good enough, and the results should refine the specification before the integration is built. Home Assistant keeps full-detail history for 10 days by default; long-term statistics are hourly and no use for finding steps. **Exports are real house data. Never store them in the repo.**
 5. Integration with the incomer only: one resistance sensor. See the [specification](#step-4-specification-incomer-only). It needs one meter, so it tests the idea cheaply. Run it for a few weeks and look at the spread before choosing thresholds.
-6. Circuit subentries and per-segment resistance.
-7. Card reads from the integration, then Load and Voltage views.
+6. Per-segment resistance for circuits.
+7. ~~Card reads from the integration.~~ Built, as are the Load and Voltage views.
 8. Baseline, drift and alerts.
 9. Board card.
 

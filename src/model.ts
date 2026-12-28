@@ -85,14 +85,19 @@ export function cableLoop(cable: CableConfig, label = "cable"): number {
   return cableResistance({ ...cable, cpc }, label);
 }
 
-/** Maximum Zs in ohms at operating temperature */
+/** Maximum Zs in ohms at operating temperature. Unknown without a type or `max_zs`. */
 export function maxZs(
   protection: ProtectionConfig,
   voltage: number,
   label = "protection",
-): number {
+): number | undefined {
   if (protection.max_zs !== undefined) {
     return requirePositive(protection.max_zs, `${label}.max_zs`);
+  }
+  // A rating alone is enough for the Load view, but gives no Zs limit.
+  if (protection.type === undefined && protection.rating !== undefined) {
+    requirePositive(protection.rating, `${label}.rating`);
+    return undefined;
   }
   const multiple = protection.type && TRIP_MULTIPLE[protection.type];
   if (!multiple) {
@@ -103,7 +108,8 @@ export function maxZs(
 }
 
 function protectionLabel(p: ProtectionConfig): string {
-  return p.type && p.rating ? `${p.type}${p.rating}` : "Custom limit";
+  if (p.type && p.rating) return `${p.type}${p.rating}`;
+  return p.rating ? `${p.rating} A` : "Custom limit";
 }
 
 export function statusFor(ratio: number | undefined): Status {
@@ -131,10 +137,14 @@ function checkSensors(sensors: SensorConfig, label: string): void {
   }
 }
 
-/** Validates the config and returns the supply node with the full tree below it */
-export function buildTree(config: CardConfig): TreeNode {
+/**
+ * Validates the config and returns the supply node with the full tree below
+ * it. Only an installation from the integration may lack a Ze.
+ */
+export function buildTree(config: CardConfig, fromIntegration = false): TreeNode {
   if (!config.supply) throw new Error("supply is required");
-  const ze = requireNonNegative(config.supply.ze, "supply.ze");
+  const zeKnown = !fromIntegration || config.supply.ze !== undefined;
+  const ze = zeKnown ? requireNonNegative(config.supply.ze, "supply.ze") : 0;
   const voltage = requirePositive(
     config.supply.voltage ?? 230,
     "supply.voltage",
@@ -208,10 +218,14 @@ export function buildTree(config: CardConfig): TreeNode {
   const build = (
     node: NodeConfig,
     parent: TreeNode,
-    inherited?: ProtectionConfig,
+    inherited?: ProtectionConfig | null,
     parentLighting = false,
   ): TreeNode => {
     visited++;
+    // On the supply itself, no cable means that `ze` already includes it.
+    const isMissing =
+      node.missing ??
+      (!fromIntegration && !node.cable && node.r1_r2 === undefined && parent !== supply);
     let linkCold = 0;
     if (node.r1_r2 !== undefined) {
       linkCold = requireNonNegative(node.r1_r2, `${node.id}.r1_r2`);
@@ -222,10 +236,19 @@ export function buildTree(config: CardConfig): TreeNode {
     let linkLoop: number | undefined = 0;
     if (node.cable) linkLoop = cableLoop(node.cable, `${node.id}.cable`) * factor;
     else if (linkCold > 0) linkLoop = undefined;
+    // Voltage drop is measured from the consumer unit if its cable is not known.
+    else if ((isMissing && parent !== supply) || node.plug) linkLoop = undefined;
     const lighting = node.lighting ?? parentLighting;
     const zsHot = parent.zsHot + linkHot;
 
-    const protection = node.protection ?? inherited;
+    const guesses = node.guess
+      ? [...parent.guesses, { name: node.name ?? node.id, basis: node.guess }]
+      : parent.guesses;
+    const missing = isMissing
+      ? [...parent.missing, node.name ?? node.id]
+      : parent.missing;
+
+    const protection = node.protection === undefined ? inherited : node.protection;
     const limit = protection
       ? maxZs(protection, voltage, `${node.id}.protection`)
       : undefined;
@@ -240,6 +263,11 @@ export function buildTree(config: CardConfig): TreeNode {
         measured !== undefined
           ? measured / (limit * MEASURED_LIMIT_FACTOR)
           : zsHot / limit;
+      // A guess proves nothing, and a Zs with parts left out only that it is too high.
+      const isCertain = guesses.length === 0 && zeKnown && !node.plug;
+      if (measured === undefined && (!isCertain || (missing.length > 0 && ratio <= 1))) {
+        ratio = undefined;
+      }
     }
 
     const result: TreeNode = {
@@ -255,10 +283,14 @@ export function buildTree(config: CardConfig): TreeNode {
       zsCold: parent.zsCold + linkCold,
       zsHot,
       measured,
+      guesses,
+      isMissing,
+      missing,
+      zeKnown,
       limit,
       ratio,
       status: statusFor(ratio),
-      protectionLabel: protection && protectionLabel(protection),
+      protectionLabel: protection ? protectionLabel(protection) : undefined,
       rating: protection?.rating,
     };
     result.children = (childrenOf.get(node.id) ?? []).map((child) =>
@@ -272,10 +304,16 @@ export function buildTree(config: CardConfig): TreeNode {
         backup: _backup,
         type: _type,
         ze: _ze,
+        ze_unknown: _zeUnknown,
         ...rest
       } = source;
       visited--;
-      return { ...build(rest, result), source, dropLimit: undefined };
+      const ze_unknown = source.ze_unknown ?? (!!source.backup && source.ze === undefined);
+      return {
+        ...build(rest, result),
+        source: { ...source, ze_unknown },
+        dropLimit: undefined,
+      };
     });
     return result;
   };
@@ -289,6 +327,12 @@ export function buildTree(config: CardConfig): TreeNode {
     linkHot: 0,
     zsCold: ze,
     zsHot: ze,
+    guesses: config.supply.guess
+      ? [{ name: config.supply.name ?? "Supply", basis: config.supply.guess }]
+      : [],
+    isMissing: false,
+    missing: [],
+    zeKnown,
     status: "none",
   };
   supply.children = (childrenOf.get(undefined) ?? []).map((node) =>
@@ -308,6 +352,9 @@ export interface IslandStep {
   adds: number;
   /** Id of the node that the link just crossed belongs to */
   link?: string;
+  isGuess: boolean;
+  /** Name of the part whose impedance is not known, if this is one */
+  missing?: string;
 }
 
 /** Loop impedance at a node when a source feeds it without the grid */
@@ -317,6 +364,10 @@ export interface IslandResult {
   zs: number;
   /** From the source to the node */
   route: IslandStep[];
+  /** Some of the route rests on a guess */
+  isGuess: boolean;
+  /** Parts of the route that are not known and are left out */
+  missing: string[];
 }
 
 /**
@@ -348,13 +399,23 @@ export function islandResults(root: TreeNode): Map<string, IslandResult> {
     const down = upTo(target);
     const meet = up.find((n) => down.includes(n));
     if (!meet) return undefined;
-    const steps: IslandStep[] = [{ node: source, adds: source.source?.ze ?? 0 }];
-    for (const n of up.slice(0, up.indexOf(meet))) {
-      steps.push({ node: parents.get(n)!, adds: n.linkHot, link: n.id });
-    }
-    for (const n of down.slice(0, down.indexOf(meet)).reverse()) {
-      steps.push({ node: n, adds: n.linkHot, link: n.id });
-    }
+    const across = (link: TreeNode, node: TreeNode): IslandStep => ({
+      node,
+      adds: link.linkHot,
+      link: link.id,
+      isGuess: link.config?.guess !== undefined,
+      missing: link.isMissing ? link.name : undefined,
+    });
+    const steps: IslandStep[] = [
+      {
+        node: source,
+        adds: source.source?.ze ?? 0,
+        isGuess: false,
+        missing: source.source?.ze_unknown ? source.name : undefined,
+      },
+    ];
+    for (const n of up.slice(0, up.indexOf(meet))) steps.push(across(n, parents.get(n)!));
+    for (const n of down.slice(0, down.indexOf(meet)).reverse()) steps.push(across(n, n));
     return steps;
   };
 
@@ -369,9 +430,11 @@ export function islandResults(root: TreeNode): Map<string, IslandResult> {
       const route = covered ? routeBetween(source, target) : undefined;
       if (!route) continue;
       const zs = route.reduce((total, step) => total + step.adds, 0);
+      const isGuess = route.some((step) => step.isGuess);
+      const missing = [...new Set(route.flatMap((step) => step.missing ?? []))];
       const old = results.get(target.id);
       if (!old || target === source || (old.source !== target && zs > old.zs)) {
-        results.set(target.id, { source, zs, route });
+        results.set(target.id, { source, zs, route, isGuess, missing });
       }
     }
   }

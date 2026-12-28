@@ -1,3 +1,4 @@
+import { statusFor } from "./model";
 import type {
   CardConfig,
   EntityList,
@@ -55,7 +56,7 @@ export interface LiveNode {
 
 export interface Live {
   nodes: Map<string, LiveNode>;
-  /** True only when a sensor says so. Zero grid power is not proof. */
+  /** Only when a sensor says so, or without a grid. Zero grid power is not proof. */
   gridOff: boolean;
 }
 
@@ -71,7 +72,6 @@ const SCALE: Record<string, number> = {
   kV: 1000,
 };
 const GRID_OFF = ["off", "false", "disconnected", "off_grid", "off-grid", "island"];
-const WARN_RATIO = 0.8;
 /** Below this a circuit counts as having no voltage */
 const DEAD_VOLTS = 50;
 
@@ -136,7 +136,8 @@ export function readLive(
   const nominal = config.supply.voltage ?? 230;
   const gridState =
     config.grid_status && states[config.grid_status]?.state.toLowerCase();
-  const gridOff = !!gridState && GRID_OFF.includes(gridState);
+  const gridOff =
+    !!config.supply.off_grid || (!!gridState && GRID_OFF.includes(gridState));
   const nodes = new Map<string, LiveNode>();
 
   const backed = new Set<string>();
@@ -190,14 +191,6 @@ export function readLive(
       (values.flow === undefined ? undefined : Math.abs(values.flow) / reference);
     const ratio =
       amps !== undefined && node.rating ? amps / node.rating : undefined;
-    const status: Status =
-      ratio === undefined
-        ? "none"
-        : ratio > 1
-          ? "over"
-          : ratio > WARN_RATIO
-            ? "warn"
-            : "ok";
     const stale =
       config.stale_after !== undefined &&
       values.updated !== undefined &&
@@ -210,7 +203,7 @@ export function readLive(
       amps,
       loss: amps !== undefined && node.linkLoop ? amps ** 2 * node.linkLoop : undefined,
       ratio,
-      status,
+      status: statusFor(ratio),
       supplied,
       stale,
     };
@@ -251,7 +244,8 @@ export function readLive(
 
     const known = children.filter((c) => c.flow !== undefined);
     const below = sum(known.map((c) => c.flow!));
-    const partial = children.some((c) => c.flow === undefined || c.partial);
+    const partial =
+      !!node.config?.own_load || children.some((c) => c.flow === undefined || c.partial);
     const supplying = sources.every((s) => s.flow !== undefined)
       ? sum(sources.map((s) => s.flow!))
       : undefined;

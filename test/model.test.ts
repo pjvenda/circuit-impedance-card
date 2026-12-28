@@ -22,7 +22,7 @@ describe("resistance and limits", () => {
     ["C", 32, 0.68],
     ["D", 32, 0.34],
   ] as const)("limits %s%i to about %f ohms", (type, rating, expected) => {
-    expect(Math.abs(maxZs({ type, rating }, 230) - expected)).toBeLessThan(0.01);
+    expect(Math.abs(maxZs({ type, rating }, 230)! - expected)).toBeLessThan(0.01);
   });
   it("lets max_zs override the calculated limit", () => {
     expect(maxZs({ type: "B", rating: 32, max_zs: 1667 }, 230)).toBe(1667);

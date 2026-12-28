@@ -34,6 +34,8 @@ COMMON_BREAKER = {
 
 # For guesses only: suppliers do not have to keep to it. TT depends on the earth rod.
 QUOTED_ZE = values("ze_by_earthing")
+# For when the earthing type is not known
+MOST_ZE = values("ze_existing_supplies")["98%"]
 
 # Our own choice: smaller differences between two tests are not used, ohms
 MIN_DIFFERENCE = 0.1
@@ -133,15 +135,26 @@ class _Inference:
             return None
         if self.grid.ze is not None:
             return Value(self.grid.ze, Source.ENTERED)
-        quoted = QUOTED_ZE.get(self.grid.earthing or "")
-        if quoted is None:
+        earthing = self.grid.earthing
+        self.found[self.grid.id].notes.append(
+            "The network operator has to state the maximum Ze and the type of earthing "
+            f"in writing on a reasonable request ({cite('ze_statement')})."
+        )
+        if earthing == "TT":
             self.found[self.grid.id].notes.append(
-                "Ze is not known, so only the resistance added by the cables can be shown."
+                "Ze depends on the earth electrode here, so it is not guessed. "
+                "Only the resistance added by the cables can be shown."
             )
             return None
+        if earthing is None:
+            quoted = MOST_ZE
+            reason = f"98% of existing UK supplies up to 100 A are said to be below {quoted} Ω"
+        else:
+            quoted = QUOTED_ZE[earthing]
+            reason = f"{quoted} Ω is often quoted as the maximum for {earthing}"
         basis = (
-            f"a guess, because Ze is not known. {quoted} Ω is often quoted as the maximum "
-            f"for {self.grid.earthing}, but the real value can be lower or higher"
+            f"a guess, because Ze is not known. {reason}, "
+            "but the real value can be lower or higher"
         )
         self.found[self.grid.id].inferred["ze"] = value = Value(quoted, Source.ESTIMATED, basis)
         return value
@@ -316,6 +329,6 @@ class _Inference:
             shape = "circuit" if might_be_ring(item) else "ring" if cable.ring else "radial"
             findings.discrepancies.append(
                 f"The breaker is entered as {rating:g} A and the cable as {size}. "
-                f"{common} A is common for a {size} {shape} ({cite('common_socket_breakers')}). Check that both are entered correctly. "
+                f"{common} A is common for sockets on a {size} {shape} ({cite('common_socket_breakers')}). Check that both are entered correctly. "
                 "If they are, a qualified electrician can say whether they suit each other."
             )

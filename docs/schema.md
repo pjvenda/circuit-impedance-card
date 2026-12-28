@@ -2,7 +2,7 @@
 
 How an electrical installation is described: what is connected to what, the cables and breakers, and which Home Assistant sensors belong where. The same description is written by hand, edited in forms, imported and exported.
 
-**Status: proposal, discussed with the owner on 2026-12-28.** The integration can read, check, import, export and edit it in forms, and works out what is missing. The card cannot read it yet, and the sensors entered in it are not used yet. For the options that work today, see the [README](../README.md). All examples are made up.
+**Status: proposal, discussed with the owner on 2026-12-28.** The integration can read, check, import, export and edit it in forms, and works out what is missing. The card shows the result, including the sensors entered in it. The card's own YAML options are separate: see the [README](../README.md). All examples are made up.
 
 Agreed with the owner so far:
 
@@ -113,8 +113,8 @@ All are optional unless stated.
 | `breaker` | As `cable` | See below. Items further along use it too, until one has its own. The breaker of an item that can supply is not passed on |
 | `lighting` | `circuit`, `spur` | Uses the lower voltage drop limit. Passed on like `breaker` |
 | `tests` | `circuit`, `spur`, `board`, `gateway`, `junction` | List of `{ date, zs }`. The latest is used, and one without a date counts as the oldest. The rest are kept for comparison |
-| `ze` | Items that can supply | Impedance of the supply itself, Ω. Required on the grid before any Zs can be shown |
-| `earthing` | `grid` | `TN-S`, `TN-C-S` or `TT`. For reference only |
+| `ze` | Items that can supply | Impedance of the supply itself, Ω. If it is missing on the grid, it may be guessed: see [Working out what is missing](#working-out-what-is-missing) |
+| `earthing` | `grid` | `TN-S`, `TN-C-S` or `TT`. Used only to guess a missing `ze` |
 | `backup` | Items that can supply | Whether it keeps running without the grid. See **Gateway** |
 | `load`, `supply` | See **Kinds** | Overrides the default |
 | `notes` | All | Free text |
@@ -200,7 +200,9 @@ Sensors are kept apart from the design, because they belong to one Home Assistan
 - **Sign:** for an item that can supply, positive means supplying the house. For everything else, positive means using power.
 - **A meter at the breaker** goes on the circuit. **A smart plug** is a `plug` item on that circuit. Keeping them apart matters, because the resistance estimate needs the plug's own current. See [Impedance sensors](sensors.md).
 - **A house load meter** goes on the board it measures, such as a consumer unit behind a gateway.
-- Users of the card without the integration can put a `sensors` block inside an item. Exports leave it out unless asked.
+- In a file, sensors go in a `sensors` block inside the item. Exports leave it out unless asked.
+- **Where the grid has no `power` or `current`, or the first item no `voltage`,** the card uses the sensors chosen when the integration was added.
+- **Not used yet:** `voltage` on the grid, `update_interval` and `min_step`. The resistance estimate still uses the sensors and settings chosen when the integration was added.
 
 ```yaml
 - circuit: Kitchen radial
@@ -226,7 +228,7 @@ People often do not know a breaker, a cable size, or whether a circuit is a ring
 | Ring or radial | Never guessed, whatever the breaker or cable size | Calculated as a radial, which gives the higher Zs, and marked |
 | Breaker | Cable size and shape, on socket circuits: 20 A for a 2.5 mm² radial, 32 A for a 2.5 mm² ring or a 4 mm² radial. Shown as common, never as what is fitted or should be, and gives no Zs limit | Unknown. For 2.5 mm² that may be a ring, both are given |
 | Main cables, such as meter tails | Never guessed. Described as often 16 or 25 mm², but as small as 10 mm² | Left out of Zs, and said so |
-| `ze` | The earthing type: 0.8 Ω for TN-S, 0.35 Ω for TN-C-S | The resistance added by the cables is shown without a Zs |
+| `ze` | The earthing type: 0.8 Ω for TN-S, 0.35 Ω for TN-C-S. If the type is not known, 0.64 Ω, which most existing supplies are below | For TT, the resistance added by the cables is shown without a Zs |
 
 - A cable size is **never** worked out from the breaker, because an undersized cable is exactly the fault that would hide.
 - A tested Zs is used only if it is at least 0.1 Ω above the point before it. A smaller difference says little about the cable.
@@ -237,6 +239,7 @@ People must not be led into decisions that belong to a qualified electrician (ow
 
 - **A guess** is worded as a guess ("perhaps", "is common"), never as a recommendation or a limit.
 - **A discrepancy** is pointed out only between values the user entered, never against a guess. It states both values and what is common, and leaves the judgement to a qualified electrician.
+- A Zs or voltage drop that rests on a guess is never compared with a limit.
 - Built: an entered breaker larger than is common for the entered cable. Planned: loads seen by sensors against the breaker and cable. Comparing a load with a cable needs its current rating, which depends on how it is installed.
 
 ### Sources
@@ -325,9 +328,9 @@ The format must suit homes other than the owner's (owner, 2026-12-28). There are
 
 Anything that cannot be described is listed here as unsupported, not approximated. At present that is three-phase supplies, more than one grid connection or gateway, and sockets at known positions around a ring.
 
-## Changes from the present card options
+## How it differs from the card's own options
 
-| Now | Proposed |
+| Card options | This format |
 | --- | --- |
 | `nodes` with `parent` | Nesting under `connected` |
 | `supply` | A `grid` item |
@@ -338,12 +341,12 @@ Anything that cannot be described is listed here as unsupported, not approximate
 | Sensor options beside the others | A `sensors` block |
 | `cable: { live, cpc, length }` | The same, or the short form |
 
-- The software turns the nested form into the flat list that `src/model.ts` uses now, so the calculations stay as they are.
+- The integration turns the nested form into the flat list that `src/model.ts` uses, so the calculations are the same. The code is in `card.py`, and the card gets it through a WebSocket command: see [Impedance sensors](sensors.md#card-config-exactly-one-of).
 - The cable from the grid moves from the first board to the grid item. Zs is the same, because the path is the same.
-- Present configs need rewriting. Nothing has been released, so there is no need to support both.
+- The card keeps its own options for people without the integration.
+- `test/installations/card.json` holds what the card gets for each example and the Zs that the integration calculates. A test checks that the card gives the same.
 
 ## Open questions
 
 1. How the setup entry from step 4 becomes the grid and gateway items without losing its collected steps.
 2. Whether to support three-phase supplies later. The format is single-phase only.
-3. Whether the card reads this format in both TypeScript and Python, or the integration converts it for the card. Reading it twice needs shared test files, so that the two cannot drift apart. Those now exist.

@@ -44,7 +44,7 @@ class Impedance(unittest.TestCase):
         self.assertIsNone(found["freezer_plug"].zs)
 
     def test_without_ze_the_cables_are_still_shown(self):
-        found = one({"grid": "Grid"}, cable="2.5/1.5, 25 m", breaker="B20")
+        found = one({"grid": "Grid", "earthing": "TT"}, cable="2.5/1.5, 25 m", breaker="B20")
         self.assertIsNone(found.zs)
         self.assertAlmostEqual(found.added.value, 1.2 * 0.48775, places=6)
 
@@ -53,7 +53,16 @@ class Impedance(unittest.TestCase):
         self.assertTrue(found.zs.guess)
         self.assertIn("a guess", found.zs.basis)
         self.assertFalse(found.added.guess)
-        self.assertIsNone(one({"grid": "Grid", "earthing": "TT"}, cable="radial 2.5/1.5, 25 m").zs)
+        self.assertAlmostEqual(found.zs.value, 0.8 + 1.2 * 0.48775, places=6)
+        unknown = one({"grid": "Grid"}, cable="radial 2.5/1.5, 25 m")
+        self.assertAlmostEqual(unknown.zs.value, 0.64 + 1.2 * 0.48775, places=6)
+        self.assertTrue(unknown.zs.guess)
+        self.assertIn("98% of existing", unknown.zs.basis)
+
+    def test_the_network_operator_is_named_only_without_a_ze(self):
+        for grid, said in (({"grid": "G"}, True), ({"grid": "G", "earthing": "TT"}, True), ({"grid": "G", "ze": 0.2}, False)):
+            notes = inference.infer(house(grid=grid))["g"].notes
+            self.assertEqual(any("network operator has to state" in note for note in notes), said)
 
     def test_missing_cables_are_named_and_not_guessed(self):
         found = one(breaker="B20")

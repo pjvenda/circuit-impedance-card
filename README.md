@@ -6,7 +6,7 @@ A Home Assistant dashboard card that maps earth fault loop impedance (Zs) across
 
 ## Installation
 
-Add this repository to HACS as a custom repository with the type **Dashboard**, then install **Circuit Impedance Card**.
+There is no release yet, so HACS cannot install it. Once there is one, add this repository to HACS as a custom repository with the type **Dashboard**, then install **Circuit Impedance Card**. Until then, build it with `npm run build`, copy `dist/circuit-impedance-card.js` to `config/www/` and add `/local/circuit-impedance-card.js` as a JavaScript module under **Settings > Dashboards > Resources**.
 
 ## Example
 
@@ -30,13 +30,25 @@ nodes:
     measured: { zs: 0.86 }
 ```
 
+## Circuits from the integration
+
+If you described your home in the [Circuit Impedance integration](#circuit-impedance-integration-early-version), the card can show it without listing anything:
+
+```yaml
+type: custom:circuit-impedance-card
+title: House circuits
+```
+
+The card follows changes made there. Its only other options are `default_view`, `stale_after` and `entry`, which is needed only if there is more than one installation. The card then lists the values to choose from. Do not combine it with `nodes`.
+
 ## Reading the card
 
 - Each circle shows Zs in Ω. The arc and percentage show how much of the limit is used.
 - **M** marks a measured value, which is compared with 80% of the maximum. Values without it are estimates.
 - **!** means close to the limit and **✕** means over it.
 - Each link shows the R1+R2 it adds at operating temperature. Links get thicker as the resistance they add rises, compared with the largest in the tree. A double line is a ring final, whose cable goes out and back as two legs.
-- "no cable data" means neither `cable` nor `r1_r2` is set for that link, so what it adds or loses is unknown. For the link from the supply, set `cable` on the consumer unit, but only if your `ze` does not already include that cable.
+- **≈** marks a value that rests on a guess made by the integration, and **≥** one that leaves out a cable that is not known. Neither is compared with a limit, except that a Zs already over the limit without the missing cable is still shown as over it. Select the circle to see what was guessed and why.
+- "no cable data" means neither `cable` nor `r1_r2` is set for that link, so what it adds or loses is unknown and its Zs is not shown. If a link really adds nothing, set `r1_r2: 0`. For the link from the supply, set `cable` on the consumer unit, but only if your `ze` does not already include that cable.
 - Select a circle, or the link feeding it, for details. The links back to the supply are highlighted and labelled with their breaker and cable, by line conductor size. The details give every conductor size, and a table shows what each step adds.
 
 ### Load view
@@ -57,9 +69,12 @@ The card opens on this view when it has live sensors. Use the buttons at the top
 - The percentage is the change in voltage from the consumer unit, or from the supply if the consumer unit has a `cable`, and the arc shows how much of the drop limit is used. The limit is 3% for lighting and 5% for other circuits.
 - Links show the volts lost or gained along them, and get thicker as that rises. "+" is a rise, as happens towards solar panels or a battery that is supplying. A rise does not count against the limit.
 - Select a circuit to compare the measured and estimated voltage and see the change at each step.
+- A drop worked out from a guessed cable has no status or arc.
 - Without a `voltage` sensor at the consumer unit, the nominal voltage is assumed at the supply and a notice says so. The drops are still worked out.
 
 ## Options
+
+These are for listing circuits in the card itself.
 
 | Option | Default | Description |
 | --- | --- | --- |
@@ -85,8 +100,8 @@ The card opens on this view when it has live sensors. Use the buttons at the top
 | `parent` | `id` of the upstream node. Omit to connect directly to the supply |
 | `cable` | `live` and `cpc` in mm², `length` in metres. Set `ring: true` for a ring final and give the full loop length. `neutral` in mm² is optional and defaults to `live` |
 | `r1_r2` | R1+R2 of this link in Ω at 20 °C, used instead of `cable`. For a ring, use the value at the sockets |
-| `protection` | `type` (B, C or D) and `rating` in amps, or `max_zs` in Ω for anything else. Applies to this link and is inherited by child nodes |
-| `measured.zs` | Test result in Ω |
+| `protection` | `type` (B, C or D) and `rating` in amps, or `max_zs` in Ω for anything else. With only a `rating`, the Load view works but there is no Zs limit. Applies to this link and is inherited by child nodes |
+| `measured` | Test result: `zs` in Ω, and optionally its `date` |
 | `lighting` | Set to `true` for a lighting circuit, which has a lower voltage drop limit. Inherited by child nodes |
 | `power`, `current` | Sensor for this circuit, or a list to add up. If both are set, power gives the direction |
 | `voltage` | Voltage sensor at this point, or a list to use the lowest |
@@ -117,7 +132,7 @@ This corrects the circuit's sensor to agree with the next one upstream, normally
 | `power`, `current`, `invert` | Positive is supplying, negative is charging |
 | `voltage`, `voltage_offset` | As for nodes |
 | `cable`, `r1_r2`, `protection` | As for nodes. Protection is not inherited |
-| `ze` | Impedance of the source itself in Ω, when running without the grid. Default 0 |
+| `ze` | Impedance of the source itself in Ω, when running without the grid. If it is missing, Zs from this source is marked ≥ |
 | `backup` | What it feeds when the grid is off: `all`, or a list of node ids, each including the nodes below it. Default is nothing |
 
 ```yaml
@@ -141,7 +156,6 @@ A hybrid inverter is one source. Use a list for `power` only if its sensors add 
 - Maximum Zs = 0.95 × voltage ÷ (5, 10 or 20 × rating) for types B, C and D.
 - A measured value replaces the calculated one on that node and is compared with 80% of the maximum. It does not change the nodes below it.
 - Green is up to 80% of the applicable limit, amber is 80–100%, red is over.
-
 - If a node has a `voltage` sensor that stops reporting, its Zs is not shown. If the sensor reads below 50 V, Zs is also hidden for the nodes below it, unless they have a working sensor of their own. The links leading only to that node are dashed and show no resistance, back to the last working voltage sensor or the point where another circuit or source joins. Points along those links have no working sensor either, so their Zs is hidden too.
 - With the grid connected, Zs is worked out from the grid's `ze`.
 - While `grid_status` is off, Zs is worked out from the source with `backup` that feeds the node: its `ze`, its cable, then the circuit. If several do, the highest Zs is shown. Test results are not used, because they were taken on the grid.
@@ -157,11 +171,11 @@ The resistances, limits and factors come from free published sources, listed in 
 
 Only copper conductors are supported. Reactance is ignored, which matters mainly for conductors above 35 mm².
 
-## Supply resistance integration (early version)
+## Circuit Impedance integration (early version)
 
-A separate integration in this repo estimates the line-neutral resistance of your supply, from how far the voltage moves when loads switch. A rising value over time can mean a deteriorating connection. It has no alerts yet, and the card does not use it.
+A separate integration in this repo lets you describe your installation in forms, for the card to show. It also estimates the line-neutral resistance of your supply, from how far the voltage moves when loads switch. A rising value over time can mean a deteriorating connection. It has no alerts yet, and the card does not show it.
 
-> The result is an estimate. It is not Zs or Ze, says nothing about the earth path, and does not replace inspection and testing.
+> The resistance is an estimate. It is not Zs or Ze, says nothing about the earth path, and does not replace inspection and testing.
 
 **It needs** Home Assistant 2026.10 or later, a single-phase supply, a voltage sensor near the meter, and grid power or current that shows direction.
 
@@ -196,13 +210,13 @@ A separate integration in this repo estimates the line-neutral resistance of you
 - Lights
 ```
 
-The overview shows calculated Zs and works out some of what is missing. Every guess is marked ≈ with its reason. It is not a recommendation, and does not show what is really fitted. If values you entered do not usually go together, the overview points it out. Leave decisions about the wiring to a qualified electrician. The figures come from free published sources, listed in [Reference figures](docs/reference.md), which do not replace BS 7671. The full format is in [Installation format](docs/schema.md). The card does not use this yet.
+The overview shows calculated Zs and works out some of what is missing. Every guess is marked ≈ with its reason. It is not a recommendation, and does not show what is really fitted. If values you entered do not usually go together, the overview points it out. Leave decisions about the wiring to a qualified electrician. The figures come from free published sources, listed in [Reference figures](docs/reference.md), which do not replace BS 7671. The full format is in [Installation format](docs/schema.md). The card shows it, with every guess marked: see [Circuits from the integration](#circuits-from-the-integration).
 
 To change sensors later, use **Reconfigure**. Changing a sensor or its direction clears the steps collected so far. The diagnostics download contains readings from your home, so do not post it publicly.
 
 ## Plans
 
-See [Strategy and planned functionality](docs/strategy.md) for what is coming, including resistance alerts and setting up circuits visually. Those are not available yet.
+See [Strategy and planned functionality](docs/strategy.md) for what is coming, including resistance for each circuit, alerts and a consumer unit view. Those are not available yet.
 
 ## Development
 
@@ -216,7 +230,7 @@ Create a throwaway user, then open **Impedance dev** in the sidebar. The example
 
 The dashboard has a simulated house below the card, defined in `dev/simulator.yaml`. Switch loads on and off, change the solar output and battery mode, disconnect the grid or take a meter offline, and the card responds as it would to real sensors.
 
-Run `npm test` for the calculation tests. The integration's own tests are in `test/ha` and need Python 3.14:
+Run `npm test` for the card's tests and the integration's tests that need no Home Assistant. The rest are in `test/ha` and need Python 3.14:
 
 ```sh
 pip install -r test/ha/requirements.txt   # in a virtual environment outside the repo

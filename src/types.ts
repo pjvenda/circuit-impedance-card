@@ -33,16 +33,36 @@ export interface SensorConfig {
   invert?: boolean;
 }
 
-export interface NodeConfig extends SensorConfig {
+/** Sent by the integration with an installation, never written by hand */
+export interface WorkedOut {
+  /** Its cable is not fully known, so what it adds is unknown and not zero */
+  missing?: boolean;
+  /** What R1+R2 is based on, when that is a guess */
+  guess?: string;
+  /** Parts of `cable` that are guesses */
+  inferred?: ("live" | "cpc" | "length" | "ring")[];
+  /** The known parts of an incomplete cable, as text */
+  known?: string;
+  /** What was guessed and why, and what is not known. May contain links. */
+  notes?: string[];
+  /** Entered values that do not usually go together. May contain links. */
+  discrepancies?: string[];
+  /** A smart plug: its position is not known, so it has no Zs */
+  plug?: boolean;
+  /** Can use power itself, so the circuits below it are not all of its load */
+  own_load?: boolean;
+}
+
+export interface NodeConfig extends SensorConfig, WorkedOut {
   id: string;
   name?: string;
   parent?: string;
   cable?: CableConfig;
   /** R1+R2 of this link in ohms at 20 °C. Used instead of cable data. */
   r1_r2?: number;
-  /** Device at the supply end of this link. Inherited by child nodes. */
-  protection?: ProtectionConfig;
-  measured?: { zs?: number };
+  /** Device at the supply end of this link. Inherited by child nodes. Null inherits none. */
+  protection?: ProtectionConfig | null;
+  measured?: { zs?: number; date?: string };
   /** Lighting has a lower voltage drop limit. Inherited by child nodes. */
   lighting?: boolean;
 }
@@ -50,7 +70,7 @@ export interface NodeConfig extends SensorConfig {
 export const SOURCE_TYPES = ["solar", "battery", "generator", "other"] as const;
 
 /** Anything besides the grid that can feed the installation */
-export interface SourceConfig extends SensorConfig {
+export interface SourceConfig extends SensorConfig, WorkedOut {
   id: string;
   name?: string;
   type?: (typeof SOURCE_TYPES)[number];
@@ -59,8 +79,11 @@ export interface SourceConfig extends SensorConfig {
   cable?: CableConfig;
   r1_r2?: number;
   protection?: ProtectionConfig;
+  measured?: { zs?: number; date?: string };
   /** Impedance of the source itself, ohms, when it runs without the grid */
   ze?: number;
+  /** `ze` was not entered, so Zs from this source is too low */
+  ze_unknown?: boolean;
   /** What it feeds when the grid is off. Each node includes those below it. */
   backup?: "all" | string[];
 }
@@ -72,7 +95,8 @@ export interface CardConfig {
   type: string;
   title?: string;
   supply: {
-    ze: number;
+    /** Only the integration may leave it out */
+    ze?: number;
     /** Nominal voltage to earth */
     voltage?: number;
     name?: string;
@@ -80,6 +104,12 @@ export interface CardConfig {
     power?: EntityList;
     current?: EntityList;
     invert?: boolean;
+    /** What `ze` is based on, when that is a guess */
+    guess?: string;
+    notes?: string[];
+    discrepancies?: string[];
+    /** There is no grid connection at all */
+    off_grid?: boolean;
   };
   /** Entity that is off when the grid is disconnected */
   grid_status?: string;
@@ -90,6 +120,24 @@ export interface CardConfig {
   /** Conductor resistance multiplier from 20 °C to operating temperature */
   temperature_factor?: number;
   nodes: NodeConfig[];
+}
+
+/** What a person writes: circuits in YAML, or a reference to the integration */
+export type UserConfig = CardConfig | InstallationConfig;
+
+export interface InstallationConfig {
+  type: string;
+  title?: string;
+  /** Config entry of the integration. Not needed if there is only one. */
+  entry?: string;
+  default_view?: View;
+  stale_after?: number;
+}
+
+/** A value that Zs rests on, and why it is a guess */
+export interface Guess {
+  name: string;
+  basis: string;
 }
 
 export type Status = "ok" | "warn" | "over" | "none";
@@ -119,6 +167,14 @@ export interface TreeNode {
   /** Calculated Zs, ohms at operating temperature */
   zsHot: number;
   measured?: number;
+  /** Guesses that the calculated Zs rests on, from the supply to here */
+  guesses: Guess[];
+  /** Its own cable is not known, so what the link adds is unknown and not zero */
+  isMissing: boolean;
+  /** Items on the way whose cable is not known, which Zs leaves out */
+  missing: string[];
+  /** False without a Ze: Zs is then only what the cables add */
+  zeKnown: boolean;
   /** Maximum permitted Zs at operating temperature */
   limit?: number;
   /** Fraction of the limit used. Measured values are held to 80% of it. */

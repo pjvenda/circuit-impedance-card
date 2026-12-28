@@ -38,12 +38,12 @@ Every calculated value is an estimate. None of this replaces inspection and test
 | Live data as the main use of the card | Decided (owner, 2026-12-26) |
 | Multiple sources, two-way flow, configurable backup | **Built** (not released) |
 | Board card | Decided |
-| Installation format, with import and export | Import, export and forms **built** in the integration (not released). The card does not read it yet; see [Installation format](schema.md) |
-| Setting up circuits visually | Decided, in the integration's setup dialogs |
-| Inferred cable length and size | **Built** in the integration (not released), not in the card |
+| Installation format, with import and export | **Built** in the integration (not released), and shown by the card. See [Installation format](schema.md) |
+| Setting up circuits visually | **Built** in the integration's setup dialogs (not released) |
+| Inferred cable length and size | **Built** in the integration (not released). The card shows the results, marked as guesses |
 | Resistance estimator | **Built** (not released, tried on one incomer) |
 | Resistance monitoring in this repo | Decided |
-| Companion integration | Supply resistance **built** (not released). Circuits, baseline and alerts decided, not built |
+| Companion integration | Supply resistance and describing circuits **built** (not released). Resistance for each circuit, baseline and alerts decided, not built |
 | Correcting a voltage probe by hand (`voltage_offset`) | **Built** (not released) |
 | Suggested calibration of voltage probes | Requested. Needs a probe marked as reliable; idle readings are enough to start with |
 | Drift alerts | Required; design open |
@@ -64,7 +64,8 @@ Impedance, Load and Voltage show the same tree in one pane, switched with a sele
 - A node and the link feeding it select the same thing, because each link feeds exactly one node.
 - Selecting a node outlines the links back to the supply, not the nodes, and the details panel shows what each step adds. The other views should do the same.
 - Neutral lines use `--secondary-text-color`, because `--disabled-color` is too faint in dark themes.
-- Links that add nothing are drawn at the minimum width. A link without cable data says so and never shows zero.
+- Links that add nothing are drawn at the minimum width. A link without cable data says so and never shows zero. Its node shows no Zs, and the nodes below it show "≥" without a status, unless they are already over the limit.
+- A Zs that rests on a guess is marked "≈" and is not compared with a limit. The details panel lists each guess, why it was made and its source.
 
 - If a node's voltage sensor fails, its Zs is not shown (owner decision, 2026-12-26). A missing reading affects that node only. No voltage also affects the nodes below it.
 - The links leading only to that node lose their R1+R2 too and are drawn dashed. They end at the last working voltage sensor or where something else joins, so links shared with healthy circuits stay. Points along those links lose their Zs as well, because they have no working sensor of their own (owner decision, 2026-12-26).
@@ -164,7 +165,7 @@ A consumer unit schematic with one row per circuit, showing Zs, current, drop an
 
 Users must be able to set up circuits, sensors, and optional cable length and conductor size (CSA) without writing YAML. YAML keeps working.
 
-- **In the integration:** circuits are set up in Home Assistant's own dialogs. The card editor only chooses the installation and view.
+- **In the integration:** circuits are set up in Home Assistant's own dialogs. The card shows the installation without further setup. An editor to choose the installation and view is not built yet.
 - **YAML-only users** have no visual circuit editor. If one is wanted later, it could go in the card editor: `getConfigElement` returns a small Lit element that wraps Home Assistant's `ha-form` and fires `config-changed`, with no new dependencies.
   - The circuit list uses the object selector with `fields` and `multiple: true`. Sensors use the entity selector, filtered by device class.
   - The simpler `getConfigForm` is static, so it cannot offer the current circuits as a `parent` list.
@@ -201,7 +202,7 @@ Open: baseline period, alert thresholds, minimum load, and whether the trend app
 2. **Live data.** Built: the simulator, sources, live sensors, the selector and the Load and Voltage views.
 3. **Resistance estimator:** Python with tests and no Home Assistant code. Built, with a command to run it on exported history. The first trial on real meters gave a steady result for the incomer. No circuit has had enough large steps yet. See [Trial on exported history](sensors.md#trial-on-exported-history).
 4. **Integration,** starting with the incomer only. Built to its [specification](sensors.md#step-4-specification-incomer-only). Next, run it on real meters for at least 4 weeks before choosing thresholds. Step 5 can go ahead meanwhile.
-5. **Circuit setup** in the integration. The forms, import and export are built. Next, the card reads the installation from the integration.
+5. **Circuit setup** in the integration. Built: the forms, import and export, and the card shows the installation from the integration.
 6. **Per-circuit resistance, baseline, drift and alerts,** with thresholds chosen from the real spread.
 7. **Inferred cable data.** Built in the integration, ahead of step 6. See [the rules](schema.md#working-out-what-is-missing).
 8. **Board card.**

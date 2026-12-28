@@ -50,6 +50,7 @@ class Library(unittest.TestCase):
     def test_the_integration_uses_the_same_figures(self):
         self.assertEqual(set(inference.COPPER), set(installation.SIZES))
         self.assertEqual(inference.COMMON_BREAKER, {(2.5, False): 20, (2.5, True): 32, (4, False): 32})
+        self.assertEqual(reference.values("ze_tn_c_s")["TN-C-S"], reference.values("ze_by_earthing")["TN-C-S"])
         self.assertLessEqual(set(reference.values("ze_by_earthing")), set(installation.EARTHING))
         warming = reference.values("warming")
         self.assertAlmostEqual(1 + warming["per_degree"] * (warming["operating"] - 20), warming["factor"])

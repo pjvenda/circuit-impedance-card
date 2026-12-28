@@ -28,6 +28,20 @@
       "type": "professional_body",
       "url": "https://electrical.theiet.org/wiring-matters/years/2018/72-september-2018/earth-fault-loop-impedance-revision-of-ena-engineering-recommendation-p23/"
     },
+    "niceic_2026_a4": {
+      "publisher": "NICEIC",
+      "title": "Understanding BS 7671:2018 + Amendment 4:2026",
+      "year": 2026,
+      "type": "trade_body",
+      "url": "https://niceic.com/amendment-four/"
+    },
+    "esqcr_2002": {
+      "publisher": "ESQCR",
+      "title": "Electricity Safety, Quality and Continuity Regulations 2002, regulation 28",
+      "year": 2002,
+      "type": "legislation",
+      "url": "https://www.legislation.gov.uk/uksi/2002/2665/regulation/28"
+    },
     "iet_2020_drop": {
       "publisher": "IET",
       "title": "Wiring Matters 81, Amps per pound",
@@ -145,7 +159,22 @@
       "status": "published",
       "values": {"90%": 0.34, "98%": 0.64},
       "sources": ["iet_2018_ze"],
-      "note": "From ENA ER P23/2:2018, which replaced the figures by earthing type. Not used by the code yet."
+      "note": "From ENA ER P23/2:2018, which gives one set of figures for every type of earthing. The 98% figure is the guess when the type of earthing is not known."
+    },
+    "ze_tn_c_s": {
+      "title": "The 1991 figure for TN-C-S, which can still be used",
+      "unit": "Ω",
+      "status": "published",
+      "values": {"TN-C-S": 0.35},
+      "sources": ["niceic_2026_a4", "iet_2018_ze"],
+      "note": "NICEIC says so in its answers on Amendment 4, about PNB supplies. It is not guaranteed for any one supply."
+    },
+    "ze_statement": {
+      "title": "Whether the network operator has to state the maximum Ze in writing",
+      "status": "published",
+      "values": {"on request": "yes"},
+      "sources": ["esqcr_2002"],
+      "note": "To anyone who can show a reasonable cause. The statement also covers the type of earthing, the highest fault current, and the type and rating of the operator's fuse."
     },
     "trip_multiple": {
       "title": "Highest instantaneous trip current of a BS EN 60898-1 breaker, as a multiple of its rating",

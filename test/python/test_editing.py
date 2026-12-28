@@ -125,8 +125,15 @@ class Words(unittest.TestCase):
         found = overview.infer(now)["a"]
         self.assertIn("[NAPIT, 2006](https://", overview.details(now.item("a"), found))
 
+    def test_each_ze_guess_names_its_own_source(self):
+        for earthing, source in (("TN-S", "IET, 2018"), ("TN-C-S", "NICEIC, 2026"), (None, "IET, 2018")):
+            now = read({"board": "Main", "connected": [{"grid": "Grid", "earthing": earthing}]})
+            text = overview.explain(overview.infer(now)["grid"])[0]
+            self.assertIn(f"Source: [{source}]", text)
+
     def test_missing_cables_give_a_least_value(self):
-        text = overview.overview(home({"circuit": "A", "cable": "radial 2.5/1.5, 25 m"}))
+        text = overview.overview(read({"board": "Main", "connected": [
+            {"grid": "Grid", "earthing": "TT"}, {"circuit": "A", "cable": "radial 2.5/1.5, 25 m"}]}))
         self.assertIn("cables add at least 0.59 Ω", text)
 
     def test_a_guess_is_never_called_the_least(self):

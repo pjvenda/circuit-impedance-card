@@ -23,15 +23,17 @@ This repo is public. `README.md` documents the options and calculations; keep it
 - `src/model.ts`: validation and all electrical calculations. No rendering.
 - `src/live.ts`: load, flow direction and routes from live sensors. No rendering.
 - `src/voltage.ts`: voltage and drop at each node, measured or estimated. No rendering.
+- `src/installation.ts`: follows an installation in the integration, through its WebSocket command. No rendering.
 - `src/layout.ts`: tree layout, left to right, one row per leaf, and the rounded link routes.
 - `src/circuit-impedance-card.ts`: Lit element, SVG rendering and details panel.
 - `src/types.ts`: config and tree types.
 - `custom_components/circuit_impedance/estimator.py`: line-neutral resistance from load steps. No Home Assistant imports.
 - `custom_components/circuit_impedance/collector.py`: feeds live readings to the estimator, stores its steps and works out the status. The other files there are the setup dialogs, sensors and diagnostics. It covers the supply only so far.
 - `custom_components/circuit_impedance/installation.py`: reads, checks and writes the format in `docs/schema.md`. No Home Assistant imports. `editing.py` (import, connect, remove), `inference.py` (works out what is missing) and `overview.py` (describes it in words) build on it, also without Home Assistant.
+- `custom_components/circuit_impedance/card.py`: turns an installation into the config the card draws, with guesses marked. No Home Assistant imports. `websocket.py` sends it.
 - `custom_components/circuit_impedance/reference.json`: published figures with their sources, read through `reference.py`. Add or change figures there, then run `python3 dev/reference.py` to update `docs/reference.md`. A test keeps the constants in `src/model.ts` the same. BS 7671 itself has not been available, so use these until the owner has a copy.
 - `custom_components/circuit_impedance/options_flow.py`: the forms, import and export.
-- `test/installations/`: made-up examples of different homes, with the results every reader must give. Never add a real one.
+- `test/installations/`: made-up examples of different homes, with the results every reader must give. Never add a real one. After changing one, or `card.py` or `inference.py`, run `python3 dev/card_examples.py` to update `card.json`, which keeps the card and the integration in agreement.
 - `dev/trial.py`: runs the estimator on exported history. Never put exports in the repo.
 - Lit with TypeScript, bundled by Vite. Reactive properties use `static properties` with `declare`, not decorators.
 - Invalid config throws from `setConfig`, so Home Assistant shows the message in an error card.
@@ -72,7 +74,7 @@ This repo is public. `README.md` documents the options and calculations; keep it
 Read these before starting any feature, and update them in the same change when something is decided or built:
 
 - [docs/strategy.md](docs/strategy.md): purpose, principles, planned functionality with status, and order of work. This is the only place for the plan.
-- [docs/schema.md](docs/schema.md): proposed format for describing an installation, for the forms, import and export, and the rules for guesses. Built in the integration. The card does not read it yet. It would replace the card's present options.
+- [docs/schema.md](docs/schema.md): format for describing an installation, for the forms, import and export, and the rules for guesses. Built in the integration, which converts it for the card. The card keeps its own options for use without the integration.
 - [docs/sensors.md](docs/sensors.md): deriving resistance from live readings, expected accuracy, estimator and the companion integration.
 - [docs/mockups/](docs/mockups/README.md): proposed views, using made-up data.
 
@@ -88,7 +90,7 @@ Monitoring resistance over time and alerting when it drifts is a core purpose, b
 
 ## Status
 
-v0.1.0, not yet released. The Impedance, Load and Voltage views are built, with sources and live sensors. The integration estimates the supply resistance. It does not ship the card yet.
+v0.1.0, not yet released. The Impedance, Load and Voltage views are built, with sources and live sensors. The integration estimates the supply resistance and describes the installation, which the card shows. It does not ship the card yet.
 
 ## Next
 

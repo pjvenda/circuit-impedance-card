@@ -3,7 +3,7 @@
   "name": "Circuit Impedance",
   "codeowners": ["@pjvenda"],
   "config_flow": true,
-  "dependencies": [],
+  "dependencies": ["websocket_api"],
   "documentation": "https://github.com/pjvenda/circuit-impedance-card",
   "integration_type": "service",
   "iot_class": "calculated",

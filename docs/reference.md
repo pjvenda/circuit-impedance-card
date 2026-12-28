@@ -101,7 +101,27 @@ From ENA ER P23/1:1991, which has been replaced. The TN-C-S figure was quoted fo
 | 90% | 0.34 |
 | 98% | 0.64 |
 
-From ENA ER P23/2:2018, which replaced the figures by earthing type. Not used by the code yet.
+From ENA ER P23/2:2018, which gives one set of figures for every type of earthing. The 98% figure is the guess when the type of earthing is not known.
+
+## The 1991 figure for TN-C-S, which can still be used
+
+`ze_tn_c_s` · **Published** · [NICEIC, 2026](https://niceic.com/amendment-four/) and [IET, 2018](https://electrical.theiet.org/wiring-matters/years/2018/72-september-2018/earth-fault-loop-impedance-revision-of-ena-engineering-recommendation-p23/)
+
+| | Value (Ω) |
+| --- | --- |
+| TN-C-S | 0.35 |
+
+NICEIC says so in its answers on Amendment 4, about PNB supplies. It is not guaranteed for any one supply.
+
+## Whether the network operator has to state the maximum Ze in writing
+
+`ze_statement` · **Published** · [ESQCR, 2002](https://www.legislation.gov.uk/uksi/2002/2665/regulation/28)
+
+| | Value |
+| --- | --- |
+| on request | yes |
+
+To anyone who can show a reasonable cause. The statement also covers the type of earthing, the highest fault current, and the type and rating of the operator's fuse.
 
 ## Highest instantaneous trip current of a BS EN 60898-1 breaker, as a multiple of its rating
 
@@ -163,6 +183,8 @@ The guide says that 16 mm² tails with a 100 A fuse could be adequate under cond
 - Prysmian: [6181Y datasheet](https://datasheet.prysmian.com/pdf/datasheet/en-GB/312407/GB00_6181Y)
 - Doncaster Cables: [H6242Y datasheet](https://www.expertelectrical.co.uk/media/catalog/product/h/6/h624-y_data_sheet.pdf)
 - IET: [Wiring Matters 72, Earth fault loop impedance: revision of ENA Engineering Recommendation P23](https://electrical.theiet.org/wiring-matters/years/2018/72-september-2018/earth-fault-loop-impedance-revision-of-ena-engineering-recommendation-p23/), 2018
+- NICEIC: [Understanding BS 7671:2018 + Amendment 4:2026](https://niceic.com/amendment-four/), 2026
+- ESQCR: [Electricity Safety, Quality and Continuity Regulations 2002, regulation 28](https://www.legislation.gov.uk/uksi/2002/2665/regulation/28), 2002
 - IET: [Wiring Matters 81, Amps per pound](https://electrical.theiet.org/media/2466/wiring-matters-issue-81-july-2020.pdf), 2020
 - IET: [Wiring Matters 89, Resistance readings for step 3 of the ring final circuit test](https://electrical.theiet.org/wiring-matters/years/2022/89-march-2022/resistance-readings-for-step-3-of-the-ring-final-circuit-test/), 2022
 - IET: [Wiring Matters 96, How voltage drop can affect EV charging point open PEN detection devices](https://electrical.theiet.org/wiring-matters/years/2023/96-july-2023/how-voltage-drop-can-affect-ev-charging-point-open-pen-detection-devices/), 2023

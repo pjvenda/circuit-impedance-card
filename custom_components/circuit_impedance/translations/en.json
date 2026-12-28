@@ -89,7 +89,7 @@
     "step": {
       "init": {
         "title": "Your installation",
-        "description": "Describe your boards, circuits and supplies. Enter only what you know. The card does not use this yet.",
+        "description": "Describe your boards, circuits and supplies. Enter only what you know. The card shows it.",
         "menu_options": {
           "start": "Start with a consumer unit and grid",
           "overview": "Overview",
@@ -169,8 +169,8 @@
               "load": "Can use power"
             },
             "data_description": {
-              "ze": "Impedance of the supply itself. For the grid, from a test or your supplier.",
-              "earthing": "If Ze is empty, this gives a guess for TN-S and TN-C-S, marked ≈."
+              "ze": "Impedance of the supply itself. For the grid, from a test or your network operator.",
+              "earthing": "If Ze is empty, this improves the guess, which is marked ≈. For TT it is not guessed."
             }
           },
           "test": {
@@ -183,7 +183,7 @@
           },
           "sensors": {
             "name": "Sensors",
-            "description": "Saved for later. Nothing uses these yet.",
+            "description": "Shown on the card. The resistance estimate uses the sensors chosen when the integration was added.",
             "data": {
               "power": "Power",
               "current": "Current",

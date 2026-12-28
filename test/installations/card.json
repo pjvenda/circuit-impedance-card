@@ -1,0 +1,875 @@
+{
+ "gateway": {
+  "config": {
+   "temperature_factor": 1.2,
+   "supply": {
+    "voltage": 230,
+    "name": "Grid",
+    "ze": 0.35,
+    "power": "sensor.grid_power"
+   },
+   "nodes": [
+    {
+     "id": "backup_gateway",
+     "name": "Backup gateway",
+     "voltage": "sensor.gateway_voltage",
+     "cable": {
+      "live": 25,
+      "cpc": 16,
+      "length": 3
+     },
+     "protection": null
+    },
+    {
+     "id": "consumer_unit",
+     "name": "Consumer unit",
+     "parent": "backup_gateway",
+     "cable": {
+      "live": 25,
+      "cpc": 16,
+      "length": 5
+     },
+     "protection": null
+    },
+    {
+     "id": "ground_floor_sockets",
+     "name": "Ground floor sockets",
+     "parent": "consumer_unit",
+     "cable": {
+      "live": 2.5,
+      "cpc": 1.5,
+      "length": 60,
+      "ring": true
+     },
+     "protection": {
+      "type": "B",
+      "rating": 32
+     },
+     "own_load": true
+    },
+    {
+     "id": "utility_room",
+     "name": "Utility room",
+     "parent": "ground_floor_sockets",
+     "cable": {
+      "live": 2.5,
+      "cpc": 1.5,
+      "length": 12
+     },
+     "own_load": true
+    },
+    {
+     "id": "freezer_plug",
+     "name": "Freezer plug",
+     "parent": "ground_floor_sockets",
+     "power": "sensor.freezer_power",
+     "voltage": "sensor.freezer_voltage",
+     "plug": true
+    },
+    {
+     "id": "kitchen_radial",
+     "name": "Kitchen radial",
+     "parent": "consumer_unit",
+     "cable": {
+      "live": 2.5,
+      "cpc": 1.5,
+      "length": 25
+     },
+     "inferred": [
+      "ring"
+     ],
+     "guess": "taken as a radial, because nobody has said. A ring would be a quarter of this",
+     "protection": {
+      "type": "B",
+      "rating": 20
+     },
+     "own_load": true,
+     "measured": {
+      "zs": 0.86,
+      "date": "2026-05-01"
+     }
+    },
+    {
+     "id": "lights",
+     "name": "Lights",
+     "parent": "consumer_unit",
+     "cable": {
+      "live": 1.5,
+      "cpc": 1,
+      "length": 35
+     },
+     "inferred": [
+      "ring"
+     ],
+     "guess": "taken as a radial, because nobody has said. A ring would be a quarter of this",
+     "protection": {
+      "type": "B",
+      "rating": 6
+     },
+     "lighting": true,
+     "own_load": true
+    }
+   ],
+   "sources": [
+    {
+     "id": "roof_panels",
+     "name": "Roof panels",
+     "type": "solar",
+     "connects_to": "backup_gateway",
+     "power": "sensor.solar_power",
+     "cable": {
+      "live": 6,
+      "cpc": 2.5,
+      "length": 12
+     },
+     "protection": {
+      "type": "B",
+      "rating": 32
+     }
+    },
+    {
+     "id": "battery",
+     "name": "Battery",
+     "type": "battery",
+     "connects_to": "backup_gateway",
+     "power": "sensor.battery_power",
+     "cable": {
+      "live": 6,
+      "cpc": 2.5,
+      "length": 8
+     },
+     "protection": {
+      "type": "B",
+      "rating": 32
+     },
+     "backup": "all",
+     "ze": 0.05
+    }
+   ],
+   "grid_status": "binary_sensor.grid_connected"
+  },
+  "zs": {
+   "backup_gateway": {
+    "value": 0.3567572,
+    "guess": false,
+    "missing": 0
+   },
+   "roof_panels": {
+    "value": 0.5078132,
+    "guess": false,
+    "missing": 0
+   },
+   "battery": {
+    "value": 0.4574612,
+    "guess": false,
+    "missing": 0
+   },
+   "consumer_unit": {
+    "value": 0.3680192,
+    "guess": false,
+    "missing": 0
+   },
+   "ground_floor_sockets": {
+    "value": 0.7191992,
+    "guess": false,
+    "missing": 0
+   },
+   "utility_room": {
+    "value": 1.0001432,
+    "guess": false,
+    "missing": 0
+   },
+   "kitchen_radial": {
+    "value": 0.9533192,
+    "guess": true,
+    "missing": 0
+   },
+   "lights": {
+    "value": 1.6364192,
+    "guess": true,
+    "missing": 0
+   }
+  }
+ },
+ "names-only": {
+  "config": {
+   "temperature_factor": 1.2,
+   "supply": {
+    "voltage": 230,
+    "name": "Grid",
+    "ze": 0.64,
+    "guess": "a guess, because Ze is not known. 98% of existing UK supplies up to 100 A are said to be below 0.64 Ω, but the real value can be lower or higher",
+    "notes": [
+     "Ze ≈ 0.64 Ω: a guess, because Ze is not known. 98% of existing UK supplies up to 100 A are said to be below 0.64 Ω, but the real value can be lower or higher. Source: [IET, 2018](https://electrical.theiet.org/wiring-matters/years/2018/72-september-2018/earth-fault-loop-impedance-revision-of-ena-engineering-recommendation-p23/)",
+     "The network operator has to state the maximum Ze and the type of earthing in writing on a reasonable request ([ESQCR, 2002](https://www.legislation.gov.uk/uksi/2002/2665/regulation/28)).",
+     "The size of the main cables is not known. They are often 16 or 25 mm², but can be as small as 10 mm², so no size is assumed. [Electrical Safety First](https://www.electricalsafetyfirst.org.uk/media/k2bf2kbh/best_practice-guide-1_issue-52.pdf) and [Electrical Safety First](https://www.electricalsafetyfirst.org.uk/resources-for-electricians/wiring-regulations-help/) mention the first two."
+    ]
+   },
+   "nodes": [
+    {
+     "id": "consumer_unit",
+     "name": "Consumer unit",
+     "missing": true,
+     "protection": null
+    },
+    {
+     "id": "sockets",
+     "name": "Sockets",
+     "parent": "consumer_unit",
+     "missing": true,
+     "protection": null,
+     "own_load": true
+    },
+    {
+     "id": "cooker",
+     "name": "Cooker",
+     "parent": "consumer_unit",
+     "missing": true,
+     "protection": null,
+     "own_load": true
+    },
+    {
+     "id": "lights",
+     "name": "Lights",
+     "parent": "consumer_unit",
+     "missing": true,
+     "protection": null,
+     "own_load": true
+    }
+   ],
+   "sources": []
+  },
+  "zs": {
+   "consumer_unit": {
+    "value": 0.64,
+    "guess": true,
+    "missing": 1
+   },
+   "sockets": {
+    "value": 0.64,
+    "guess": true,
+    "missing": 2
+   },
+   "cooker": {
+    "value": 0.64,
+    "guess": true,
+    "missing": 2
+   },
+   "lights": {
+    "value": 0.64,
+    "guess": true,
+    "missing": 2
+   }
+  }
+ },
+ "nested-boards": {
+  "config": {
+   "temperature_factor": 1.2,
+   "supply": {
+    "voltage": 240,
+    "name": "Grid",
+    "ze": 12
+   },
+   "nodes": [
+    {
+     "id": "farmhouse",
+     "name": "Farmhouse",
+     "cable": {
+      "live": 25,
+      "cpc": 16,
+      "length": 6
+     },
+     "protection": null
+    },
+    {
+     "id": "workshop",
+     "name": "Workshop",
+     "parent": "farmhouse",
+     "cable": {
+      "live": 16,
+      "cpc": 16,
+      "length": 35
+     },
+     "protection": {
+      "type": "C",
+      "rating": 50
+     }
+    },
+    {
+     "id": "lathe",
+     "name": "Lathe",
+     "parent": "workshop",
+     "cable": {
+      "live": 2.5,
+      "cpc": 2.5,
+      "length": 7
+     },
+     "inferred": [
+      "ring"
+     ],
+     "guess": "taken as a radial, because nobody has said. A ring would be a quarter of this",
+     "protection": {
+      "type": "D",
+      "rating": 16
+     },
+     "own_load": true
+    },
+    {
+     "id": "stables",
+     "name": "Stables",
+     "parent": "workshop",
+     "cable": {
+      "live": 6,
+      "cpc": 6,
+      "length": 40
+     },
+     "protection": {
+      "type": "B",
+      "rating": 32
+     }
+    },
+    {
+     "id": "stable_lights",
+     "name": "Stable lights",
+     "parent": "stables",
+     "cable": {
+      "live": 1.5,
+      "cpc": 1.5,
+      "length": 20
+     },
+     "inferred": [
+      "ring"
+     ],
+     "guess": "taken as a radial, because nobody has said. A ring would be a quarter of this",
+     "protection": {
+      "type": "B",
+      "rating": 6
+     },
+     "lighting": true,
+     "own_load": true
+    }
+   ],
+   "sources": [
+    {
+     "id": "workshop_roof",
+     "name": "Workshop roof",
+     "type": "solar",
+     "connects_to": "workshop",
+     "cable": {
+      "live": 4,
+      "cpc": 4,
+      "length": 9
+     },
+     "protection": {
+      "type": "B",
+      "rating": 20
+     }
+    }
+   ]
+  },
+  "zs": {
+   "farmhouse": {
+    "value": 12.0135144,
+    "guess": false,
+    "missing": 0
+   },
+   "workshop": {
+    "value": 12.1101144,
+    "guess": false,
+    "missing": 0
+   },
+   "workshop_roof": {
+    "value": 12.2096904,
+    "guess": false,
+    "missing": 0
+   },
+   "lathe": {
+    "value": 12.2346024,
+    "guess": true,
+    "missing": 0
+   },
+   "stables": {
+    "value": 12.4057944,
+    "guess": false,
+    "missing": 0
+   },
+   "stable_lights": {
+    "value": 12.9865944,
+    "guess": true,
+    "missing": 0
+   }
+  }
+ },
+ "off-grid": {
+  "config": {
+   "temperature_factor": 1.2,
+   "supply": {
+    "voltage": 230,
+    "name": "No grid",
+    "off_grid": true
+   },
+   "nodes": [
+    {
+     "id": "cabin",
+     "name": "Cabin",
+     "protection": null
+    },
+    {
+     "id": "everything",
+     "name": "Everything",
+     "parent": "cabin",
+     "cable": {
+      "live": 2.5,
+      "cpc": 1.5,
+      "length": 9
+     },
+     "inferred": [
+      "ring"
+     ],
+     "guess": "taken as a radial, because nobody has said. A ring would be a quarter of this",
+     "protection": {
+      "type": "B",
+      "rating": 16
+     },
+     "own_load": true
+    }
+   ],
+   "sources": [
+    {
+     "id": "battery",
+     "name": "Battery",
+     "type": "battery",
+     "connects_to": "cabin",
+     "cable": {
+      "live": 10,
+      "cpc": 10,
+      "length": 2
+     },
+     "backup": "all",
+     "ze": 0.1
+    },
+    {
+     "id": "generator",
+     "name": "Generator",
+     "type": "generator",
+     "connects_to": "cabin",
+     "cable": {
+      "live": 6,
+      "cpc": 6,
+      "length": 15
+     },
+     "protection": {
+      "type": "C",
+      "rating": 32
+     },
+     "backup": "all",
+     "ze": 0.4
+    },
+    {
+     "id": "panels",
+     "name": "Panels",
+     "type": "solar",
+     "connects_to": "cabin",
+     "cable": {
+      "live": 4,
+      "cpc": 4,
+      "length": 10
+     }
+    }
+   ]
+  },
+  "zs": {}
+ },
+ "partial-backup": {
+  "config": {
+   "temperature_factor": 1.2,
+   "supply": {
+    "voltage": 230,
+    "name": "Grid",
+    "ze": 0.2
+   },
+   "nodes": [
+    {
+     "id": "main_board",
+     "name": "Main board",
+     "cable": {
+      "live": 25,
+      "cpc": 16,
+      "length": 2
+     },
+     "protection": null
+    },
+    {
+     "id": "car_charger",
+     "name": "Car charger",
+     "parent": "main_board",
+     "cable": {
+      "live": 10,
+      "cpc": 4,
+      "length": 18
+     },
+     "inferred": [
+      "ring"
+     ],
+     "guess": "taken as a radial, because nobody has said. A ring would be a quarter of this",
+     "protection": {
+      "type": "B",
+      "rating": 40
+     },
+     "own_load": true
+    },
+    {
+     "id": "backup_gateway",
+     "name": "Backup gateway",
+     "parent": "main_board",
+     "cable": {
+      "live": 16,
+      "cpc": 10,
+      "length": 4
+     },
+     "protection": {
+      "rating": 63,
+      "max_zs": 0.8
+     }
+    },
+    {
+     "id": "backed_up_circuits",
+     "name": "Backed-up circuits",
+     "parent": "backup_gateway",
+     "cable": {
+      "live": 16,
+      "cpc": 10,
+      "length": 1
+     }
+    },
+    {
+     "id": "lights",
+     "name": "Lights",
+     "parent": "backed_up_circuits",
+     "cable": {
+      "live": 1.5,
+      "cpc": 1,
+      "length": 40
+     },
+     "inferred": [
+      "ring"
+     ],
+     "guess": "taken as a radial, because nobody has said. A ring would be a quarter of this",
+     "protection": {
+      "type": "B",
+      "rating": 6
+     },
+     "lighting": true,
+     "own_load": true
+    },
+    {
+     "id": "fridge_and_freezer",
+     "name": "Fridge and freezer",
+     "parent": "backed_up_circuits",
+     "cable": {
+      "live": 2.5,
+      "cpc": 1.5,
+      "length": 14
+     },
+     "inferred": [
+      "ring"
+     ],
+     "guess": "taken as a radial, because nobody has said. A ring would be a quarter of this",
+     "protection": {
+      "type": "B",
+      "rating": 16
+     },
+     "own_load": true
+    }
+   ],
+   "sources": [
+    {
+     "id": "battery",
+     "name": "Battery",
+     "type": "battery",
+     "connects_to": "backup_gateway",
+     "cable": {
+      "live": 4,
+      "cpc": 2.5,
+      "length": 3
+     },
+     "protection": {
+      "type": "B",
+      "rating": 25
+     },
+     "backup": [
+      "backup_gateway"
+     ],
+     "ze_unknown": true
+    }
+   ]
+  },
+  "zs": {
+   "main_board": {
+    "value": 0.2045048,
+    "guess": false,
+    "missing": 0
+   },
+   "car_charger": {
+    "value": 0.3436088,
+    "guess": true,
+    "missing": 0
+   },
+   "backup_gateway": {
+    "value": 0.2188088,
+    "guess": false,
+    "missing": 0
+   },
+   "battery": {
+    "value": 0.2620808,
+    "guess": false,
+    "missing": 0
+   },
+   "backed_up_circuits": {
+    "value": 0.2223848,
+    "guess": false,
+    "missing": 0
+   },
+   "lights": {
+    "value": 1.6719848,
+    "guess": true,
+    "missing": 0
+   },
+   "fridge_and_freezer": {
+    "value": 0.5501528,
+    "guess": true,
+    "missing": 0
+   }
+  }
+ },
+ "split-tails": {
+  "config": {
+   "temperature_factor": 1.2,
+   "supply": {
+    "voltage": 230,
+    "name": "Grid",
+    "ze": 0.35
+   },
+   "nodes": [
+    {
+     "id": "meter_tails",
+     "name": "Meter tails",
+     "cable": {
+      "live": 25,
+      "cpc": 16,
+      "length": 1
+     },
+     "protection": null
+    },
+    {
+     "id": "house",
+     "name": "House",
+     "parent": "meter_tails",
+     "cable": {
+      "live": 25,
+      "cpc": 16,
+      "length": 2
+     },
+     "protection": null
+    },
+    {
+     "id": "sockets",
+     "name": "Sockets",
+     "parent": "house",
+     "cable": {
+      "live": 2.5,
+      "cpc": 1.5,
+      "length": 48,
+      "ring": true
+     },
+     "protection": {
+      "type": "B",
+      "rating": 32
+     },
+     "own_load": true
+    },
+    {
+     "id": "annexe",
+     "name": "Annexe",
+     "parent": "meter_tails",
+     "cable": {
+      "live": 16,
+      "cpc": 10,
+      "length": 22,
+      "neutral": 16
+     },
+     "protection": null
+    },
+    {
+     "id": "sockets_2",
+     "name": "Sockets",
+     "parent": "annexe",
+     "cable": {
+      "live": 2.5,
+      "cpc": 1.5,
+      "length": 16
+     },
+     "inferred": [
+      "ring"
+     ],
+     "guess": "taken as a radial, because nobody has said. A ring would be a quarter of this",
+     "protection": {
+      "type": "B",
+      "rating": 20
+     },
+     "own_load": true
+    }
+   ],
+   "sources": []
+  },
+  "zs": {
+   "meter_tails": {
+    "value": 0.3522524,
+    "guess": false,
+    "missing": 0
+   },
+   "house": {
+    "value": 0.3567572,
+    "guess": false,
+    "missing": 0
+   },
+   "sockets": {
+    "value": 0.6377012,
+    "guess": false,
+    "missing": 0
+   },
+   "annexe": {
+    "value": 0.4309244,
+    "guess": false,
+    "missing": 0
+   },
+   "sockets_2": {
+    "value": 0.8055164,
+    "guess": true,
+    "missing": 0
+   }
+  }
+ },
+ "unusual": {
+  "config": {
+   "temperature_factor": 1.2,
+   "supply": {
+    "voltage": 230,
+    "name": "Grid",
+    "ze": 0.3,
+    "notes": [
+     "The size of the main cables is not known. They are often 16 or 25 mm², but can be as small as 10 mm², so no size is assumed. [Electrical Safety First](https://www.electricalsafetyfirst.org.uk/media/k2bf2kbh/best_practice-guide-1_issue-52.pdf) and [Electrical Safety First](https://www.electricalsafetyfirst.org.uk/resources-for-electricians/wiring-regulations-help/) mention the first two."
+    ]
+   },
+   "nodes": [
+    {
+     "id": "board_main",
+     "name": "Board: main",
+     "missing": true,
+     "protection": null
+    },
+    {
+     "id": "cafe_ring",
+     "name": "Café ring",
+     "parent": "board_main",
+     "known": "ring 2.5/1.5",
+     "missing": true,
+     "protection": {
+      "type": "B",
+      "rating": 32
+     },
+     "own_load": true
+    },
+    {
+     "id": "joint_box",
+     "name": "Joint box",
+     "parent": "cafe_ring",
+     "known": "6 m",
+     "missing": true
+    },
+    {
+     "id": "7",
+     "name": "7",
+     "parent": "joint_box",
+     "r1_r2": 0.12,
+     "own_load": true
+    },
+    {
+     "id": "immersion_heater",
+     "name": "Immersion heater",
+     "parent": "board_main",
+     "cable": {
+      "live": 2.5,
+      "cpc": 1.5,
+      "length": 11
+     },
+     "inferred": [
+      "cpc",
+      "ring"
+     ],
+     "guess": "the earth size in 2.5 mm² twin and earth, if that is the cable; taken as a radial, because nobody has said. A ring would be a quarter of this",
+     "protection": {
+      "rating": 15
+     },
+     "own_load": true,
+     "notes": [
+      "Earth size ≈ 1.5 mm²: the earth size in 2.5 mm² twin and earth, if that is the cable. Source: [Prysmian](https://datasheet.prysmian.com/pdf/datasheet/en-GB/312416/GB00_6242Y) and [Doncaster Cables](https://www.expertelectrical.co.uk/media/catalog/product/h/6/h624-y_data_sheet.pdf)"
+     ]
+    }
+   ],
+   "sources": [
+    {
+     "id": "car_charger",
+     "name": "Car charger",
+     "type": "other",
+     "connects_to": "board_main",
+     "cable": {
+      "live": 10,
+      "cpc": 4,
+      "length": 15
+     },
+     "inferred": [
+      "ring"
+     ],
+     "guess": "taken as a radial, because nobody has said. A ring would be a quarter of this",
+     "protection": {
+      "type": "B",
+      "rating": 40
+     }
+    }
+   ]
+  },
+  "zs": {
+   "board_main": {
+    "value": 0.3,
+    "guess": false,
+    "missing": 1
+   },
+   "car_charger": {
+    "value": 0.41592,
+    "guess": true,
+    "missing": 1
+   },
+   "cafe_ring": {
+    "value": 0.3,
+    "guess": false,
+    "missing": 2
+   },
+   "joint_box": {
+    "value": 0.3,
+    "guess": false,
+    "missing": 3
+   },
+   "7": {
+    "value": 0.444,
+    "guess": false,
+    "missing": 3
+   },
+   "immersion_heater": {
+    "value": 0.557532,
+    "guess": true,
+    "missing": 1
+   }
+  }
+ }
+}

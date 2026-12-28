@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from .inference import Findings, Value, infer
+from .inference import MOST_ZE, QUOTED_ZE, Findings, Value, infer
 from .installation import Installation, Item, _write_breaker, _write_cable
 from .reference import LIST_URL, cite
 
@@ -50,6 +50,11 @@ def summary(item: Item, findings: Findings) -> str:
         parts.append(f"≈ {cpc.value:g} mm² earth")
     if length:
         parts.append(f"≈ {length.value:.0f} m")
+    if item.kind == "grid":
+        if item.ze is not None:
+            parts.append(f"Ze {item.ze:g} Ω")
+        elif ze := findings.inferred.get("ze"):
+            parts.append(f"Ze ≈ {ze.value:g} Ω")
     if item.parent and item.kind != "plug" and findings.r1_r2 is None:
         parts.append("cable resistance unknown")
     elif findings.zs and item.kind != "grid":
@@ -79,8 +84,8 @@ def overview(installation: Installation) -> str:
     return "\n".join(lines)
 
 
-def details(item: Item, findings: Findings) -> str:
-    """Everything worked out about one item, and why."""
+def explain(findings: Findings) -> list[str]:
+    """What was guessed about one item and why, then what is not known."""
     topics = {
         "live": "twin_and_earth",
         "cpc": "twin_and_earth",
@@ -88,6 +93,11 @@ def details(item: Item, findings: Findings) -> str:
         "breaker": "common_socket_breakers",
         "ze": "ze_by_earthing",
     }
+
+    def topic_of(key: str, value: Value) -> str:
+        special = {MOST_ZE: "ze_existing_supplies", QUOTED_ZE["TN-C-S"]: "ze_tn_c_s"}
+        return special.get(value.value, topics[key]) if key == "ze" else topics[key]
+
     labels = {
         "live": ("Line size", "{:g} mm²"),
         "cpc": ("Earth size", "{:g} mm²"),
@@ -95,10 +105,15 @@ def details(item: Item, findings: Findings) -> str:
         "breaker": ("Breaker", "{:g} A"),
         "ze": ("Ze", "{:g} Ω"),
     }
-    lines = [
-        f"- {labels[key][0]} ≈ {labels[key][1].format(value.value)}: {value.basis}. Source: {cite(topics[key])}"
+    return [
+        f"{labels[key][0]} ≈ {labels[key][1].format(value.value)}: {value.basis}. Source: {cite(topic_of(key, value))}"
         for key, value in findings.inferred.items()
-    ]
+    ] + findings.notes
+
+
+def details(item: Item, findings: Findings) -> str:
+    """Everything worked out about one item, and why."""
+    lines = [f"- {text}" for text in explain(findings)]
     if findings.zs and item.kind != "grid":
         line = f"- Calculated Zs: {_ohms(findings.zs, bool(findings.missing))}"
         if findings.missing:
@@ -106,5 +121,5 @@ def details(item: Item, findings: Findings) -> str:
         lines.append(line)
         if findings.zs.guess:
             lines.append(f"- That rests on a guess: {escape(findings.zs.basis)}")
-    lines += [f"- {text}" for text in (*findings.notes, *findings.discrepancies)]
+    lines += [f"- {text}" for text in findings.discrepancies]
     return "\n".join(lines)

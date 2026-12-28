@@ -1,8 +1,8 @@
 # Mockups
 
-Design proposals, not implemented. All circuits, loads and voltage readings are made up, and the circuits match `dev/dashboard.yaml`. Each view has a light and a dark version. The dots move when an SVG is opened in a browser.
+Design proposals, kept for reference. The Impedance, Load and Voltage views have since been built, with differences. The Board view has not. All circuits, loads and voltage readings are made up, and the circuits match `dev/dashboard.yaml`. Each view has a light and a dark version. The dots move when an SVG is opened in a browser.
 
-Zs values come from `src/model.ts`. Current and voltage drop are rough illustrations that are not yet in the model.
+Zs values come from `src/model.ts`. Current and voltage drop are rough illustrations.
 
 ## Decision (2026-12-26)
 
@@ -16,7 +16,7 @@ Zs values come from `src/model.ts`. Current and voltage drop are rough illustrat
 
 ![Impedance view](impedance-light.svg)
 
-Round nodes show Zs, and the arc shows the share of the limit used. Links show the R1+R2 each one adds, with width following line conductor size. A ring final is drawn as a double line. Needs no sensors. [Dark](impedance-dark.svg).
+Round nodes show Zs, and the arc shows the share of the limit used. Links show the R1+R2 each one adds, with width following line conductor size. In the built view, width follows the R1+R2 instead. A ring final is drawn as a double line. Needs no sensors. [Dark](impedance-dark.svg).
 
 ### Load
 
@@ -52,7 +52,7 @@ Not taken: `vis-network` (a new runtime dependency for a tree the card can alrea
 
 See the [strategy](../strategy.md).
 
-## Assumptions to confirm before building
+## Assumptions made for the mockups
 
 - **Drop limits** of 3% for lighting and 5% for other circuits, from BS 7671 Appendix 4. Not checked against the publication. Lighting circuits are marked with `lighting: true`.
 - **Drop calculation:** neutral the same size as line, ring load lumped at the midpoint, the same 1.2 temperature factor as Zs, and no drop between the supply and the consumer unit.
