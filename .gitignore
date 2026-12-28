@@ -2,3 +2,7 @@ node_modules/
 config/
 dist/*
 !dist/.gitkeep
+__pycache__/
+# History exports are real house data
+*.csv
+*.csv.gz

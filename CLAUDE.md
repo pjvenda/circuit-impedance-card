@@ -13,7 +13,7 @@ This repo is public. `README.md` documents the options and calculations; keep it
 - `dist/` is mounted into the container, so a rebuild plus a page reload shows the change. `dev/loader.js` avoids the browser cache, because Home Assistant lets browsers keep `/local` files for 31 days.
 - After changing `compose.yaml` or `dev/configuration.yaml`, run `docker compose up -d --force-recreate`.
 - `dev/simulator.yaml` is a simulated house for the test dashboard: loads, solar, battery mode, grid connection and an offline meter. Keep its sums balanced: house = grid + battery + solar.
-- `npm test` runs the calculation and link route tests. `npm run build` type-checks and bundles.
+- `npm test` runs the card's calculation and link route tests, then the Python tests in `test/python` (Python 3.11 or later, no packages needed). `npm run build` type-checks and bundles.
 - `npm run build` fails while `npm run dev` is running, because Vite allows one build at a time. Do not stop the watcher. Check with `npx tsc --noEmit && npx vite build --bypass-lock --outDir <folder outside the repo>`.
 
 ## Code
@@ -24,6 +24,8 @@ This repo is public. `README.md` documents the options and calculations; keep it
 - `src/layout.ts`: tree layout, left to right, one row per leaf, and the rounded link routes.
 - `src/circuit-impedance-card.ts`: Lit element, SVG rendering and details panel.
 - `src/types.ts`: config and tree types.
+- `custom_components/circuit_impedance/estimator.py`: line-neutral resistance from load steps. No Home Assistant imports. There is no integration around it yet.
+- `dev/trial.py`: runs the estimator on exported history. Never put exports in the repo.
 - Lit with TypeScript, bundled by Vite. Reactive properties use `static properties` with `declare`, not decorators.
 - Invalid config throws from `setConfig`, so Home Assistant shows the message in an error card.
 
@@ -33,7 +35,7 @@ This repo is public. `README.md` documents the options and calculations; keep it
 - Never commit real house data. `dev/dashboard.yaml` contains made-up circuits only. Real circuits belong in a dashboard created in the Home Assistant UI, which is stored in the ignored `config/` directory.
 - Commit only with a `users.noreply.github.com` address. Check `git config user.email` before committing.
 - Run `npm test` and `npm run build` before committing. Show the diff and wait for approval before committing or pushing.
-- Add or update tests for any change to `src/model.ts`.
+- Add or update tests for any change to `src/model.ts` or `estimator.py`.
 - Do not change electrical constants or limits without saying so and giving the source.
 - Label calculated values as estimates. The card does not replace inspection and testing.
 - Use Home Assistant theme variables for colours, and check both light and dark themes.

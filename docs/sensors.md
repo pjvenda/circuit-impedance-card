@@ -8,7 +8,7 @@ These notes cover how to derive resistance from live voltage and current, and wh
 
 | Point | Status |
 | --- | --- |
-| Voltage change ÷ current change gives a usable source resistance | Worked through by hand with the owner. Not coded |
+| Voltage change ÷ current change gives a usable source resistance | Worked through by hand with the owner. Coded in `estimator.py` and tested on synthetic data and tried on one real incomer |
 | Creating and maintaining sensors is part of the project's own setup, not left to the user | **Owner decision, 2026-12-26** |
 | Do that in a companion integration that also ships the card | **Approved by the owner, 2026-12-26.** The specification may still be refined |
 | Using the plug's own current for circuits | Proposal, from reasoning and arithmetic. Not tested on real meters |
@@ -130,7 +130,31 @@ Synthetic test, 1,000 trials per case, showing the range that holds 90% of the m
 - A joint adding 0.05 Ω to a circuit looks detectable from tens of good steps. A joint adding 0.02 Ω at the incomer needs large steps and many of them.
 - The median did about as well as current-weighted and least-squares fits, which supports using it.
 - With enough steps, temperature becomes the larger problem: 30 °C adds about 0.044 Ω to 0.37 Ω, close to the size of that joint.
-- Pairing error was not simulated and is the main unknown. Many meters report voltage and current separately, or only after a set change.
+- Pairing error was not simulated in this table and is the main unknown. The estimator's tests cover late, slow and separately polled readings, but not how real meters behave. Many meters report voltage and current separately, or only after a set change.
+
+## Trial on exported history
+
+`dev/trial.py` runs the estimator on a CSV from Home Assistant.
+
+1. In Home Assistant, open **History**, choose the sensors and a period within the last 10 days, then **Download data**. Older data may be hourly averages, which are no use here.
+2. Keep the file outside the repo. The command refuses files inside it, and `.gitignore` excludes `*.csv`.
+3. Run it for a circuit, using the plug's own current or power:
+
+       python3 dev/trial.py ~/history.csv \
+         --current sensor.plug_power:W --voltage sensor.plug_voltage \
+         --upstream sensor.incomer_voltage --report-within 10
+
+4. For the incomer, leave out `--upstream`, use signed grid current with import positive, and add each battery or inverter:
+
+       python3 dev/trial.py ~/history.csv \
+         --current sensor.grid_power:W --voltage sensor.incomer_voltage \
+         --source sensor.battery_power:W --source sensor.solar_power:W \
+         --grid binary_sensor.grid_status --report-within 10
+
+- Units are `A`, `mA`, `W` or `kW`. A minus sign reverses the direction, such as `:-W`.
+- History leaves out repeated values, so a silent voltage sensor looks the same as a slow one. `--report-within` says how long a sensor can take to report a change, up to 30 seconds. Without it, many steps are rejected as `not_aligned`. Set it from how the meter really behaves: too low a value pairs old voltages with new currents, and the resistance comes out too small.
+- Where voltage arrives late, raise `--guard` to at least the delay. Cloud-polled sensors can take 30 seconds. Too short a guard makes the resistance come out too small. Compare a few values: the result should stop changing.
+- The output shows how often each sensor reports, its smallest change, accepted and rejected steps, and the median for each day. The spread between days is what the drift thresholds should be based on.
 
 ## Where sensors should be created
 
@@ -188,7 +212,7 @@ The integration is approved. The details below are a starting point and may chan
 | `binary_sensor.<circuit>_resistance_high` | Problem state for automations |
 | Diagnostic: accepted steps, last accepted step, rejected steps by reason | Shows whether the estimate can be trusted |
 
-**Estimator, first version**
+**Estimator, first version** (steps 1 to 4 are built in `custom_components/circuit_impedance/estimator.py`; its `Settings` are starting values)
 
 1. Detect a step: the plug's current (or grid import, at the incomer) changes by more than a set minimum, then settles.
 2. Pair voltage and current from just before and just after. If either voltage reading is missing or dead, discard the step and report the resistance as unknown, not the last value. Reject the pair if the readings are stale or not aligned.
@@ -227,8 +251,8 @@ This is the detail for the sensor work. The [strategy](strategy.md) has the orde
 
 1. ~~Owner approves or rejects the integration.~~ Approved 2026-12-26.
 2. Finish the static Impedance view. This does not depend on the integration, so it can go ahead in parallel with steps 3 and 4.
-3. Write the estimator and its tests, with no Home Assistant code.
-4. Run the estimator on exported history from real meters. This shows within days whether they are good enough, and the results should refine the specification before the integration is built. Home Assistant keeps full-detail history for 10 days by default; long-term statistics are hourly and no use for finding steps. **Exports are real house data. Never store them in the repo.**
+3. ~~Write the estimator and its tests, with no Home Assistant code.~~ Built.
+4. **Started:** done for one incomer, circuits still to do. Run the estimator on exported history from real meters. This shows within days whether they are good enough, and the results should refine the specification before the integration is built. Home Assistant keeps full-detail history for 10 days by default; long-term statistics are hourly and no use for finding steps. **Exports are real house data. Never store them in the repo.**
 5. Integration with the incomer only: one resistance sensor. It needs one meter, so it tests the idea cheaply. Run it for a few weeks and look at the spread before choosing thresholds.
 6. Circuit subentries and per-segment resistance.
 7. Card reads from the integration, then Load and Voltage views.

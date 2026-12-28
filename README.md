@@ -165,13 +165,15 @@ See [Strategy and planned functionality](docs/strategy.md) for what is coming, i
 npm start   # starts Home Assistant on port 8123 and rebuilds the card on change
 ```
 
-This needs Node.js and Docker. It also resumes work after a restart. The separate steps are `npm install`, `docker compose up -d` and `npm run dev`.
+This needs Node.js and Docker. The tests also need Python 3.11 or later. It also resumes work after a restart. The separate steps are `npm install`, `docker compose up -d` and `npm run dev`.
 
 Create a throwaway user, then open **Impedance dev** in the sidebar. The example lives in `dev/dashboard.yaml`. Reload the page after each rebuild. After changing `compose.yaml` or `dev/configuration.yaml`, run `docker compose up -d --force-recreate`.
 
 The dashboard has a simulated house below the card, defined in `dev/simulator.yaml`. Switch loads on and off, change the solar output and battery mode, disconnect the grid or take a meter offline, and the card responds as it would to real sensors.
 
 Run `npm test` for the calculation tests.
+
+The resistance estimator for the planned integration can be tried on history exported from Home Assistant. See [Trial on exported history](docs/sensors.md#trial-on-exported-history).
 
 ## Releasing
 

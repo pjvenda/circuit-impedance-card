@@ -1,0 +1,262 @@
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).parents[2]
+# Loaded on its own, so that it cannot come to depend on Home Assistant
+sys.path[:0] = [str(ROOT / "custom_components/circuit_impedance"), str(Path(__file__).parent)]
+
+from estimator import Estimator, Reject, Settings  # noqa: E402
+from house import Trace, feed, rng, sample, switching, wander  # noqa: E402
+
+SUPPLY, CIRCUIT = 0.10, 0.37
+
+
+def circuit(seed=1, count=60, r=lambda t: CIRCUIT, offset=0.0, other=None, load=None,
+            volts=None, amps=None, settings=None, **options):
+    """A plug on a circuit. `other` is a load halfway along the same cable."""
+    random = rng(seed)
+    if load is None:
+        load, end = switching(random, count, 2.5, 13)
+    else:
+        load, end = load
+    other = other or Trace()
+    supply = wander(random, end)
+    incomer = lambda t: supply(t) - SUPPLY * (load(t) + other(t))
+    plug = lambda t: incomer(t) - r(t) * (load(t) + other(t) / 2) + offset
+    volts, amps = volts or {}, amps or {}
+    signals = {
+        "current": sample(random, load, end, **{"resolution": 0.01, **amps}),
+        "voltage": sample(random, plug, end, **volts),
+        "upstream": sample(random, incomer, end, **volts),
+    }
+    if options.get("breaker"):
+        signals["breaker"] = sample(random, lambda t: load(t) + other(t), end, resolution=0.01)
+    estimator = Estimator(settings, upstream=True, **options)
+    return estimator, feed(estimator, **signals)
+
+
+class Circuit(unittest.TestCase):
+    def test_finds_the_resistance(self):
+        _, result = circuit()
+        self.assertAlmostEqual(result.resistance, CIRCUIT, delta=0.01)
+        self.assertTrue(result.proportional)
+        self.assertEqual(result.steps, 60)
+
+    def test_coarse_voltage(self):
+        _, result = circuit(count=100, volts={"resolution": 1.0})
+        self.assertAlmostEqual(result.resistance, CIRCUIT, delta=0.03)
+
+    def test_noisy_readings(self):
+        _, result = circuit(volts={"noise": 0.3}, amps={"noise": 0.05})
+        self.assertAlmostEqual(result.resistance, CIRCUIT, delta=0.02)
+
+    def test_probe_offset_cancels_out(self):
+        self.assertAlmostEqual(circuit(offset=-3)[1].resistance, circuit()[1].resistance, places=6)
+
+    def test_late_voltage(self):
+        _, result = circuit(volts={"delay": 4.0})
+        self.assertAlmostEqual(result.resistance, CIRCUIT, delta=0.02)
+
+    def test_slow_separate_polling(self):
+        _, result = circuit(volts={"period": 15.0}, amps={"period": 10.0})
+        self.assertAlmostEqual(result.resistance, CIRCUIT, delta=0.03)
+
+    def test_polling_too_slow_to_pair_is_reported(self):
+        _, result = circuit(volts={"period": 300.0})
+        self.assertIsNone(result.resistance)
+        self.assertGreater(result.rejected[Reject.NOT_ALIGNED], 30)
+
+    def test_voltage_reported_only_on_change(self):
+        _, result = circuit(volts={"on_change": True}, settings=Settings(report_within=5))
+        self.assertAlmostEqual(result.resistance, CIRCUIT, delta=0.01)
+        self.assertEqual(result.steps, 60)
+
+    def test_slow_rise(self):
+        random = rng(3)
+        load = switching(random, 400, 4, 13)
+        rising = lambda t: CIRCUIT + 0.10 * t / load[1]
+        estimator, result = circuit(load=load, r=rising)
+        first = sorted(s.resistance for s in estimator.steps)
+        self.assertGreater(result.resistance, CIRCUIT + 0.07)
+        self.assertLess(result.resistance, CIRCUIT + 0.10)
+        self.assertEqual(len(first), 100)
+
+    def test_power_instead_of_current(self):
+        random = rng()
+        load, end = switching(random, 60, 2.5, 13)
+        incomer = lambda t: 240 - SUPPLY * load(t)
+        plug = lambda t: incomer(t) - CIRCUIT * load(t)
+        estimator = Estimator(upstream=True, watts=["current"])
+        result = feed(
+            estimator,
+            current=sample(random, lambda t: plug(t) * load(t), end, resolution=1),
+            voltage=sample(random, plug, end),
+            upstream=sample(random, incomer, end),
+        )
+        self.assertAlmostEqual(result.resistance, CIRCUIT, delta=0.01)
+
+
+class OtherLoads(unittest.TestCase):
+    def test_load_elsewhere_on_the_circuit_is_ignored(self):
+        other, _ = switching(rng(7), 60, 5, 10, gap=97)
+        _, result = circuit(count=100, other=other)
+        self.assertAlmostEqual(result.resistance, CIRCUIT, delta=0.03)
+
+    def test_loads_switching_together_need_a_breaker_meter(self):
+        random = rng(5)
+        load = switching(random, 60, 3, 10)
+        together = Trace()
+        for time, value in zip(load[0].times[1:], load[0].values[1:]):
+            together.set(time, value)
+        _, without = circuit(load=load, other=together)
+        _, checked = circuit(load=load, other=together, breaker=True)
+        self.assertGreater(without.resistance, CIRCUIT * 1.3)
+        self.assertIsNone(checked.resistance)
+        self.assertEqual(checked.rejected[Reject.BREAKER_MISMATCH], 60)
+
+    def test_breaker_meter_accepts_clean_steps(self):
+        _, result = circuit(breaker=True)
+        self.assertEqual(result.steps, 60)
+
+    def test_disagreement_between_small_and_large_steps_is_flagged(self):
+        # A second load of fixed size switches with the plug every time
+        load = switching(rng(5), 90, 3, 13)
+        fixed = Trace()
+        for time, value in zip(load[0].times[1:], load[0].values[1:]):
+            fixed.set(time, 8.0 if value else 0.0)
+        _, result = circuit(load=load, other=fixed)
+        self.assertIs(result.proportional, False)
+
+
+def incomer(seed=1, count=100, sigma=0.3, low=10, high=40, battery=None, load=None,
+            volts=None, supply=None, grid=None, use_sources=True):
+    random = rng(seed)
+    load, end = load or switching(random, count, low, high)
+    supply = supply or wander(random, end, sigma)
+    battery = battery or Trace()
+    current = lambda t: load(t) - battery(t)
+    options = {"sources": ["battery"]} if use_sources else {}
+    signals = {
+        "current": sample(random, current, end, resolution=0.01),
+        "voltage": sample(random, lambda t: supply(t) - SUPPLY * current(t), end, **(volts or {})),
+    }
+    if use_sources:
+        signals["battery"] = sample(random, battery, end, resolution=0.01)
+    if grid:
+        signals["grid"] = sample(random, grid, end, resolution=1)
+        options["grid"] = True
+    return feed(Estimator(**options), **signals)
+
+
+class Incomer(unittest.TestCase):
+    def test_finds_the_resistance(self):
+        self.assertAlmostEqual(incomer().resistance, SUPPLY, delta=0.01)
+
+    def test_neighbours_step_does_not_move_the_median(self):
+        random = rng(2)
+        load, end = switching(random, 100, 10, 40)
+        supply = Trace(240.0)
+        for i, time in enumerate(load.times[1:]):
+            if i % 10 == 0:
+                supply.set(time + 1, 240 + random.choice([-3, 3]))
+        result = incomer(load=(load, end), supply=supply)
+        self.assertAlmostEqual(result.resistance, SUPPLY, delta=0.01)
+
+    def test_export_uses_the_same_formula(self):
+        battery, end = switching(rng(4), 100, 10, 20)
+        result = incomer(load=(Trace(2.0), end), battery=battery)
+        self.assertAlmostEqual(result.resistance, SUPPLY, delta=0.015)
+
+    def test_battery_answering_part_way_is_rejected(self):
+        load, end = switching(rng(6), 60, 20, 40)
+        battery = Trace()
+        for time, value in zip(load.times[1:], load.values[1:]):
+            battery.set(time + 4, value / 2)
+        result = incomer(load=(load, end), battery=battery)
+        self.assertEqual(result.steps, 0)
+        self.assertEqual(result.rejected[Reject.SOURCE_CHANGED], 60)
+
+    def test_battery_covering_the_load_leaves_no_steps(self):
+        load, end = switching(rng(6), 60, 20, 40)
+        battery = Trace()
+        for time, value in zip(load.times[1:], load.values[1:]):
+            battery.set(time + 4, value)
+        result = incomer(load=(load, end), battery=battery)
+        self.assertIsNone(result.resistance)
+        self.assertEqual(result.steps, 0)
+
+    def test_ramp_is_not_a_step(self):
+        ramp = Trace()
+        for i in range(60):
+            ramp.set(100 + i * 2, i * 0.6)
+        result = incomer(load=(ramp, 400), sigma=0)
+        self.assertEqual(result.steps, 0)
+
+    def test_grid_off(self):
+        result = incomer(grid=Trace(0))
+        self.assertEqual(result.steps, 0)
+        self.assertEqual(result.rejected[Reject.GRID_OFF], 100)
+
+    def test_noise_does_not_push_small_steps_upwards(self):
+        # Steps so small that noise makes some of them negative. Dropping
+        # those would give a result well above the true value.
+        results = [incomer(seed=s, low=3, high=6, sigma=0.5) for s in range(20)]
+        found = [r.resistance for r in results if r.resistance is not None]
+        self.assertEqual(len(found), 20)
+        self.assertAlmostEqual(sum(found) / len(found), SUPPLY, delta=0.01)
+
+    def test_change_too_small_for_the_meter_is_not_reported(self):
+        # About 0.45 V on a meter that shows whole volts
+        for seed in range(20):
+            with self.subTest(seed=seed):
+                result = incomer(seed=seed, low=3, high=6, volts={"resolution": 1.0})
+                self.assertIsNone(result.resistance)
+                self.assertTrue(result.too_coarse)
+
+
+class Gaps(unittest.TestCase):
+    def test_unknown_until_there_are_enough_steps(self):
+        _, result = circuit(count=19)
+        self.assertEqual(result.steps, 19)
+        self.assertIsNone(result.resistance)
+
+    def test_missing_or_dead_voltage_makes_the_result_unknown(self):
+        for value in (None, float("nan"), 0.0):
+            with self.subTest(value=value):
+                estimator, result = circuit()
+                self.assertIsNotNone(result.resistance)
+                estimator.add("upstream", 1e6, value)
+                self.assertIsNone(estimator.estimate().resistance)
+                estimator.add("upstream", 1e6 + 5, 240.0)
+                self.assertIsNotNone(estimator.estimate().resistance)
+
+    def test_dropout_during_a_step(self):
+        estimator = Estimator()
+        for t in range(0, 200, 2):
+            estimator.add("current", t, 10.0 if t >= 100 else 0.0)
+            estimator.add("voltage", t, None if t == 110 else 240.0)
+        self.assertEqual(estimator.estimate().rejected, {Reject.MISSING: 1})
+
+    def test_small_steps_are_counted(self):
+        estimator = Estimator()
+        for t in range(0, 200, 2):
+            estimator.add("current", t, 1.0 if t >= 100 else 0.0)
+            estimator.add("voltage", t, 240.0)
+        self.assertEqual(estimator.estimate().rejected, {Reject.TOO_SMALL: 1})
+
+    def test_invalid_use(self):
+        estimator = Estimator()
+        estimator.add("current", 10, 1.0)
+        with self.assertRaises(ValueError):
+            estimator.add("current", 9, 1.0)
+        with self.assertRaises(ValueError):
+            estimator.add("upstream", 11, 240.0)
+        with self.assertRaises(ValueError):
+            Estimator(watts=["voltage"])
+        with self.assertRaises(ValueError):
+            Settings(report_within=60)
+
+
+if __name__ == "__main__":
+    unittest.main()

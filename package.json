@@ -9,7 +9,7 @@
     "start": "sh dev/start.sh",
     "dev": "vite build --watch",
     "build": "tsc --noEmit && vite build",
-    "test": "vitest run"
+    "test": "vitest run && python3 -m unittest discover -s test/python"
   },
   "dependencies": {
     "lit": "^3.3.3"
