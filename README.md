@@ -155,9 +155,40 @@ A hybrid inverter is one source. Use a list for `power` only if its sensors add 
 
 Only copper conductors are supported. Reactance is ignored, which matters mainly for conductors above 35 mm².
 
+## Supply resistance integration (early version)
+
+A separate integration in this repo estimates the line-neutral resistance of your supply, from how far the voltage moves when loads switch. A rising value over time can mean a deteriorating connection. It has no alerts yet, and the card does not use it.
+
+> The result is an estimate. It is not Zs or Ze, says nothing about the earth path, and does not replace inspection and testing.
+
+**It needs** Home Assistant 2026.10 or later, a single-phase supply, a voltage sensor near the meter, and grid power or current that shows direction.
+
+1. Copy `custom_components/circuit_impedance` into the `custom_components` folder of your Home Assistant configuration, then restart.
+2. Go to **Settings > Devices & services > Add integration** and choose **Circuit Impedance**.
+3. Choose the sensors. Set **Slowest sensor** to how long the slowest one takes to show a change. If you are not sure, keep 30 seconds.
+
+| Entity | Shows |
+| --- | --- |
+| Loop resistance | The estimate in Ω, from the latest 50 load steps. Unknown until there are 20, which can take several days |
+| Resistance status | Whether to trust it. Attributes give the standard error, and how many load changes were rejected and why |
+| Accepted steps | Load steps used since the start |
+| Last accepted step | When the latest one happened |
+
+| Status | What to do |
+| --- | --- |
+| Collecting | Wait for more load steps |
+| OK | Nothing |
+| Wrong direction | Voltage rises with import. Change **Sensor is positive when exporting** |
+| Voltage changes too small | Raise **Smallest load change**, or use a voltage sensor with finer steps |
+| Inconsistent | Small and large loads disagree. Check where the voltage is measured |
+| Grid disconnected | Nothing. The last result stays, and collecting resumes with the grid |
+| Sensor unavailable | Check the chosen sensors. One that is silent for 10 minutes counts as unavailable |
+
+To change sensors later, use **Reconfigure**. Changing a sensor or its direction clears the steps collected so far. The diagnostics download contains readings from your home, so do not post it publicly.
+
 ## Plans
 
-See [Strategy and planned functionality](docs/strategy.md) for what is coming, including resistance monitoring and setting up circuits visually. None of that is available yet.
+See [Strategy and planned functionality](docs/strategy.md) for what is coming, including resistance alerts and setting up circuits visually. Those are not available yet.
 
 ## Development
 
@@ -171,9 +202,14 @@ Create a throwaway user, then open **Impedance dev** in the sidebar. The example
 
 The dashboard has a simulated house below the card, defined in `dev/simulator.yaml`. Switch loads on and off, change the solar output and battery mode, disconnect the grid or take a meter offline, and the card responds as it would to real sensors.
 
-Run `npm test` for the calculation tests.
+Run `npm test` for the calculation tests. The integration's own tests are in `test/ha` and need Python 3.14:
 
-The resistance estimator for the planned integration can be tried on history exported from Home Assistant. See [Trial on exported history](docs/sensors.md#trial-on-exported-history).
+```sh
+pip install -r test/ha/requirements.txt   # in a virtual environment outside the repo
+python -m pytest test/ha --asyncio-mode=auto -n auto
+```
+
+The resistance estimator can also be tried on history exported from Home Assistant. See [Trial on exported history](docs/sensors.md#trial-on-exported-history).
 
 ## Releasing
 

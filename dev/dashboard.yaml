@@ -84,6 +84,7 @@ views:
                   - input_boolean.sim_oven
                   - input_boolean.sim_heater
                   - input_boolean.sim_lights
+                  - input_boolean.sim_cycle
               - type: entities
                 title: Simulated sources
                 show_header_toggle: false

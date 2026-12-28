@@ -1,0 +1,81 @@
+{
+  "title": "Circuit Impedance",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Supply",
+        "description": "Estimates the line-neutral resistance of your supply from the voltage change when loads switch. It needs a voltage sensor near the meter, because a plug on a circuit adds that circuit's wiring. It also needs grid power or current that shows direction. The first result can take several days.\n\nThis is not Zs or Ze, says nothing about the earth path, and does not replace inspection and testing. Single-phase supplies only.",
+        "data": {
+          "name": "Name",
+          "voltage": "Supply voltage",
+          "power": "Grid power",
+          "current": "Grid current",
+          "invert": "Sensor is positive when exporting",
+          "grid_status": "Grid connected",
+          "update_interval": "Slowest sensor",
+          "min_step": "Smallest load change"
+        },
+        "data_description": {
+          "voltage": "Measured at the meter or consumer unit.",
+          "power": "Positive when importing. Choose power or current, not both. Power is better if you have it.",
+          "current": "Positive when importing. A sensor that never goes negative when exporting will not work.",
+          "grid_status": "Optional. On while the grid is connected.",
+          "update_interval": "How long the slowest of these sensors takes to show a change. Too short makes the resistance read low. Cloud sensors can take 30 seconds.",
+          "min_step": "Smaller changes in grid current are ignored."
+        }
+      },
+      "reconfigure": {
+        "title": "Supply",
+        "description": "Changing a sensor or its direction clears the steps collected so far. Changing the timing or the smallest load change keeps them.",
+        "data": {
+          "name": "Name",
+          "voltage": "Supply voltage",
+          "power": "Grid power",
+          "current": "Grid current",
+          "invert": "Sensor is positive when exporting",
+          "grid_status": "Grid connected",
+          "update_interval": "Slowest sensor",
+          "min_step": "Smallest load change"
+        },
+        "data_description": {
+          "voltage": "Measured at the meter or consumer unit.",
+          "power": "Positive when importing. Choose power or current, not both. Power is better if you have it.",
+          "current": "Positive when importing. A sensor that never goes negative when exporting will not work.",
+          "grid_status": "Optional. On while the grid is connected.",
+          "update_interval": "How long the slowest of these sensors takes to show a change. Too short makes the resistance read low. Cloud sensors can take 30 seconds.",
+          "min_step": "Smaller changes in grid current are ignored."
+        }
+      },
+      "confirm": {
+        "title": "Clear the collected steps?",
+        "description": "You changed a sensor or its direction, so the steps collected so far no longer apply. They will be deleted and the resistance will be unknown until there are enough new ones."
+      }
+    },
+    "error": {
+      "power_or_current": "Choose either grid power or grid current."
+    },
+    "abort": {
+      "already_configured": "This voltage sensor is already in use.",
+      "reconfigure_successful": "The changes were saved."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "loop_resistance": { "name": "Loop resistance" },
+      "resistance_status": {
+        "name": "Resistance status",
+        "state": {
+          "sensor_unavailable": "Sensor unavailable",
+          "grid_disconnected": "Grid disconnected",
+          "collecting": "Collecting",
+          "wrong_direction": "Wrong direction",
+          "too_coarse": "Voltage changes too small",
+          "inconsistent": "Inconsistent",
+          "ok": "OK"
+        }
+      },
+      "accepted_steps": { "name": "Accepted steps", "unit_of_measurement": "steps" },
+      "last_accepted_step": { "name": "Last accepted step" }
+    }
+  }
+}

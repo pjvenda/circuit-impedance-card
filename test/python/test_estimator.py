@@ -1,6 +1,8 @@
+import json
 import sys
 import unittest
 from pathlib import Path
+from statistics import median
 
 ROOT = Path(__file__).parents[2]
 # Loaded on its own, so that it cannot come to depend on Home Assistant
@@ -72,15 +74,46 @@ class Circuit(unittest.TestCase):
         self.assertAlmostEqual(result.resistance, CIRCUIT, delta=0.01)
         self.assertEqual(result.steps, 60)
 
+    def test_frozen_voltage_sensor(self):
+        # The upstream sensor stops reporting half way through
+        random = rng(8)
+        load, end = switching(random, 100, 4, 13)
+        upstream = lambda t: 240 - SUPPLY * load(t)
+        signals = {
+            "current": sample(random, load, end, resolution=0.01),
+            "voltage": sample(random, lambda t: upstream(t) - CIRCUIT * load(t), end),
+            "upstream": [r for r in sample(random, upstream, end) if r[0] < end / 2],
+        }
+        frozen = Estimator(Settings(report_within=5), upstream=True)
+        feed(frozen, **signals)
+        checked = Estimator(Settings(report_within=5, max_silence=300), upstream=True)
+        result = feed(checked, **signals)
+        self.assertGreater(median(s.resistance for s in frozen.steps[-20:]), CIRCUIT + 0.05)
+        self.assertAlmostEqual(median(s.resistance for s in checked.steps), CIRCUIT, delta=0.01)
+        self.assertGreater(result.rejected[Reject.MISSING], 40)
+        self.assertTrue(result.missing)
+        self.assertIsNone(result.resistance)
+
+    def test_silent_current_sensor_is_missing(self):
+        estimator = Estimator(Settings(max_silence=60))
+        for t in range(0, 200, 2):
+            if t < 100:
+                estimator.add("current", t, 5.0)
+            estimator.add("voltage", t, 240.0)
+        self.assertTrue(estimator.estimate().missing)
+        estimator.add("current", 200, 15.0)
+        self.assertFalse(estimator.estimate().missing)
+        estimator.advance(300)
+        self.assertEqual(estimator.estimate().steps, 0)
+
     def test_slow_rise(self):
         random = rng(3)
         load = switching(random, 400, 4, 13)
         rising = lambda t: CIRCUIT + 0.10 * t / load[1]
         estimator, result = circuit(load=load, r=rising)
-        first = sorted(s.resistance for s in estimator.steps)
-        self.assertGreater(result.resistance, CIRCUIT + 0.07)
+        self.assertGreater(result.resistance, CIRCUIT + 0.08)
         self.assertLess(result.resistance, CIRCUIT + 0.10)
-        self.assertEqual(len(first), 100)
+        self.assertEqual(len(estimator.steps), 400)
 
     def test_power_instead_of_current(self):
         random = rng()
@@ -186,6 +219,28 @@ class Incomer(unittest.TestCase):
         self.assertIsNone(result.resistance)
         self.assertEqual(result.steps, 0)
 
+    def test_reversed_sign_is_reported(self):
+        random = rng(9)
+        load, end = switching(random, 60, 10, 40)
+        supply = wander(random, end)
+        estimator = Estimator()
+        result = feed(
+            estimator,
+            current=sample(random, lambda t: -load(t), end, resolution=0.01),
+            voltage=sample(random, lambda t: supply(t) - SUPPLY * load(t), end),
+        )
+        self.assertTrue(result.reversed)
+        self.assertIsNone(result.resistance)
+        self.assertFalse(incomer().reversed)
+
+    def test_no_voltage_change_is_too_coarse_not_reversed(self):
+        load, end = switching(rng(9), 60, 10, 40)
+        result = feed(
+            Estimator(), current=sample(rng(), load, end), voltage=sample(rng(), lambda t: 240, end)
+        )
+        self.assertTrue(result.too_coarse)
+        self.assertFalse(result.reversed)
+
     def test_ramp_is_not_a_step(self):
         ramp = Trace()
         for i in range(60):
@@ -213,6 +268,26 @@ class Incomer(unittest.TestCase):
                 result = incomer(seed=seed, low=3, high=6, volts={"resolution": 1.0})
                 self.assertIsNone(result.resistance)
                 self.assertTrue(result.too_coarse)
+
+
+class Storing(unittest.TestCase):
+    def test_continues_after_a_restart(self):
+        estimator, result = circuit()
+        restored = Estimator(upstream=True)
+        restored.restore(json.loads(json.dumps(estimator.dump())))
+        self.assertEqual(restored.steps, estimator.steps)
+        self.assertIsNone(restored.estimate().resistance)  # no readings yet
+        restored.add("voltage", 1e6, 240.0)
+        restored.add("upstream", 1e6, 240.0)
+        after = restored.estimate()
+        self.assertEqual(after.resistance, result.resistance)
+        self.assertEqual((after.steps, after.rejected), (result.steps, result.rejected))
+
+    def test_total_includes_steps_no_longer_kept(self):
+        settings = Settings(use_steps=30, keep_steps=40)
+        estimator, result = circuit(settings=settings)
+        self.assertEqual(len(estimator.steps), 40)
+        self.assertEqual(result.steps, 60)
 
 
 class Gaps(unittest.TestCase):
@@ -256,6 +331,8 @@ class Gaps(unittest.TestCase):
             Estimator(watts=["voltage"])
         with self.assertRaises(ValueError):
             Settings(report_within=60)
+        with self.assertRaises(ValueError):
+            Settings(max_silence=30)
 
 
 if __name__ == "__main__":

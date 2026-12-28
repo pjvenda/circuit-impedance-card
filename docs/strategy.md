@@ -41,7 +41,7 @@ Every calculated value is an estimate. None of this replaces inspection and test
 | Inferred cable length and size | Decided; rules below are proposed |
 | Resistance estimator | **Built** (not released, tried on one incomer) |
 | Resistance monitoring in this repo | Decided |
-| Companion integration | Decided; specification may be refined |
+| Companion integration | Supply resistance **built** (not released). Circuits, baseline and alerts decided, not built |
 | Correcting a voltage probe by hand (`voltage_offset`) | **Built** (not released) |
 | Suggested calibration of voltage probes | Requested. Needs a probe marked as reliable; idle readings are enough to start with |
 | Drift alerts | Required; design open |
@@ -198,7 +198,7 @@ Open: baseline period, alert thresholds, minimum load, and whether the trend app
 1. ~~**Impedance view.**~~ Built.
 2. **Live data.** Built: the simulator, sources, live sensors, the selector and the Load and Voltage views.
 3. **Resistance estimator:** Python with tests and no Home Assistant code. Built, with a command to run it on exported history. The first trial on real meters gave a steady result for the incomer. No circuit has had enough large steps yet. See [Trial on exported history](sensors.md#trial-on-exported-history).
-4. **Integration,** starting with the incomer only. Refine its specification from the trial results first.
+4. **Integration,** starting with the incomer only. Built to its [specification](sensors.md#step-4-specification-incomer-only). Next, run it on real meters for at least 4 weeks before choosing thresholds. Step 5 can go ahead meanwhile.
 5. **Circuit setup** in the integration.
 6. **Per-circuit resistance, baseline, drift and alerts,** with thresholds chosen from the real spread.
 7. **Inferred cable data.**

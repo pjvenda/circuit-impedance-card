@@ -128,12 +128,14 @@ def report(history, signals, estimator: Estimator) -> str:
                      f"standard error about {result.error:.3f}, from all accepted steps")
         if result.proportional is False:
             lines.append("Small and large steps disagree, so something besides resistance is involved.")
+    elif result.reversed:
+        lines.append("Resistance unknown: voltage rises with current. Check the sign, such as :-W.")
     elif result.too_coarse:
         lines.append("Resistance unknown: the voltage changes are too small for this meter.")
     elif result.steps < estimator.settings.min_steps:
         lines.append(f"Resistance unknown: at least {estimator.settings.min_steps} steps are needed.")
     else:
-        lines.append("Resistance unknown: a voltage sensor ended unavailable, or the result was not above zero.")
+        lines.append("Resistance unknown: a voltage sensor ended unavailable.")
     lines.append("This is an estimate. It is not Zs and does not replace inspection and testing.")
     return "\n".join(lines)
 
@@ -178,7 +180,7 @@ def main(arguments: list[str] | None = None) -> None:
         # Keep every step, so that the spread over the whole export can be seen
         settings = Settings(min_step=options.min_step, report_within=options.report_within,
                             guard=options.guard, window=options.window,
-                            keep_steps=1_000_000)
+                            use_steps=1_000_000, keep_steps=1_000_000)
         history = read_history(options.files)
         print(report(history, signals, run(history, signals, settings)))
     except (OSError, ValueError) as error:

@@ -1,6 +1,6 @@
 # circuit-impedance-card
 
-Home Assistant dashboard card with a planned companion integration, to be published through HACS. The card maps earth fault loop impedance (Zs) across a tree of household circuits. The intended look combines a Zigbee network map (nodes and links) with power-flow-card-plus (round nodes, animated links).
+Home Assistant dashboard card with a companion integration, to be published through HACS. The card maps earth fault loop impedance (Zs) across a tree of household circuits. The intended look combines a Zigbee network map (nodes and links) with power-flow-card-plus (round nodes, animated links).
 
 This repo is public. `README.md` documents the options and calculations; keep it in step with the code.
 
@@ -14,6 +14,8 @@ This repo is public. `README.md` documents the options and calculations; keep it
 - After changing `compose.yaml` or `dev/configuration.yaml`, run `docker compose up -d --force-recreate`.
 - `dev/simulator.yaml` is a simulated house for the test dashboard: loads, solar, battery mode, grid connection and an offline meter. Keep its sums balanced: house = grid + battery + solar.
 - `npm test` runs the card's calculation and link route tests, then the Python tests in `test/python` (Python 3.11 or later, no packages needed). `npm run build` type-checks and bundles.
+- `test/ha` tests the integration in a test Home Assistant. It needs Python 3.14 and a virtual environment outside the repo: `pip install -r test/ha/requirements.txt`, then `python -m pytest test/ha --asyncio-mode=auto -n auto`. CI runs it, with `hassfest`.
+- The integration is mounted read-only into the container. Restart Home Assistant after changing it.
 - `npm run build` fails while `npm run dev` is running, because Vite allows one build at a time. Do not stop the watcher. Check with `npx tsc --noEmit && npx vite build --bypass-lock --outDir <folder outside the repo>`.
 
 ## Code
@@ -24,7 +26,8 @@ This repo is public. `README.md` documents the options and calculations; keep it
 - `src/layout.ts`: tree layout, left to right, one row per leaf, and the rounded link routes.
 - `src/circuit-impedance-card.ts`: Lit element, SVG rendering and details panel.
 - `src/types.ts`: config and tree types.
-- `custom_components/circuit_impedance/estimator.py`: line-neutral resistance from load steps. No Home Assistant imports. There is no integration around it yet.
+- `custom_components/circuit_impedance/estimator.py`: line-neutral resistance from load steps. No Home Assistant imports.
+- `custom_components/circuit_impedance/collector.py`: feeds live readings to the estimator, stores its steps and works out the status. The other files there are the setup dialogs, sensors and diagnostics. It covers the supply only so far.
 - `dev/trial.py`: runs the estimator on exported history. Never put exports in the repo.
 - Lit with TypeScript, bundled by Vite. Reactive properties use `static properties` with `declare`, not decorators.
 - Invalid config throws from `setConfig`, so Home Assistant shows the message in an error card.
@@ -34,8 +37,8 @@ This repo is public. `README.md` documents the options and calculations; keep it
 - Never store secrets in the repo. Double-check staged files and the diff before every commit.
 - Never commit real house data. `dev/dashboard.yaml` contains made-up circuits only. Real circuits belong in a dashboard created in the Home Assistant UI, which is stored in the ignored `config/` directory.
 - Commit only with a `users.noreply.github.com` address. Check `git config user.email` before committing.
-- Run `npm test` and `npm run build` before committing. Show the diff and wait for approval before committing or pushing.
-- Add or update tests for any change to `src/model.ts` or `estimator.py`.
+- Run `npm test`, `npm run build` and, for changes to the integration, `test/ha` before committing. Show the diff and wait for approval before committing or pushing.
+- Add or update tests for any change to `src/model.ts` or the integration.
 - Do not change electrical constants or limits without saying so and giving the source.
 - Label calculated values as estimates. The card does not replace inspection and testing.
 - Use Home Assistant theme variables for colours, and check both light and dark themes.
@@ -78,7 +81,7 @@ Monitoring resistance over time and alerting when it drifts is a core purpose, b
 
 ## Status
 
-v0.1.0, not yet released. The Impedance, Load and Voltage views are built, with sources and live sensors.
+v0.1.0, not yet released. The Impedance, Load and Voltage views are built, with sources and live sensors. The integration estimates the supply resistance. It does not ship the card yet.
 
 ## Next
 

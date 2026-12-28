@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from math import isfinite, sqrt
 from statistics import median
+from typing import Any
 
 NOMINAL_VOLTS = 230.0
 # Below this a voltage reading means "no supply". Same limit as src/live.ts.
@@ -66,17 +67,26 @@ class Settings:
     """Larger results, positive or negative, are discarded, ohms."""
     min_steps: int = 20
     """Accepted steps needed before a resistance is reported."""
-    keep_steps: int = 100
+    use_steps: int = 50
     """The estimate uses this many of the latest accepted steps."""
+    keep_steps: int = 1000
+    """This many are kept, to show how the resistance spreads over time."""
     report_within: float | None = None
     """For voltage sensors that report only on change: the longest they take to
     report one, in seconds. A silent sensor is then taken as unchanged."""
+    max_silence: float | None = None
+    """A voltage or current sensor silent for longer than this is taken as
+    missing, in seconds. Otherwise a frozen voltage sensor looks like steps
+    without a voltage change. Not for exported history, which leaves out
+    repeated values."""
 
     def __post_init__(self) -> None:
         if self.report_within is not None and self.report_within > self.window:
             raise ValueError("report_within cannot be longer than window")
-        if not 1 <= self.min_steps <= self.keep_steps:
-            raise ValueError("min_steps must be between 1 and keep_steps")
+        if self.max_silence is not None and self.max_silence <= self.guard + self.window:
+            raise ValueError("max_silence must be longer than guard and window together")
+        if not 1 <= self.min_steps <= self.use_steps <= self.keep_steps:
+            raise ValueError("steps must follow 1 <= min_steps <= use_steps <= keep_steps")
 
 
 @dataclass(frozen=True)
@@ -108,8 +118,15 @@ class Estimate:
     besides resistance is involved. None when there is too little to tell."""
     too_coarse: bool
     """True when the typical voltage change is smaller than the meter can show,
-    so the resistance is not reported. Larger steps are needed."""
+    or is lost in noise, so the resistance is not reported. Larger steps are
+    needed."""
+    reversed: bool
+    """True when voltage clearly rises with current. The sign of the current is
+    probably reversed, and the resistance is not reported."""
+    missing: bool
+    """True when the latest voltage, current or grid reading is missing."""
     steps: int
+    """All accepted steps, including those no longer kept."""
     last_step: float | None
     rejected: dict[Reject, int]
 
@@ -208,11 +225,31 @@ class Estimator:
         self._level: float | None = None
         self._change: _Change | None = None
         self._steps: deque[Step] = deque(maxlen=self.settings.keep_steps)
+        self._accepted = 0
         self._rejected: Counter[Reject] = Counter()
 
     @property
     def steps(self) -> tuple[Step, ...]:
         return tuple(self._steps)
+
+    def dump(self) -> dict[str, Any]:
+        """Results so far, as plain values that can be stored as JSON."""
+        return {
+            "steps": [[s.time, s.before, s.after, s.drop] for s in self._steps],
+            "accepted": self._accepted,
+            "rejected": {str(reason): count for reason, count in self._rejected.items()},
+            "resolution": {n: self._signals[n].resolution for n in self._voltages},
+        }
+
+    def restore(self, data: dict[str, Any]) -> None:
+        """Continues from an earlier dump. Readings are not part of it."""
+        self._steps.clear()
+        self._steps.extend(Step(*values) for values in data["steps"])
+        self._accepted = data["accepted"]
+        self._rejected = Counter({Reject(r): count for r, count in data["rejected"].items()})
+        for name, resolution in data["resolution"].items():
+            if name in self._voltages:
+                self._signals[name].resolution = resolution
 
     def add(self, name: str, time: float, value: float | None) -> None:
         """Adds a reading. None means the sensor is unavailable."""
@@ -233,39 +270,59 @@ class Estimator:
             raise ValueError("readings must be in time order")
         self._now = time
         s = self.settings
+        silent = self._mark_silent(time)
         if self._change and time > self._change.last + s.guard + s.window:
             change, self._change = self._change, None
             try:
                 self._steps.append(self._measure(change))
+                self._accepted += 1
             except _Rejected as rejected:
                 self._rejected[rejected.reason] += 1
+        if CURRENT in silent:
+            self._follow(time, None)
         oldest = min(self._change.first, time) if self._change else time
         for signal in self._signals.values():
             signal.prune(oldest - s.guard - s.window)
 
     def estimate(self) -> Estimate:
-        steps = list(self._steps)
+        steps = list(self._steps)[-self.settings.use_steps :]
         result = error = None
-        too_coarse = False
-        if len(steps) >= self.settings.min_steps and self._voltages_present():
+        too_coarse = backwards = False
+        if len(steps) >= self.settings.min_steps and self._present(self._voltages):
             middle, spread = _summary(steps)
             typical = abs(middle) * median(abs(s.after - s.before) for s in steps)
             too_coarse = typical < self._resolution()
-            # A result at or below zero is noise, not a resistance
-            if middle > 0 and not too_coarse:
+            backwards = not too_coarse and middle < -3 * spread
+            if middle <= 0 and not backwards:
+                # Noise, not a resistance
+                too_coarse = True
+            if not too_coarse and not backwards:
                 result, error = middle, spread
         return Estimate(
             resistance=result,
             error=error,
             proportional=_proportional(steps) if result is not None else None,
             too_coarse=too_coarse,
-            steps=len(steps),
+            reversed=backwards,
+            missing=not self._present([n for n in self._signals if n not in (*self._sources, BREAKER)]),
+            steps=self._accepted,
             last_step=steps[-1].time if steps else None,
             rejected=dict(self._rejected),
         )
 
-    def _voltages_present(self) -> bool:
-        latest = [self._signals[name].readings for name in self._voltages]
+    def _mark_silent(self, time: float) -> list[str]:
+        """Ends the last reading of each sensor that has stopped reporting."""
+        limit = self.settings.max_silence
+        silent = []
+        for name in (CURRENT, *self._voltages) if limit is not None else ():
+            readings = self._signals[name].readings
+            if readings and readings[-1][1] is not None and time - readings[-1][0] > limit:
+                self._signals[name].add(readings[-1][0] + limit, None)
+                silent.append(name)
+        return silent
+
+    def _present(self, names: Iterable[str]) -> bool:
+        latest = [self._signals[name].readings for name in names]
         return all(readings and readings[-1][1] is not None for readings in latest)
 
     def _resolution(self) -> float:

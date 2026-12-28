@@ -40,6 +40,30 @@ input_boolean:
     icon: mdi:meter-electric
     initial: true
 
+  sim_cycle:
+    name: Switch the oven and kettle every minute
+    icon: mdi:sync
+    initial: false
+
+# Load steps for the resistance estimate. The battery is idle, because it would
+# otherwise cover the loads and leave no steps in the grid power.
+automation:
+  - id: sim_cycle
+    alias: Simulator load cycle
+    triggers:
+      - trigger: time_pattern
+        minutes: "/1"
+    conditions:
+      - condition: state
+        entity_id: input_boolean.sim_cycle
+        state: "on"
+    actions:
+      - action: input_select.select_option
+        target: { entity_id: input_select.sim_battery }
+        data: { option: Idle }
+      - action: "input_boolean.turn_{{ 'off' if is_state('input_boolean.sim_oven', 'on') else 'on' }}"
+        target: { entity_id: [input_boolean.sim_oven, input_boolean.sim_kettle] }
+
 input_number:
   sim_solar:
     name: Solar output

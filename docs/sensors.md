@@ -225,6 +225,109 @@ Keep it in a module with no Home Assistant imports and test it on synthetic data
 
 Every result is an estimate and does not replace inspection and testing.
 
+## Step 4 specification: incomer only
+
+Status: **confirmed by the owner and built, 2026-12-28.** Checked on the simulator, not yet run on real meters. Refined from the first trial on real meters. Where this differs from the proposed architecture above, this section applies to step 4.
+
+**Goal:** one sensor showing the line-neutral resistance of the supply, running continuously for a few weeks, so that drift thresholds can be chosen from its real spread.
+
+**Not in this step:** circuits, other sources, baseline, percentage change, alerts, WebSocket command, or packaging the card. The card and its release stay as they are. Single-phase only.
+
+**What the trial showed**
+
+| Finding | Effect on the specification |
+| --- | --- |
+| Voltage from a cloud service arrived up to 30 s after the load changed. A 5 s guard read a few percent low | The timing is set from the slowest sensor, not fixed at 5 s |
+| Only a few usable steps a day, in a house with a battery. The first 20 took days | Steps must survive restarts |
+| The median of 50 steps moved much less than the median of 20 | Report from 20 steps, use up to 50 |
+| Checking the battery and solar sensors made almost no difference, because the grid current already shows when they respond | Leave other sources out of this step |
+| One current sensor gave only the size of the current, not its direction | Ask for signed readings, and detect a reversed sign |
+
+**Setup form** (config flow, one entry per installation; the same fields can be changed later through reconfigure)
+
+| Field | Rules |
+| --- | --- |
+| `name` | Defaults to "Supply" |
+| `voltage` | Required. Sensor with device class `voltage`, at the incomer or consumer unit |
+| `power` or `current` | Exactly one. Signed grid reading, import positive. Units come from the entity: W, kW, A or mA. Power is preferred |
+| `invert` | Off by default. For sensors that are positive when exporting |
+| `grid_status` | Optional `binary_sensor`, on while connected |
+| `update_interval` | How long the slowest of these sensors takes to show a change. 5 to 60 s, default 30 |
+| `min_step` | Smallest load change used. 2 to 20 A, default 4 |
+
+- Field names match the card's `supply` and `grid_status` options.
+- `update_interval` sets three estimator settings, so users never see them: `guard` and `report_within` equal it, and `window` is 10 s longer, with a minimum of 30 s.
+- The form explains that the voltage must be measured near the meter. A plug on a circuit adds that circuit's wiring whenever something else on it is in use.
+- Changing a sensor or `invert` clears the stored steps, after a warning. Changing only the timing or minimum step keeps them.
+
+**Entities** (one device per entry)
+
+| Entity | Details |
+| --- | --- |
+| `sensor.<name>_loop_resistance` | Ω, 3 decimals, `state_class: measurement` so that long-term statistics are kept. Unknown until there are 20 steps. No device class, because Home Assistant has none for resistance |
+| `sensor.<name>_resistance_status` | Diagnostic, one of the states below |
+| `sensor.<name>_accepted_steps` | Diagnostic. Total since the steps were last cleared |
+| `sensor.<name>_last_accepted_step` | Diagnostic timestamp |
+
+Status, first match wins:
+
+| State | Meaning |
+| --- | --- |
+| `sensor_unavailable` | A voltage, current or `grid_status` reading is missing, or a voltage or current sensor has gone silent |
+| `grid_disconnected` | `grid_status` is off. The last resistance stays, and no steps are collected |
+| `collecting` | Fewer than 20 steps |
+| `wrong_direction` | Voltage rises when import rises. The sign is probably reversed. No resistance is shown |
+| `too_coarse` | Voltage changes are smaller than the meter can show, or lost in noise. No resistance is shown |
+| `inconsistent` | Small and large steps disagree. The resistance is shown, but should not be trusted |
+| `ok` | None of the above |
+
+Rejected steps by reason, and the standard error, go in the status sensor's attributes and are not recorded. Names and descriptions say line-neutral, never Zs, Ze or impedance.
+
+**Collecting readings**
+
+- Listen to both state changes and state reports. Home Assistant fires a report when an integration writes the same value again, which the exported history leaves out. Some integrations do not write unchanged values, so `report_within` is still needed.
+- Treat a voltage or current sensor that has been silent for 10 minutes as missing. Without this, a frozen voltage sensor looks like steps with no voltage change, and pulls the result down.
+- Use the time in the event, not the time it is handled. Never let time run backwards: move a late reading up to the latest time seen.
+- Advance the estimator's clock every 10 s, so a step completes without a new reading.
+- `unavailable`, `unknown` and unexpected units are missing readings, never zero.
+
+**Storage**
+
+- Save accepted steps and the rejection counts in Home Assistant's storage, shortly after each accepted step and at shutdown. Reload them at startup. Removing the entry deletes the file.
+- Keep the latest 1,000 steps with time, current before and after, and voltage drop. The estimate uses the latest 50. The rest are for choosing thresholds.
+- A step in progress during a restart is lost.
+- Home Assistant's diagnostics download includes the stored steps and settings, but not entity names. It is still house data: never attach it to a public issue.
+
+**Changes made in `estimator.py`** (still no Home Assistant imports, each with tests)
+
+1. Export and restore steps and rejection counts.
+2. Keep more steps than the estimate uses. The default for the estimate changed from 100 to 50.
+3. Report a reversed sign, instead of only returning no result.
+4. Time out a silent sensor.
+
+**Files**
+
+    custom_components/circuit_impedance/
+      manifest.json  __init__.py  config_flow.py  sensor.py  diagnostics.py
+      collector.py   feeds events to the estimator, and stores steps
+      estimator.py   as now
+      translations/en.json
+
+**Development and tests**
+
+- Mount the integration read-only into the development container, and point it at the simulator. **Switch the oven and kettle every minute** in the test dashboard makes the load steps. Set the slowest sensor to 5 s, because the default of 30 s needs longer between steps.
+- `npm test` keeps running the tests that need no packages. Tests for setup, storage and restarts need Home Assistant's test package, so they are in `test/ha` and run as a separate CI job, next to `hassfest`.
+- Until there is a release, install it by copying the folder into `config/custom_components/` and restarting Home Assistant.
+
+**Done when**
+
+1. The simulator's supply resistance is found within 10%, with loads switched by an automation.
+2. The steps survive a restart.
+3. Each status appears when its cause is simulated.
+4. On the owner's system, the result agrees with the history trial within the spread seen there.
+
+Then leave it running for at least 4 weeks before choosing drift thresholds in step 6. Step 5 does not have to wait.
+
 ## What the integration changes
 
 These are reflected in the [strategy](strategy.md) and `CLAUDE.md`:
@@ -253,7 +356,7 @@ This is the detail for the sensor work. The [strategy](strategy.md) has the orde
 2. Finish the static Impedance view. This does not depend on the integration, so it can go ahead in parallel with steps 3 and 4.
 3. ~~Write the estimator and its tests, with no Home Assistant code.~~ Built.
 4. **Started:** done for one incomer, circuits still to do. Run the estimator on exported history from real meters. This shows within days whether they are good enough, and the results should refine the specification before the integration is built. Home Assistant keeps full-detail history for 10 days by default; long-term statistics are hourly and no use for finding steps. **Exports are real house data. Never store them in the repo.**
-5. Integration with the incomer only: one resistance sensor. It needs one meter, so it tests the idea cheaply. Run it for a few weeks and look at the spread before choosing thresholds.
+5. Integration with the incomer only: one resistance sensor. See the [specification](#step-4-specification-incomer-only). It needs one meter, so it tests the idea cheaply. Run it for a few weeks and look at the spread before choosing thresholds.
 6. Circuit subentries and per-segment resistance.
 7. Card reads from the integration, then Load and Voltage views.
 8. Baseline, drift and alerts.
