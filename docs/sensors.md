@@ -11,7 +11,8 @@ These notes cover how to derive resistance from live voltage and current, and wh
 | Voltage change ÷ current change gives a usable source resistance | Worked through by hand with the owner. Coded in `estimator.py` and tested on synthetic data and tried on one real incomer |
 | Creating and maintaining sensors is part of the project's own setup, not left to the user | **Owner decision, 2026-12-26** |
 | Do that in a companion integration that also ships the card | **Approved by the owner, 2026-12-26.** The specification may still be refined |
-| Using the plug's own current for circuits | Proposal, from reasoning and arithmetic. Not tested on real meters |
+| Using the current of the plug or appliance itself for circuits | Proposal, from reasoning and arithmetic. Not tested on real meters |
+| Estimates up to smart plugs are optional | **Owner decision, 2026-12-28** |
 | Architecture details, setup flow, estimator details, thresholds, entity names | Proposal |
 | Calculator project notes mentioned in `CLAUDE.md` | **Owner decision, 2026-12-26:** these notes replace them |
 | Voltage probes may be offset, so resistance comes only from voltage changes seen when a circuit is loaded, never from comparing two probes directly | **Owner decision, 2026-12-26** |
@@ -85,7 +86,7 @@ Subtracting the upstream voltage removes supply movement, and using changes remo
 - a voltage reading at each end of the segment
 - the current of a load at or beyond the downstream voltage reading
 
-A smart plug reads voltage at its own socket, so the result covers the wiring up to that socket only. A circuit with only a power sensor can feed the Load view but cannot produce a resistance.
+A smart plug reads voltage at its own socket, so the result covers the wiring up to that socket only. A circuit with only a power sensor can feed the Load view but cannot produce a resistance. With voltage probes along it, it can give a minimum: see [general circuits](#stage-2-general-circuits).
 
 The result is line plus neutral resistance. It says nothing about the CPC.
 
@@ -412,39 +413,82 @@ An older version of the integration cannot read the entry afterwards.
 
 ## Specification: circuit resistance
 
-Status: **proposed 2026-12-28, not confirmed and not built.** Second part of step 6 in the [strategy](strategy.md#order-of-work).
+Status: **proposed. Revised with the owner on 2026-12-28, not confirmed and not built.** Second part of step 6 in the [strategy](strategy.md#order-of-work).
 
-**Goal:** the line-neutral resistance of the wiring from a board to each suitable smart plug or sub-board, collected in the same way as the supply's. Collecting takes weeks, so it comes before showing the results.
+**Goal:** the line-neutral resistance of the wiring from a board to points where voltage is measured, collected in the same way as the supply's. Collecting takes weeks, so it comes before showing the results.
 
-**Not in this step:** the card, baselines, percentage change and alerts. The results are ordinary Home Assistant sensors until then.
+**From the owner, 2026-12-28:**
 
-**What to expect:** only a load that switches by at least 2 A (about 460 W) gives a usable step, such as a kettle, heater, washing machine or dishwasher. A plug feeding a freezer or a television will probably stay at "collecting". No circuit had enough large steps in the [trial on exported history](#trial-on-exported-history), so this has not been shown to work on real meters.
+- Estimates up to smart plugs are optional, because plugs are moved and reused.
+- Resistance can be found at devices that measure their own voltage and power or current, such as a car charger or immersion heater. It can also be found on a general circuit with a power meter and one or more voltage probes along it.
+- Results are worked out from there back towards the supply or supplies.
+
+**Stages**
+
+| Stage | Covers | Result |
+| --- | --- | --- |
+| 1 | Points where the load and the voltage reading are in the same place | The full resistance between the two ends |
+| 2 | General circuits, where the load can be anywhere | At least this resistance, shown as "≥" |
+
+Stage 1 mostly uses what the estimator already does. [Stage 2](#stage-2-general-circuits) needs new logic, and its details are to be settled after stage 1.
+
+**Not in either stage:** the card, baselines, percentage change and alerts. The results are ordinary Home Assistant sensors until then.
+
+**What to expect:** only a load that switches by at least 2 A (about 460 W) gives a usable step, such as a car charger, immersion heater or kettle. No circuit had enough large steps in the [trial on exported history](#trial-on-exported-history), so this has not been shown to work on real meters.
 
 ### Which items get an estimate
 
 | Item | Estimate | Why |
 | --- | --- | --- |
-| `plug` | Yes | It measures its own load, at its own socket |
-| `board`, other than the first item | Yes | Everything it measures flows through the whole cable feeding it |
-| `circuit`, `spur` | No | A load part way along uses only part of the cable, so the result would be too low. Add the smart plug as an item of its own |
-| `junction`, `gateway`, `solar`, `battery`, `generator` | Not yet | Possible with the same method, but left out to keep this step small |
+| `appliance` (new) | On by default | Hard-wired, so it stays where it is, and it measures voltage at its own end of the cable |
+| `board`, other than the first item | On by default | Everything it measures flows through the whole cable feeding it |
+| `plug` | Off by default | It can be moved. Turn it on for one that stays in its socket |
+| `circuit`, `spur` | Stage 2 | A load part way along uses only part of the cable |
+| `junction`, `gateway`, `solar`, `battery`, `generator` | Not yet | Possible with the same method, but left out to keep this small |
 
-The item needs one `power` or `current` sensor and one `voltage` sensor. As for the supply, power is preferred, lists are not used and `voltage_offset` is ignored.
+**Additions to the [installation format](schema.md)**
+
+| Addition | Applies to | Meaning |
+| --- | --- | --- |
+| `appliance` | A new kind | A hard-wired appliance on a circuit or spur. Like a `plug`, it has no cable of its own and nothing connected to it. Its sensors are at the appliance, not at the breaker |
+| `estimate` | `appliance`, `plug`, and any `board` but the first item | `yes` or `no`. On the forms: "Estimate the resistance of the wiring to here" |
+| `single_load` | `circuit` | `yes` if the circuit feeds only one appliance |
+
+**Voltage** comes from the item's own sensor.
+
+**Current** comes from the item's own `power` or `current` sensor. An appliance without one can use the meter on its circuit, but only if that circuit has `single_load: yes`. The software cannot check this, so the form explains that anything else on the circuit makes the result wrong.
+
+As for the supply, power is preferred, lists are not used and `voltage_offset` is ignored.
 
 **The other end** is the nearest board, gateway or junction above it that has one `voltage` sensor.
 
-- The result covers all the wiring between the two. If a sub-board has no voltage sensor, a plug on it is compared with the main board, and the result includes the cable between the boards. The entity names both ends, so that this is clear.
-- A voltage sensor on a circuit or spur is never used as the other end, because it is not known where on the cable the plug joins.
+- The result covers all the wiring between the two. If a sub-board has no voltage sensor, an appliance on it is compared with the main board, and the result includes the cable between the boards. The entity names both ends, so that this is clear.
+- A voltage sensor on a circuit or spur is never used, at either end. A meter at the breaker often reports voltage as well, and that is the board's voltage, not the far end's.
 - The sensor on the grid is not used either. Enter a voltage measured at the consumer unit on the consumer unit.
+- On a ring, the result depends on where the appliance or plug is on it, so compare it only with its own earlier results.
+
+### Moving or reusing a plug
+
+| What happens | Effect on the estimate |
+| --- | --- |
+| Another appliance in the same plug and socket | None. The result describes the wiring. With loads below 2 A it stops updating |
+| Moved to another socket on the same circuit | **The software cannot tell.** Old and new steps mix, and the result shifts as if the wiring had changed. Use **Start an estimate again** |
+| Moved to another circuit, and the installation updated | It asks, then clears the steps |
+| Moved to another circuit, and the installation not updated | If the old circuit has a meter, steps are rejected because the two disagree. If not, they mix as above |
+
+- The form says this when the estimate is turned on for a plug.
+- Turning an estimate off stops it and keeps its steps. Turning it on again asks whether to keep them or start again.
+- Planned with the drift alerts: a sudden, lasting change asks whether the plug has been moved. It never resets by itself, because a failing connection could look the same.
 
 ### Collecting
 
 The estimator already handles two voltages and a breaker meter, and has tests for both.
 
 - **Supply changes cancel out,** because both ends see them. Steps are collected whether or not the grid is connected, and `grid_status` is not used.
-- **A meter on the circuit is a check.** If a circuit or spur between the two ends has one `power` or `current` sensor, a step counts only when that meter changes by about the same amount. If there are several, the nearest to the plug is used. If it stops reporting, the status is `sensor_unavailable`, because every step would be rejected. A sub-board has no such check.
-- **An idle plug is not a silent one.** This needs a change in the estimator. It now takes a current sensor that says nothing for 10 minutes as missing, then misses the next step. A plug at 0 W can be quiet for hours, because some integrations do not write unchanged values. For a plug or board, its current is taken as unchanged for as long as its own voltage sensor keeps reporting. The supply keeps the present rule.
-- **Timing:** `update_interval` on the item covers its own sensors, the voltage at the other end, and any meter used as a check. 5 to 60 s, default 30.
+- **A meter on the circuit is a check.** If a circuit or spur between the two ends has one `power` or `current` sensor, a step counts only when that meter changes by about the same amount. If there are several, the nearest to the item is used. A sub-board has no such check, and neither does an appliance that uses the circuit's meter as its own.
+- **A quiet check meter is not a fault.** An idle one can say nothing for hours. The status is `sensor_unavailable` only when Home Assistant shows it as unavailable or unknown. If it is frozen, every step is rejected as `breaker_mismatch`, which the status attributes show.
+- **An idle load is not a silent sensor.** This needs a change in the estimator. It now takes a current sensor that says nothing for 10 minutes as missing, then misses the next step. A load at 0 W can be quiet for hours, because some integrations do not write unchanged values. For these estimates, the current is taken as unchanged for as long as the voltage sensor at the same item keeps reporting. The supply keeps the present rule.
+- **Timing:** `update_interval` on the item covers its own sensors, the voltage at the other end, and any meter used on the circuit. 5 to 60 s, default 30.
 - **Smallest load change:** `min_step` on the item. 2 to 20 A, default 2 instead of the supply's 4, because loads on circuits are smaller.
 - 20 steps are needed before a result is shown, and the latest 50 are used, as for the supply.
 
@@ -456,11 +500,11 @@ One device for each item, named after the installation and the item, and linked 
 | --- | --- |
 | Loop resistance | As for the supply. Attributes name the two ends |
 | Resistance status | Diagnostic. The same states as the supply, without `grid_disconnected` |
-| Accepted steps, last accepted step | Diagnostic, and off by default, so that ten plugs do not add forty entities |
+| Accepted steps, last accepted step | Diagnostic, and off by default, so that ten items do not add forty entities |
 
 - Names and descriptions say line-neutral, never Zs, Ze or impedance. The result says nothing about the earth path.
 - Renaming an item renames its device. Entity ids and history stay.
-- The overview says for each plug and sub-board what the estimate uses, or what is missing. For a circuit or spur with both power or current and voltage, it says why there is none.
+- The overview says for each appliance, plug and sub-board what the estimate uses, what is missing, or that it is turned off. For a circuit or spur with both power or current and voltage, it says why there is none.
 
 ### Changes that clear the steps
 
@@ -468,43 +512,83 @@ The steps describe one stretch of wiring, seen by certain sensors. **Ask first, 
 
 | Change | Steps |
 | --- | --- |
-| The item's voltage, power or current sensor, or its sign | Cleared |
+| The voltage, power or current sensor used, or its sign | Cleared |
 | The voltage sensor at the other end, or which item that is | Cleared, for every estimate that uses it |
 | The items between the two ends, such as moving a plug to another circuit | Cleared |
 | Removing the item | Deleted, with its entities |
-| Removing its sensors | Kept. They return if the same sensors do, as for the supply |
+| Removing its sensors, or turning the estimate off | Kept. They return if the same sensors do, as for the supply |
 | Timing, `min_step`, the meter used as a check, names, cable sizes or lengths, breakers, tests | Kept |
 
 **Start an estimate again** is a new choice in the menu, for the supply or any item. The software cannot see a plug moved to another socket on the same circuit, or a repaired connection, and both change the resistance. It asks for confirmation.
 
 ### Code
 
+- `installation.py` and the forms get the additions to the format. `card.py` draws an `appliance` like a `plug`, without a Zs.
 - `supply.py` becomes `estimates.py`. It lists every estimate for an installation: its sensors, its two ends, what its steps describe, and why an item has none.
 - `collector.py` follows one estimate, for the supply or an item. One clock serves them all.
-- `estimator.py` gets the rule for an idle plug.
+- `estimator.py` gets the rule for an idle load.
 - **Storage:** a file for each item, next to the supply's, which stays as it is. Nothing has to be migrated, and a new step rewrites only its own file.
 - The integration still reloads as a whole when any estimate changes. This can lose a step in progress on other circuits, but none already collected.
-- `options_flow.py` gets the timing fields on plugs and boards, the wider confirmation, and "Start an estimate again".
+- `options_flow.py` gets the timing fields on these items, the wider confirmation, and "Start an estimate again".
 - Diagnostics include each estimate without entity or item names.
 
 ### Development and tests
 
-- The simulator gets a smart plug on the kettle, on part of the kitchen cable, and a switch that turns the kettle on and off by itself. The garage already has a power and a voltage sensor, so it can serve as the sub-board.
-- Tests without Home Assistant: choosing the other end, each reason for no estimate, what clears the steps, and a plug that is idle for hours before a step.
+- The simulator gets three more things: a hard-wired appliance on a circuit of its own, with a power meter at the board and a voltage reading at the appliance; a smart plug on the kettle, on part of the kitchen cable; and a switch that turns the kettle on and off by itself. The garage already has a power and a voltage sensor, so it can serve as the sub-board.
+- Tests without Home Assistant: choosing the current and the other end, each reason for no estimate, what clears the steps, and a load that is idle for hours before a step.
 
 ### Done when
 
-1. The resistance to the simulator's plug and to its sub-board is found within 10%.
+This is for stage 1.
+
+1. The resistance to the simulator's appliance, plug and sub-board is found within 10%.
 2. The plug's result stays within 10% while the oven, on the same circuit, switches at other times.
-3. A plug that has been idle and silent for hours still records its next step.
-4. The supply keeps its steps, entities and history.
-5. Each change in the table above keeps or clears the steps as it says, and asks first where it should.
-6. On the owner's system, at least one plug reaches 20 steps with a result that is steady from day to day.
+3. A load that has been idle and silent for hours still records its next step.
+4. A plug has no estimate until it is turned on.
+5. The supply keeps its steps, entities and history.
+6. Each change in the table above keeps or clears the steps as it says, and asks first where it should.
+7. On the owner's system, at least one item reaches 20 steps with a result that is steady from day to day.
+
+### Stage 2: general circuits
+
+A circuit with a power meter at the board and one or more voltage probes along it. The meter says how large a load step was, but not where the load is:
+
+| Where the load is | What a probe's voltage change gives |
+| --- | --- |
+| At the probe or beyond it, on a radial | The full resistance from the board to the probe |
+| Before the probe, or on another branch | Only the part of the cable they share, so it is too low |
+| Elsewhere on a ring | Too low, because current flows both ways round |
+
+- **Each probe gets its own result,** shown as "≥". It comes from the highest group of steps that agree, not the median of all, so that loads nearer the board do not pull it down. A single high step is noise, so a group needs enough steps to count.
+- **Several probes help on a radial.** If a probe further along drops clearly more than a nearer one, the load is beyond the nearer one, so that step gives the full resistance to the nearer one. This compares changes only, so probe offsets do not matter.
+- **Each probe is an item of its own,** placed in order along the circuit. How to write this in the format is open.
+- **Drift is weaker evidence here.** Using an appliance in a different socket can look like a change in the wiring. Compare only similar steps, and never treat the result like one from stage 1.
+- Try the grouping on synthetic data, then on real readings, before showing results to users.
+
+### Later
+
+**Sections by subtraction,** with the results on the card. For example, main board to appliance, less main board to sub-board, leaves sub-board to appliance. Only resistances found from load steps are subtracted. Errors add up, so short sections are less certain, and the result is marked as an estimate.
+
+**Spurs on ring circuits** (requested by the owner, 2026-12-28; noted only, not to be built yet). There should be a way to find out which points are spurs off a ring, and to describe and measure them. The owner suggests a smart plug as a temporary probe at the point where the spur joins.
+
+How this could work, from reasoning only and not tested. X is the socket where the spur may join, and S is the point that may be on the spur. Voltage is measured at both:
+
+| Load at | Compare | Meaning |
+| --- | --- | --- |
+| X | S drops as much as X | S is probably fed through X. Elsewhere on the ring, it would drop less |
+| X | S drops clearly less than X | S is not fed through X. Try another socket |
+| S | How much more S drops than X, divided by the current | The resistance of the spur's cable, if S is fed through X |
+
+- Points close together on a ring differ very little, so an equal drop does not prove a spur. It depends on the meters' resolution and needs a large load and several steps.
+- A spur that joins at a junction box has no socket to put a plug in.
+- Steps from a temporary probe describe one place for a short time. Keep them apart from the plug's normal estimate, and end the test before the plug is moved.
+- To settle: how to start and end such a test, how the format describes where a spur joins the ring (positions around a ring are unsupported at present), and how that would affect Zs, which now treats every spur as joining at the ring's (r1+r2)/4 point.
+- Word the result as a guess, as in [Wording](schema.md#wording). Confirming a spur is for a qualified electrician.
 
 ### To confirm
 
-1. **Hard-wired appliances,** such as a car charger or oven with its own meter, are left out, because the format cannot say that a sensor is at the appliance and not at the breaker. A car charger would give large, regular steps, so this may be worth adding soon after.
-2. **The card** shows these results in the next step, not this one.
+1. **Stage 1** as described here, including the three additions to the format.
+2. **The card** shows these results in the next step, before stage 2.
 
 ## What the integration changes
 
@@ -535,7 +619,7 @@ This is the detail for the sensor work. The [strategy](strategy.md) has the orde
 3. ~~Write the estimator and its tests, with no Home Assistant code.~~ Built.
 4. **Started:** done for one incomer, circuits still to do. Run the estimator on exported history from real meters. This shows within days whether they are good enough, and the results should refine the specification before the integration is built. Home Assistant keeps full-detail history for 10 days by default; long-term statistics are hourly and no use for finding steps. **Exports are real house data. Never store them in the repo.**
 5. Integration with the incomer only: one resistance sensor. See the [specification](#step-4-specification-incomer-only). It needs one meter, so it tests the idea cheaply. Run it for a few weeks and look at the spread before choosing thresholds.
-6. Per-segment resistance for circuits.
+6. Per-segment resistance for circuits: [proposed specification](#specification-circuit-resistance).
 7. ~~Card reads from the integration.~~ Built, as are the Load and Voltage views.
 8. Baseline, drift and alerts.
 9. Board card.

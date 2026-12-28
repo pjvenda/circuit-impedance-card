@@ -101,6 +101,7 @@ In code and documentation, an item is a *node*, and its cable and breaker are it
 - One AC connection is one item. A hybrid inverter with panels and a battery is one `battery` item.
 - `load: no` does not make a small reverse reading an error, because inverters use a little power at night.
 - A `plug` shows no Zs, because its position along the circuit is not known.
+- Proposed, not built: an `appliance` kind for hard-wired appliances with their own sensors, and the fields `estimate` and `single_load`. See [circuit resistance](sensors.md#which-items-get-an-estimate).
 
 ## Fields
 
@@ -338,7 +339,7 @@ The format must suit homes other than the owner's (owner, 2026-12-28). There are
 - no grid, with a battery and a generator
 - rings, spurs and smart plugs, and a circuit that can supply the house
 
-Anything that cannot be described is listed here as unsupported, not approximated. At present that is three-phase supplies, more than one grid connection or gateway, and sockets at known positions around a ring.
+Anything that cannot be described is listed here as unsupported, not approximated. At present that is three-phase supplies, more than one grid connection or gateway, and sockets at known positions around a ring. Describing where a spur joins a ring is [noted for later](sensors.md#later).
 
 ## How it differs from the card's own options
 

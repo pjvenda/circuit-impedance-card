@@ -43,6 +43,7 @@ Every calculated value is an estimate. None of this replaces inspection and test
 | Editing on the diagram | Requested (owner, 2026-12-28), not built. See [Setting up circuits](#setting-up-circuits) |
 | Matching sensors when importing | **Built** in the integration (not released). See [Installation format](schema.md#matching-sensors) |
 | Inferred cable length and size | **Built** in the integration (not released). The card shows the results, marked as guesses |
+| Finding and describing spurs on ring circuits | Requested (owner, 2026-12-28), noted for [later](sensors.md#later) |
 | Resistance estimator | **Built** (not released, tried on one incomer) |
 | Resistance monitoring in this repo | Decided |
 | Companion integration | Supply resistance and describing circuits **built** (not released). Resistance for each circuit, baseline and alerts decided, not built |
@@ -211,11 +212,11 @@ Open: baseline period, alert thresholds, minimum load, and whether the trend app
 As of 2026-12-28. Update this when it changes.
 
 - **Last built:** the supply estimate uses the installation's own sensors, and an import asks which sensors to use. An upgrade from the earlier version was checked in a separate Home Assistant: all steps were kept, and the simulator's 0.10 Ω read as 0.105 Ω.
-- **Next:** [circuit resistance](sensors.md#specification-circuit-resistance). The specification is written, but the owner has not confirmed it. Do not build it before that.
+- **Next:** [circuit resistance](sensors.md#specification-circuit-resistance). The specification was revised with the owner on 2026-12-28: hard-wired appliances and sub-boards first, smart plugs optional, general circuits as a second stage. The owner has not confirmed it yet. Do not build it before that.
 - **Waiting for the owner:**
-  1. Whether hard-wired appliances with their own meter, such as a car charger, can wait until after that step.
-  2. Whether showing the results on the card can be the step after it.
-- **Proposed after that:** the card shows the results, then [editing on the diagram](#setting-up-circuits), while readings collect. The diagram could come first if filling in the installation with forms is what holds things up.
+  1. Confirming stage 1 of that specification, including its additions to the installation format.
+  2. Whether showing the results on the card can be the step after it, before stage 2.
+- **Proposed after that:** the card shows the results, then [general circuits](sensors.md#stage-2-general-circuits) and [editing on the diagram](#setting-up-circuits), while readings collect. The diagram could come first if filling in the installation with forms is what holds things up.
 - **Needs time, not work:** alert limits depend on at least 4 weeks of readings from real meters. The integration has not been installed on the owner's own system yet.
 - An older version of the integration cannot read an installation once this one has opened it.
 
