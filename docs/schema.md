@@ -254,7 +254,7 @@ Every published figure is in `custom_components/circuit_impedance/reference.json
 - The software creates an `id` from the name when an item is first saved. It never changes, so renaming or moving an item keeps its sensors and results.
 - Exports include ids. People writing by hand leave them out.
 - Importing an item without an id matches it only if its kind, name and place are all the same, and nothing else there shares them. Otherwise it is a new item, because a wrong match would join one circuit's history to another. The review before saving lists what would be added and removed.
-- Replacing a cable or moving a plug keeps the id but makes the resistance baseline out of date. The forms should offer to reset it.
+- Replacing a cable or moving a plug keeps the id but makes the resistance baseline out of date. The forms should offer to reset it. How that works for the collected steps is in a [proposed specification](sensors.md#changes-that-clear-the-steps).
 
 ## Import and export
 

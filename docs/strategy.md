@@ -213,7 +213,7 @@ Open: baseline period, alert thresholds, minimum load, and whether the trend app
 3. **Resistance estimator:** Python with tests and no Home Assistant code. Built, with a command to run it on exported history. The first trial on real meters gave a steady result for the incomer. No circuit has had enough large steps yet. See [Trial on exported history](sensors.md#trial-on-exported-history).
 4. **Integration,** starting with the incomer only. Built to its [specification](sensors.md#step-4-specification-incomer-only). Next, run it on real meters for at least 4 weeks before choosing thresholds. Step 5 can go ahead meanwhile.
 5. **Circuit setup** in the integration. Built: the forms, import and export, and the card shows the installation from the integration.
-6. **Per-circuit resistance, baseline, drift and alerts,** with thresholds chosen from the real spread. The first part is built: the supply estimate uses [the installation's own sensors](sensors.md#specification-use-the-installations-sensors), so none are entered twice. Next, resistance for each circuit.
+6. **Per-circuit resistance, baseline, drift and alerts,** with thresholds chosen from the real spread. The first part is built: the supply estimate uses [the installation's own sensors](sensors.md#specification-use-the-installations-sensors), so none are entered twice. Next, resistance for each circuit: [proposed specification](sensors.md#specification-circuit-resistance).
 7. **Inferred cable data.** Built in the integration, ahead of step 6. See [the rules](schema.md#working-out-what-is-missing).
 8. **Board card.**
 

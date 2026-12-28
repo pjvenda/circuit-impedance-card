@@ -408,6 +408,102 @@ An older version of the integration cannot read the entry afterwards.
 4. The integration can be added with only a name, and used with the card without sensors.
 5. The simulator's supply resistance is still found within 10%.
 
+## Specification: circuit resistance
+
+Status: **proposed 2026-12-28, not confirmed and not built.** Second part of step 6 in the [strategy](strategy.md#order-of-work).
+
+**Goal:** the line-neutral resistance of the wiring from a board to each suitable smart plug or sub-board, collected in the same way as the supply's. Collecting takes weeks, so it comes before showing the results.
+
+**Not in this step:** the card, baselines, percentage change and alerts. The results are ordinary Home Assistant sensors until then.
+
+**What to expect:** only a load that switches by at least 2 A (about 460 W) gives a usable step, such as a kettle, heater, washing machine or dishwasher. A plug feeding a freezer or a television will probably stay at "collecting". No circuit had enough large steps in the [trial on exported history](#trial-on-exported-history), so this has not been shown to work on real meters.
+
+### Which items get an estimate
+
+| Item | Estimate | Why |
+| --- | --- | --- |
+| `plug` | Yes | It measures its own load, at its own socket |
+| `board`, other than the first item | Yes | Everything it measures flows through the whole cable feeding it |
+| `circuit`, `spur` | No | A load part way along uses only part of the cable, so the result would be too low. Add the smart plug as an item of its own |
+| `junction`, `gateway`, `solar`, `battery`, `generator` | Not yet | Possible with the same method, but left out to keep this step small |
+
+The item needs one `power` or `current` sensor and one `voltage` sensor. As for the supply, power is preferred, lists are not used and `voltage_offset` is ignored.
+
+**The other end** is the nearest board, gateway or junction above it that has one `voltage` sensor.
+
+- The result covers all the wiring between the two. If a sub-board has no voltage sensor, a plug on it is compared with the main board, and the result includes the cable between the boards. The entity names both ends, so that this is clear.
+- A voltage sensor on a circuit or spur is never used as the other end, because it is not known where on the cable the plug joins.
+- The sensor on the grid is not used either. Enter a voltage measured at the consumer unit on the consumer unit.
+
+### Collecting
+
+The estimator already handles two voltages and a breaker meter, and has tests for both.
+
+- **Supply changes cancel out,** because both ends see them. Steps are collected whether or not the grid is connected, and `grid_status` is not used.
+- **A meter on the circuit is a check.** If a circuit or spur between the two ends has one `power` or `current` sensor, a step counts only when that meter changes by about the same amount. If there are several, the nearest to the plug is used. If it stops reporting, the status is `sensor_unavailable`, because every step would be rejected. A sub-board has no such check.
+- **An idle plug is not a silent one.** This needs a change in the estimator. It now takes a current sensor that says nothing for 10 minutes as missing, then misses the next step. A plug at 0 W can be quiet for hours, because some integrations do not write unchanged values. For a plug or board, its current is taken as unchanged for as long as its own voltage sensor keeps reporting. The supply keeps the present rule.
+- **Timing:** `update_interval` on the item covers its own sensors, the voltage at the other end, and any meter used as a check. 5 to 60 s, default 30.
+- **Smallest load change:** `min_step` on the item. 2 to 20 A, default 2 instead of the supply's 4, because loads on circuits are smaller.
+- 20 steps are needed before a result is shown, and the latest 50 are used, as for the supply.
+
+### Entities
+
+One device for each item, named after the installation and the item, and linked to the installation's device.
+
+| Entity | Details |
+| --- | --- |
+| Loop resistance | As for the supply. Attributes name the two ends |
+| Resistance status | Diagnostic. The same states as the supply, without `grid_disconnected` |
+| Accepted steps, last accepted step | Diagnostic, and off by default, so that ten plugs do not add forty entities |
+
+- Names and descriptions say line-neutral, never Zs, Ze or impedance. The result says nothing about the earth path.
+- Renaming an item renames its device. Entity ids and history stay.
+- The overview says for each plug and sub-board what the estimate uses, or what is missing. For a circuit or spur with both power or current and voltage, it says why there is none.
+
+### Changes that clear the steps
+
+The steps describe one stretch of wiring, seen by certain sensors. **Ask first, naming each estimate that would lose its steps,** in the item form, when removing an item, and in the import review. There is no question if none have been collected.
+
+| Change | Steps |
+| --- | --- |
+| The item's voltage, power or current sensor, or its sign | Cleared |
+| The voltage sensor at the other end, or which item that is | Cleared, for every estimate that uses it |
+| The items between the two ends, such as moving a plug to another circuit | Cleared |
+| Removing the item | Deleted, with its entities |
+| Removing its sensors | Kept. They return if the same sensors do, as for the supply |
+| Timing, `min_step`, the meter used as a check, names, cable sizes or lengths, breakers, tests | Kept |
+
+**Start an estimate again** is a new choice in the menu, for the supply or any item. The software cannot see a plug moved to another socket on the same circuit, or a repaired connection, and both change the resistance. It asks for confirmation.
+
+### Code
+
+- `supply.py` becomes `estimates.py`. It lists every estimate for an installation: its sensors, its two ends, what its steps describe, and why an item has none.
+- `collector.py` follows one estimate, for the supply or an item. One clock serves them all.
+- `estimator.py` gets the rule for an idle plug.
+- **Storage:** a file for each item, next to the supply's, which stays as it is. Nothing has to be migrated, and a new step rewrites only its own file.
+- The integration still reloads as a whole when any estimate changes. This can lose a step in progress on other circuits, but none already collected.
+- `options_flow.py` gets the timing fields on plugs and boards, the wider confirmation, and "Start an estimate again".
+- Diagnostics include each estimate without entity or item names.
+
+### Development and tests
+
+- The simulator gets a smart plug on the kettle, on part of the kitchen cable, and a switch that turns the kettle on and off by itself. The garage already has a power and a voltage sensor, so it can serve as the sub-board.
+- Tests without Home Assistant: choosing the other end, each reason for no estimate, what clears the steps, and a plug that is idle for hours before a step.
+
+### Done when
+
+1. The resistance to the simulator's plug and to its sub-board is found within 10%.
+2. The plug's result stays within 10% while the oven, on the same circuit, switches at other times.
+3. A plug that has been idle and silent for hours still records its next step.
+4. The supply keeps its steps, entities and history.
+5. Each change in the table above keeps or clears the steps as it says, and asks first where it should.
+6. On the owner's system, at least one plug reaches 20 steps with a result that is steady from day to day.
+
+### To confirm
+
+1. **Hard-wired appliances,** such as a car charger or oven with its own meter, are left out, because the format cannot say that a sensor is at the appliance and not at the breaker. A car charger would give large, regular steps, so this may be worth adding soon after.
+2. **The card** shows these results in the next step, not this one.
+
 ## What the integration changes
 
 These are reflected in the [strategy](strategy.md) and `CLAUDE.md`:
