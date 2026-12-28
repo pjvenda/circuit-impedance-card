@@ -97,7 +97,7 @@ def _with_grid(home: Installation, replaced: list[str]) -> Installation:
     items = []
     for item in home.items:
         if item.backup and item.id not in side:
-            # Only possible without a grid, or behind a gateway
+            # Only possible without a grid, or behind an islanding switch
             replaced.append(f"{item.name}: backup was yes, but nothing separates it from the grid")
             item = replace(item, backup=None)
         items.append(item)

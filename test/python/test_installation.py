@@ -64,6 +64,22 @@ class Examples(unittest.TestCase):
 
 
 class Meaning(unittest.TestCase):
+    def test_other_names_for_an_islanding_switch(self):
+        for name in ("islanding_switch", "gateway", "sdfi"):
+            house = read({name: "G", "connected": [{"grid": "Grid"}, {"battery": "B"}]})
+            self.assertEqual(house.root.kind, "islanding_switch")
+            self.assertIn("islanding_switch", write(house))
+            self.assertEqual(house.backed_up(), {"g", "b"})
+        with self.assertRaises(InvalidInstallation):
+            read({"gateway": "G", "islanding_switch": "H"})
+
+    def test_a_battery_without_an_islanding_switch_stops_with_the_grid(self):
+        house = read({"board": "A", "connected": [
+            {"grid": "G"}, {"battery": "B"}, {"solar": "S"}, {"circuit": "C"}]})
+        self.assertTrue(house.item("b").can_supply)  # While the grid is connected
+        self.assertFalse(house.runs_without_grid("b") or house.runs_without_grid("s"))
+        self.assertEqual(house.backed_up(), set())
+
     def test_breaker_and_lighting_pass_down_but_not_from_a_supply(self):
         house = example("gateway")
         self.assertEqual(house.breaker("utility_room"), Breaker("B", 32))
@@ -200,7 +216,7 @@ class Refused(unittest.TestCase):
         ("Start with a board", []),
         ("format 2, but only 1", {"format": 2, "board": "A"}),
         ("format must be a whole number", {"format": "one", "board": "A"}),
-        ("start with a board, gateway or junction, not a circuit", {"circuit": "A"}),
+        ("start with a board, islanding switch or junction, not a circuit", {"circuit": "A"}),
         ("cable does not apply to the first item", {"board": "A", "cable": "25/16"}),
         ("no cable of its own to measure", {"board": "A", "sensors": {"power": "sensor.a"}}),
         ("voltage must be a number above 0", {"board": "A", "voltage": 0}),
@@ -231,10 +247,10 @@ class Refused(unittest.TestCase):
         ("earthing only applies to the grid", circuit(earthing="TT")),
         ("earthing must be one of", listed({"grid": "G", "earthing": "PME"})),
         ("Only one grid is supported", listed({"grid": "G"}, {"grid": "H"})),
-        ("Only one gateway is supported", listed({"gateway": "G"}, {"gateway": "H"})),
+        ("Only one islanding switch is supported", listed({"islanding_switch": "G"}, {"gateway": "H"})),
         ("the grid must be connected to the first item", listed({"board": "B", "connected": [{"grid": "G"}]})),
         ("backup does not apply to the grid", {"gateway": "A", "connected": [{"grid": "G", "backup": True}]}),
-        ("backup needs a gateway", listed({"grid": "G"}, {"battery": "B", "backup": True})),
+        ("backup needs an islanding switch", listed({"grid": "G"}, {"battery": "B", "backup": True})),
         ("id same is used twice", listed({"circuit": "B", "id": "same"}, {"circuit": "C", "id": "same"})),
         ("id can only have", circuit(id="Not good")),
         ("cable does not apply to a plug", listed({"plug": "P", "cable": "1.5/1"})),

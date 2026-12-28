@@ -59,7 +59,7 @@ MAX_TEXT = 200_000
 MAX_LISTED = 20
 MAX_NAMES = 3
 
-SAME_FORM = (("board", "gateway", "junction"), ("circuit", "spur"), ("plug", "appliance"))
+SAME_FORM = (("board", "islanding_switch", "junction"), ("circuit", "spur"), ("plug", "appliance"))
 LINE = "\u2003"
 
 
@@ -389,7 +389,7 @@ class InstallationFlow(OptionsFlow):
                 optional("invert"): selector.BooleanSelector(),
             }
         sensors[optional("voltage")] = _entity("voltage", multiple=True)
-        if item.kind in ("grid", "gateway"):
+        if item.kind in ("grid", "islanding_switch"):
             sensors[optional("grid_status")] = _entity("grid_status")
         if _has_timing(item):
             for key, unit in ((CONF_UPDATE_INTERVAL, "s"), (CONF_MIN_STEP, "A")):

@@ -139,6 +139,8 @@ How it is built:
 
 **Backup operation**
 
+Running without the grid is called island mode. The device that separates the house from the grid is a switching device for islanding (SDFI), often sold as a gateway. It is optional: without one, batteries and solar supply the house only while the grid is up, and stop when it drops (owner, 2026-12-28). See [Islanding switch](schema.md#islanding-switch), with sources.
+
 - `backup` on a source sets what it feeds when the grid is off: `all`, a list of nodes (each including everything below it), or nothing, which is the default.
 - An optional `grid_status` entity says whether the grid is connected. Without one, do not guess from zero grid power, because a battery covering the load looks the same.
 - With the grid off: the grid link is shown as disconnected, and circuits without backup as "no supply".

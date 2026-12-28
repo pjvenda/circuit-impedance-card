@@ -1,4 +1,5 @@
-# Whole house behind a gateway, with every supply connected to it
+# Whole house behind an islanding switch, with every supply connected to it.
+# Uses the other name for it, "gateway", which has to be read too.
 gateway: Backup gateway
 sensors: { voltage: sensor.gateway_voltage, grid_status: binary_sensor.grid_connected }
 connected:

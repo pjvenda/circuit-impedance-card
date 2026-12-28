@@ -354,7 +354,7 @@ Status: **confirmed by the owner and built, 2026-12-28.** First part of step 6 i
 | Setup form before | In the installation |
 | --- | --- |
 | `power` or `current`, `invert` | The `grid` item |
-| `grid_status` | The `grid` item. One on the gateway also works. The grid's comes first, also for the card |
+| `grid_status` | The `grid` item. One on the islanding switch also works. The grid's comes first, also for the card |
 | `update_interval`, `min_step` | The `grid` item, on its form for the first time |
 | `voltage` | The first item, usually the consumer unit |
 
@@ -388,7 +388,7 @@ Moved automatically when Home Assistant starts with the new version. The steps s
 | Found | Result |
 | --- | --- |
 | Nothing described yet | A consumer unit and a grid are created with the sensors |
-| Described, without a grid | A grid is added to the first item, because grid sensors were set. `backup: yes` is removed from anything with no gateway between it and that grid, with a warning in the log |
+| Described, without a grid | A grid is added to the first item, because grid sensors were set. `backup: yes` is removed from anything with no islanding switch between it and that grid, with a warning in the log |
 | The item's sensor is empty or the same | The setup sensor is written there |
 | The first item has a different voltage sensor | It stays, and the setup one goes on the grid. Nothing is lost |
 | The grid has a different `power`, `current`, `invert`, `voltage`, `grid_status` or timing | The setup form's replace them, because the steps came from those. A warning in the log names both |
@@ -444,7 +444,7 @@ Stage 1 mostly uses what the estimator already does. [Stage 2](#stage-2-general-
 | `board`, other than the first item | On by default | Everything it measures flows through the whole cable feeding it |
 | `plug` | Off by default | It can be moved. Turn it on for one that stays in its socket |
 | `circuit`, `spur` | Stage 2 | A load part way along uses only part of the cable |
-| `junction`, `gateway`, `solar`, `battery`, `generator` | Not yet | Possible with the same method, but left out to keep this small |
+| `junction`, `islanding_switch`, `solar`, `battery`, `generator` | Not yet | Possible with the same method, but left out to keep this small |
 
 **Additions to the [installation format](schema.md)**
 
@@ -460,7 +460,7 @@ Stage 1 mostly uses what the estimator already does. [Stage 2](#stage-2-general-
 
 As for the supply, power is preferred, lists are not used and `voltage_offset` is ignored.
 
-**The other end** is the nearest board, gateway or junction above it that has one `voltage` sensor.
+**The other end** is the nearest board, islanding switch or junction above it that has one `voltage` sensor.
 
 - The result covers all the wiring between the two. If a sub-board has no voltage sensor, an appliance on it is compared with the main board, and the result includes the cable between the boards. The entity names both ends, so that this is clear.
 - A voltage sensor on a circuit or spur is never used, at either end. A meter at the breaker often reports voltage as well, and that is the board's voltage, not the far end's.

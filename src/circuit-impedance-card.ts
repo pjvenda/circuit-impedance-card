@@ -388,7 +388,7 @@ class CircuitImpedanceCard extends LitElement {
   willUpdate(): void {
     if (!this._config || !this._tree || !this._layout) return;
     this._live =
-      this._entities.length > 0 || this._config.supply.off_grid
+      this._entities.length > 0 || this._config.supply.off_grid || this._view !== "impedance"
         ? readLive(this._tree, this._config, this.hass?.states ?? {}, Date.now())
         : undefined;
     this._island = this._live?.gridOff
@@ -715,7 +715,12 @@ class CircuitImpedanceCard extends LitElement {
     const disagreeing = nodes.filter((n) => this._words(n.node).discrepancies?.length);
     return html`
       <ha-card .header=${this._config.title}>
-        ${this._entities.length > 0 ? this._renderSelector() : nothing}
+        ${this._renderSelector()}
+        ${
+          this._entities.length === 0 && this._view !== "impedance"
+            ? html`<p class="notice" role="status">${this._noSensors()}</p>`
+            : nothing
+        }
         ${
           this._live?.gridOff
             ? html`<p class="notice" role="status">
@@ -828,6 +833,15 @@ class CircuitImpedanceCard extends LitElement {
     if (sources.length === 0) return "No source is set to provide backup.";
     const names = sources.map((s) => s.name).join(" and ");
     return `Zs is worked out from ${names} and is not compared with a limit.`;
+  }
+
+  /** Why the Load and Voltage views are empty */
+  private _noSensors(): string {
+    const needed = this._view === "load" ? "power or current" : "voltage";
+    const where = this._reference
+      ? `Change an item in the settings of the Circuit Impedance integration to add ${needed} sensors.`
+      : `Add ${needed} sensors to this card's options.`;
+    return `This view needs live readings, and no sensors are set. ${where}`;
   }
 
   private _renderSelector() {

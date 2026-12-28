@@ -99,8 +99,8 @@ def are_tails(installation: Installation, item: Item) -> bool:
     root = installation.root
     return item.kind == "grid" or (
         item.parent == root.id
-        and root.kind in ("gateway", "junction")
-        and item.kind in ("board", "gateway", "junction")
+        and root.kind in ("islanding_switch", "junction")
+        and KINDS[item.kind].passes
     )
 
 

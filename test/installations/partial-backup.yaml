@@ -1,4 +1,4 @@
-# A gateway further down, so only some circuits have backup
+# An islanding switch further down, so only some circuits have backup
 board: Main board
 connected:
   - grid: Grid
@@ -8,7 +8,7 @@ connected:
   - circuit: Car charger
     breaker: B40
     cable: 10/4, 18 m
-  - gateway: Backup gateway
+  - islanding_switch: Backup gateway
     breaker: { device: fuse, rating: 63, max_zs: 0.8 }
     cable: 16/10, 4 m
     connected:

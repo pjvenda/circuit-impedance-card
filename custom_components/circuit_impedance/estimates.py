@@ -21,7 +21,7 @@ from .const import (
     DEFAULT_MIN_STEP,
     DEFAULT_UPDATE_INTERVAL,
 )
-from .installation import KINDS, Installation, Item
+from .installation import KINDS, Installation, Item, a_kind
 
 # The same words as in src/live.ts
 GRID_OFF = ("off", "false", "disconnected", "off_grid", "off-grid", "island")
@@ -119,7 +119,7 @@ def grid_of(home: Installation) -> Item | None:
 
 
 def grid_status(home: Installation) -> str | None:
-    """The grid's own sensor, or else the gateway's."""
+    """The grid's own sensor, or else the islanding switch's."""
     items = sorted(home.items, key=lambda item: item.kind != "grid")
     return next(
         (i.sensors[CONF_GRID_STATUS] for i in items if i.sensors.get(CONF_GRID_STATUS)), None
@@ -192,7 +192,7 @@ def wiring(home: Installation, item: Item) -> Wiring | str:
             "appliance or smart plug, add that as an item of its own"
         )
     if not item.can_estimate:
-        return f"this is not possible for a {item.kind} yet"
+        return f"this is not possible for {a_kind(item.kind)} yet"
     if not item.wants_estimate:
         return TURNED_OFF
     volts = item.sensors.get(CONF_VOLTAGE)

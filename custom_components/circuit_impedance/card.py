@@ -26,7 +26,7 @@ class _Card:
         self.home = home
         self.found = infer(home)
         self.grid = grid_of(home)
-        self.gateway = next((i for i in home.items if i.kind == "gateway"), None)
+        self.switch = next((i for i in home.items if i.kind == "islanding_switch"), None)
 
     def config(self) -> dict[str, Any]:
         items = [item for item in self.home.items if item is not self.grid]
@@ -103,8 +103,8 @@ class _Card:
             source["protection"] = protection
         # Solar cannot keep a house supplied alone, so Zs never comes from it
         if item.kind != "solar" and self.home.runs_without_grid(item.id):
-            whole = self.grid is None or self.gateway is self.home.root
-            source["backup"] = "all" if whole else [self.gateway.id]
+            whole = self.grid is None or self.switch is self.home.root
+            source["backup"] = "all" if whole else [self.switch.id]
             if item.ze is None:
                 source["ze_unknown"] = True
         if item.ze is not None:

@@ -43,7 +43,7 @@ class Kind:
 
 KINDS = {
     "board": Kind(connects=True, passes=True),
-    "gateway": Kind(connects=True, passes=True),
+    "islanding_switch": Kind(connects=True, passes=True),
     "junction": Kind(connects=True, passes=True),
     "circuit": Kind(connects=True, load=True),
     "spur": Kind(connects=True, load=True),
@@ -54,6 +54,14 @@ KINDS = {
     "solar": Kind(connects=False, supply=True),
     "generator": Kind(connects=False, supply=True),
 }
+# Other names for a kind, which are read but never written. The IET's term is
+# "switching device for islanding" (SDFI). It is often sold as a gateway.
+ALIASES = {"gateway": "islanding_switch", "sdfi": "islanding_switch"}
+
+
+def a_kind(kind: str) -> str:
+    """A kind in words, such as "an islanding switch"."""
+    return f"{'an' if kind[0] in 'aeiou' else 'a'} {kind.replace('_', ' ')}"
 
 
 class InvalidInstallation(ValueError):
@@ -193,17 +201,17 @@ class Installation:
     def without_grid(self) -> list[Item]:
         """What is on the house side when the grid is disconnected.
 
-        All of it if there is no grid, and nothing if there is no gateway.
+        All of it if there is no grid, and nothing if there is no islanding switch.
         """
         grid = next((i for i in self.items if i.kind == "grid"), None)
         if grid is None:
             return list(self.items)
-        gateway = next((i for i in self.items if i.kind == "gateway"), None)
-        if gateway is None:
+        switch = next((i for i in self.items if i.kind == "islanding_switch"), None)
+        if switch is None:
             return []
-        if grid.parent == gateway.id:
+        if grid.parent == switch.id:
             return [i for i in self.items if i is not grid]
-        return self.below(gateway.id)
+        return self.below(switch.id)
 
     def runs_without_grid(self, id: str) -> bool:
         """Whether a supply keeps running when the grid is disconnected."""
@@ -302,7 +310,7 @@ class _Reader:
             self.fixes.append("Put everything under a board called Consumer unit")
             data = {"board": "Consumer unit", "connected": data}
         if not isinstance(data, dict):
-            raise InvalidInstallation(["Start with a board, gateway or junction"])
+            raise InvalidInstallation(["Start with a board, islanding_switch or junction"])
         version = data.get("format", FORMAT)
         if type(version) is not int or version < 1:
             raise InvalidInstallation(["format must be a whole number, such as 1"])
@@ -363,6 +371,10 @@ class _Reader:
                 f"An item{under} must start with its kind and name, such as circuit: Lights"
             )
             return
+        data = {
+            ALIASES[key] if key in ALIASES and ALIASES[key] not in data else key: value
+            for key, value in data.items()
+        }
         data = self._spelling(data, (*KINDS, *_FIELDS), f"An item{under}")
         kinds = [key for key in data if key in KINDS]
         if len(kinds) != 1:
@@ -374,7 +386,7 @@ class _Reader:
         kind = kinds[0]
         name = data[kind]
         if isinstance(name, bool) or not isinstance(name, (str, int, float)) or not str(name).strip():
-            self.problems.append(f"A {kind}{under} needs a name")
+            self.problems.append(f"{a_kind(kind).capitalize()}{under} needs a name")
             return
         name = str(name).strip()
         values = {
@@ -409,7 +421,7 @@ class _Reader:
         if children is None:
             return
         if not KINDS[kind].connects:
-            self.problems.append(f"{name}: nothing can be connected to {'an' if kind == 'appliance' else 'a'} {kind}")
+            self.problems.append(f"{name}: nothing can be connected to {a_kind(kind)}")
         elif not isinstance(children, list):
             self.problems.append(f"{name}: connected must be a list, with - before each item")
         else:
@@ -425,9 +437,9 @@ class _Reader:
                     self.problems.append(f"{item.name}: {key} {reason}")
 
         if item.parent is None:
-            if item.kind not in ("board", "gateway", "junction"):
+            if not KINDS[item.kind].passes:
                 self.problems.append(
-                    f"{item.name}: start with a board, gateway or junction, not a {item.kind}"
+                    f"{item.name}: start with a board, islanding switch or junction, not {a_kind(item.kind)}"
                 )
             refuse(_LINK, "does not apply to the first item. Put it on what is connected to it")
             if any(key in item.sensors for key in _FLOWS):
@@ -435,9 +447,9 @@ class _Reader:
                     f"{item.name}: the first item has no cable of its own to measure power or current in"
                 )
         elif not kind.has_cable:
-            refuse(_LINK, f"does not apply to {'an' if item.kind == 'appliance' else 'a'} {item.kind}")
+            refuse(_LINK, f"does not apply to {a_kind(item.kind)}")
         if kind.passes:
-            refuse(("load", "supply"), f"does not apply to a {item.kind}")
+            refuse(("load", "supply"), f"does not apply to {a_kind(item.kind)}")
         elif not item.can_load and not item.can_supply:
             self.problems.append(f"{item.name}: load and supply cannot both be no")
         if kind.passes or not item.can_supply:
@@ -445,21 +457,21 @@ class _Reader:
         if item.kind not in ("circuit", "spur"):
             refuse(("lighting",), "only applies to a circuit or spur")
         if not (kind.passes or item.kind in ("circuit", "spur")):
-            refuse(("tests",), f"does not apply to a {item.kind}")
+            refuse(("tests",), f"does not apply to {a_kind(item.kind)}")
         if item.kind != "grid":
             refuse(("earthing",), "only applies to the grid")
         if item.kind != "circuit":
             refuse(("single_load",), "only applies to a circuit")
         if not item.can_estimate:
             refuse(("estimate",), "only applies to an appliance, a plug, or a board fed from another")
-        if "grid_status" in item.sensors and item.kind not in ("grid", "gateway"):
-            self.problems.append(f"{item.name}: grid_status only applies to the grid or a gateway")
+        if "grid_status" in item.sensors and item.kind not in ("grid", "islanding_switch"):
+            self.problems.append(f"{item.name}: grid_status only applies to the grid or an islanding switch")
 
     def _check_whole(self) -> None:
-        for kind in ("grid", "gateway"):
+        for kind in ("grid", "islanding_switch"):
             names = [item.name for item in self.items if item.kind == kind]
             if len(names) > 1:
-                self.problems.append(f"Only one {kind} is supported, but there are: {', '.join(names)}")
+                self.problems.append(f"Only one {kind.replace('_', ' ')} is supported, but there are: {', '.join(names)}")
         grid = [item for item in self.items if item.kind == "grid"]
         if any(item.parent != self.items[0].id for item in grid):
             self.problems.append(f"{grid[0].name}: the grid must be connected to the first item")
@@ -470,7 +482,7 @@ class _Reader:
                 self.problems.append(f"{item.name}: backup does not apply to the grid")
             elif item.backup and item.id not in side:
                 self.problems.append(
-                    f"{item.name}: backup needs a gateway between it and the grid"
+                    f"{item.name}: backup needs an islanding switch (gateway) between it and the grid"
                 )
 
     def _spelling(self, data: dict[Any, Any], known: tuple[str, ...], where: str) -> dict[Any, Any]:

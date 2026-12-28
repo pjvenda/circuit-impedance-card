@@ -9,9 +9,9 @@ Agreed with the owner so far:
 - It has to be easy for a person to write, with or without a tool.
 - The layout shows what is connected to what. There is one list, with no separate list of sources.
 - `load` and `supply` say what an item can do.
-- A backup gateway is a kind of board.
+- An islanding switch is a kind of board. It was first called `gateway`, and is named after the IET's term since 2026-12-28.
 - Home Assistant stores one document per installation.
-- Solar behind a gateway can keep running in a power cut.
+- Solar behind an islanding switch can keep running in a power cut.
 - The first version has one form per item, with import and export for larger changes.
 - A `circuit` described up to its furthest point is enough detail. Sockets around a ring are not listed.
 
@@ -20,7 +20,7 @@ Everything else here is a recommendation until the owner confirms it.
 ## Example
 
 ```yaml
-gateway: Backup gateway
+islanding_switch: Backup gateway
 connected:
   - grid: Grid
     ze: 0.35
@@ -76,7 +76,7 @@ connected:
 - Each entry is an **item**. Its first line gives its kind and name.
 - **`connected`** lists what is wired to an item. It says nothing about which way power flows.
 - An item's **`cable` and `breaker`** belong to the wiring between it and the item it is listed under. The breaker is at the end nearer the root for circuits and boards.
-- The outermost item is the **root**: a board, gateway or junction. It has no cable or breaker of its own.
+- The outermost item is the **root**: a board, islanding switch or junction. It has no cable or breaker of its own.
 - List order is display order. Follow the order of the breakers in the real board.
 
 In code and documentation, an item is a *node*, and its cable and breaker are its *link*. Say "cable" and not "wire", because one cable contains several wires.
@@ -86,7 +86,7 @@ In code and documentation, an item is a *node*, and its cable and breaker are it
 | Kind | Use it for | Can have `connected` | `load` | `supply` |
 | --- | --- | --- | --- | --- |
 | `board` | Consumer unit or distribution board | Yes | – | – |
-| `gateway` | A board that can disconnect the house from the grid | Yes | – | – |
+| `islanding_switch` | A switching device for islanding (SDFI): it separates the house, or part of it, from the grid. Often sold as a gateway. `gateway` and `sdfi` are read as the same | Yes | – | – |
 | `junction` | A joint or split, such as meter tails feeding two boards | Yes | – | – |
 | `circuit` | A circuit, up to its furthest point | Yes | yes | no |
 | `spur` | A branch off a circuit | Yes | yes | no |
@@ -98,7 +98,7 @@ In code and documentation, an item is a *node*, and its cable and breaker are it
 | `generator` | A generator | No | no | yes |
 
 - `load` and `supply` say what an item **can** do. What it is doing now comes from its sensors and is never written here.
-- The table gives the defaults. Write them only for an exception, such as a car charger that can power the house: `supply: yes`. Boards, gateways and junctions do not take them.
+- The table gives the defaults. Write them only for an exception, such as a car charger that can power the house: `supply: yes`. Boards, islanding switches and junctions do not take them.
 - One AC connection is one item. A hybrid inverter with panels and a battery is one `battery` item.
 - `load: no` does not make a small reverse reading an error, because inverters use a little power at night.
 - A `plug` shows no Zs, because its position along the circuit is not known.
@@ -114,10 +114,10 @@ All are optional unless stated.
 | `r1_r2` | As `cable` | R1+R2 of the link in Ω at 20 °C, used instead of cable data. For a ring, the value at the sockets |
 | `breaker` | As `cable` | See below. Items further along use it too, until one has its own. The breaker of an item that can supply is not passed on |
 | `lighting` | `circuit`, `spur` | Uses the lower voltage drop limit. Passed on like `breaker` |
-| `tests` | `circuit`, `spur`, `board`, `gateway`, `junction` | List of `{ date, zs }`. The latest is used, and one without a date counts as the oldest. The rest are kept for comparison |
+| `tests` | `circuit`, `spur`, `board`, `islanding_switch`, `junction` | List of `{ date, zs }`. The latest is used, and one without a date counts as the oldest. The rest are kept for comparison |
 | `ze` | Items that can supply | Impedance of the supply itself, Ω. If it is missing on the grid, it may be guessed: see [Working out what is missing](#working-out-what-is-missing) |
 | `earthing` | `grid` | `TN-S`, `TN-C-S` or `TT`. Used only to guess a missing `ze` |
-| `backup` | Items that can supply | Whether it keeps running without the grid. See **Gateway** |
+| `backup` | Items that can supply | Whether it keeps running without the grid. See [Islanding switch](#islanding-switch) |
 | `load`, `supply` | See **Kinds** | Overrides the default |
 | `single_load` | `circuit` | `yes` if it feeds only one appliance. The circuit's meter can then be used for the [resistance estimate](sensors.md#which-items-get-an-estimate) of an appliance that measures only voltage |
 | `estimate` | `appliance`, `plug`, and any `board` but the root | Whether to estimate the resistance of the wiring to here. The default is `no` for a plug, because it can be moved, and `yes` for the others |
@@ -161,15 +161,25 @@ The neutral is the same size as the line unless the long form says otherwise. Wi
 - `yes`/`no` and `true`/`false` both work. YAML readers disagree about `yes`, so it must also be accepted as text.
 - Put a name in quotes if it contains a colon followed by a space, or `#`.
 
-## Gateway
+## Islanding switch
 
-A gateway cuts the path towards the grid. That is the grid's own cable if the grid is connected directly to the gateway, or the gateway's incoming cable if not.
+"Switching device for islanding" (SDFI) is the IET's term for the device that switches an installation to and from island mode, by separating its own sources from the distribution network ([Wiring Matters, July 2026](https://electrical.theiet.org/wiring-matters/years/2026/110-july-2026/automatic-disconnection-of-supply-for-island-mode-prosumer-electrical-installations/)). A product sold as a gateway can contain one.
+
+From the owner, 2026-12-28:
+
+- **It is optional.** A battery or solar inverter can be connected straight to the consumer unit. It then supplies the house only while the grid is up.
+- **Without the grid, sources must not feed the network.** Those without an islanding switch between them and the grid are taken to stop when it drops.
+- **Exporting while the grid is up is normal** and shown as such. In Great Britain, [regulation 22 of the Electricity Safety, Quality and Continuity Regulations 2002](https://www.legislation.gov.uk/uksi/2002/2665/regulation/22/made) covers sources that run in parallel with the network. For those up to 16 A per phase, disconnecting by themselves when the supply is lost is a condition for connecting by notifying the network operator only.
+
+These rules decide what is drawn as supplied. They do not check whether an installation meets the regulations.
+
+The switch cuts the path towards the grid. That is the grid's own cable if the grid is connected directly to the switch, or the switch's incoming cable if not.
 
 Everything on the other side of the cut stays supplied, as long as something there other than solar has `backup`. This replaces the present lists of backed-up circuits.
 
-- `backup` defaults to `yes` for a battery or solar on the backed-up side of a gateway, and `no` for everything else.
+- `backup` defaults to `yes` for a battery or solar on the backed-up side of an islanding switch, and `no` for everything else.
 - For solar it means that it keeps running alongside a battery or generator. Solar alone does not count as keeping the house supplied, and is not used to work out Zs in a power cut. Set `backup: no` if it shuts down.
-- Without a gateway, nothing is backed up, and `backup: yes` is refused because it would do nothing.
+- Without an islanding switch, nothing is backed up, and `backup: yes` is refused because it would do nothing.
 - With no grid at all, everything that can supply counts as running, unless it has `backup: no`.
 
 A house with only some circuits backed up:
@@ -179,7 +189,7 @@ board: Main board
 connected:
   - grid: Grid
   - circuit: Car charger
-  - gateway: Backup gateway
+  - islanding_switch: Backup gateway
     connected:
       - battery: Battery
       - board: Backed-up circuits
@@ -197,14 +207,14 @@ Sensors are kept apart from the design, because they belong to one Home Assistan
 | `voltage` | All | Measured at the item. One entity, or a list to use the lowest |
 | `voltage_offset` | With `voltage` | Volts to add, to correct a sensor that reads low |
 | `invert` | With `power` or `current` | Reverses the sign |
-| `grid_status` | `gateway`, `grid` | Entity that is off while the grid is disconnected |
+| `grid_status` | `islanding_switch`, `grid` | Entity that is off while the grid is disconnected |
 | `update_interval` | With any sensor | How long the slowest sensor takes to show a change. 5 to 60 s, default 30 |
 | `min_step` | Items with a resistance estimate | Smallest load change used. 2 to 20 A, default 4 for the grid and 2 for anything else |
 
 - **Sign:** for an item that can supply, positive means supplying the house. For everything else, positive means using power.
 - **A meter at the breaker** goes on the circuit. **A smart plug** is a `plug` item on that circuit. Keeping them apart matters, because the resistance estimate needs the plug's own current. See [Impedance sensors](sensors.md).
 - **A meter at an appliance** goes on an `appliance` item. A voltage from the meter at the breaker is the board's voltage, so it is not used as the far end of the circuit.
-- **A house load meter** goes on the board it measures, such as a consumer unit behind a gateway.
+- **A house load meter** goes on the board it measures, such as a consumer unit behind an islanding switch.
 - In a file, sensors go in a `sensors` block inside the item. Exports leave it out unless asked.
 - **The supply estimate** uses the sensors of the grid and the first item. See [which ones](sensors.md#where-each-setting-goes).
 - `voltage` on the grid is for a sensor at the meter, when the first item has a different one. The card does not show it.
@@ -286,12 +296,12 @@ If a file has sensor references, the import has a step to match them to the sens
 List every problem at once, naming the item and the field. Refuse:
 
 - an unknown kind or field, so that a spelling mistake is not silently ignored
-- more than one grid or gateway, or a grid that is not connected to the root
+- more than one grid or islanding switch, or a grid that is not connected to the root
 - `connected` under a kind that cannot have it
 - `load: no` with `supply: no`
 - cable sizes that are not in the resistance table, and sizes, lengths or ratings that are not above zero
 - the same `id` twice, or the same field twice in one item
-- `backup: yes` on the grid, or on something with no gateway between it and the grid
+- `backup: yes` on the grid, or on something with no islanding switch between it and the grid
 - a `format` newer than the software knows
 
 Accept, and show as incomplete: a missing cable, breaker, `ze`, test or sensor, and an installation with no grid.
@@ -335,8 +345,8 @@ One item is one form. Its sections match the layers, so a form never mixes desig
 The format must suit homes other than the owner's (owner, 2026-12-28). There are made-up examples in [test/installations/](../test/installations/). `expected.json` there gives what each one must be read as, so that any other reader can be checked against the same results. They cover:
 
 - one board with only a grid supply, no sensors, and names only
-- a gateway with the grid, battery and solar connected to it, and one board behind it
-- a gateway that backs up only some circuits
+- an islanding switch with the grid, battery and solar connected to it, and one board behind it
+- an islanding switch that backs up only some circuits
 - meter tails split between two boards
 - boards fed from other boards, several levels deep
 - solar connected to a board in an outbuilding
@@ -344,7 +354,7 @@ The format must suit homes other than the owner's (owner, 2026-12-28). There are
 - rings, spurs and smart plugs, and a circuit that can supply the house
 - hard-wired appliances with sensors, and which wiring gets a resistance estimate
 
-Anything that cannot be described is listed here as unsupported, not approximated. At present that is three-phase supplies, more than one grid connection or gateway, and sockets at known positions around a ring. Describing where a spur joins a ring is [noted for later](sensors.md#later).
+Anything that cannot be described is listed here as unsupported, not approximated. At present that is three-phase supplies, more than one grid connection or islanding switch, and sockets at known positions around a ring. Describing where a spur joins a ring is [noted for later](sensors.md#later).
 
 ## How it differs from the card's own options
 
@@ -353,7 +363,7 @@ Anything that cannot be described is listed here as unsupported, not approximate
 | `nodes` with `parent` | Nesting under `connected` |
 | `supply` | A `grid` item |
 | `sources` with `type` and `connects_to` | `solar`, `battery` or `generator` items, listed where they are wired |
-| `backup: all` or a list | A `gateway`, and `backup: yes` or `no` |
+| `backup: all` or a list | An `islanding_switch`, and `backup: yes` or `no` |
 | `protection` | `breaker` |
 | `measured.zs` | `tests` |
 | Sensor options beside the others | A `sensors` block |

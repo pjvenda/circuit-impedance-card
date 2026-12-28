@@ -53,7 +53,7 @@ The card follows changes made there. Its only other options are `default_view`, 
 
 ### Load view
 
-The card opens on this view when it has live sensors. Use the buttons at the top to switch.
+The card opens on this view when it has live sensors. Use the buttons at the top to switch. Without sensors, this view and the Voltage view say so and stay empty.
 
 - Circles show the power each circuit uses, or what a source supplies.
 - Links show the current in the cable above the line, and the power the cable loses as heat below it. The colour and the arc show that current as a share of the breaker rating.
@@ -214,6 +214,8 @@ The resistance entities of the supply appear once these sensors are set. Until t
 ```
 
 The overview shows calculated Zs and works out some of what is missing. Every guess is marked ≈ with its reason. It is not a recommendation, and does not show what is really fitted. If values you entered do not usually go together, the overview points it out. Leave decisions about the wiring to a qualified electrician. The figures come from free published sources, listed in [Reference figures](docs/reference.md), which do not replace BS 7671. The full format is in [Installation format](docs/schema.md). The card shows it, with every guess marked: see [Circuits from the integration](#circuits-from-the-integration).
+
+**Batteries and solar:** connect each one to the board it is wired to. If you have a switching device for islanding (SDFI), often sold as a gateway, add it as an **Islanding switch** and put what it keeps running behind it. Without one, batteries and solar are taken to stop when the grid does.
 
 **Importing sensors:** if the text names sensors, the import lists each one so that you can choose the matching sensor in your Home Assistant. Those with the same name are already chosen. Any left empty is not imported.
 

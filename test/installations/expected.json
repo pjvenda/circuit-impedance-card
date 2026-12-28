@@ -1,6 +1,6 @@
 {
  "gateway": [
-  {"id": "backup_gateway", "kind": "gateway", "parent": null, "cable": null, "breaker": null, "lighting": false, "load": false, "supply": false, "backed_up": true},
+  {"id": "backup_gateway", "kind": "islanding_switch", "parent": null, "cable": null, "breaker": null, "lighting": false, "load": false, "supply": false, "backed_up": true},
   {"id": "grid", "kind": "grid", "parent": "backup_gateway", "cable": [25, 16, 3, null], "breaker": null, "lighting": false, "load": true, "supply": true, "backed_up": false},
   {"id": "roof_panels", "kind": "solar", "parent": "backup_gateway", "cable": [6, 2.5, 12, null], "breaker": ["B", 32], "lighting": false, "load": false, "supply": true, "backed_up": true},
   {"id": "battery", "kind": "battery", "parent": "backup_gateway", "cable": [6, 2.5, 8, null], "breaker": ["B", 32], "lighting": false, "load": true, "supply": true, "backed_up": true},
@@ -38,7 +38,7 @@
   {"id": "main_board", "kind": "board", "parent": null, "cable": null, "breaker": null, "lighting": false, "load": false, "supply": false, "backed_up": false},
   {"id": "grid", "kind": "grid", "parent": "main_board", "cable": [25, 16, 2, null], "breaker": null, "lighting": false, "load": true, "supply": true, "backed_up": false},
   {"id": "car_charger", "kind": "circuit", "parent": "main_board", "cable": [10, 4, 18, null], "breaker": ["B", 40], "lighting": false, "load": true, "supply": false, "backed_up": false},
-  {"id": "backup_gateway", "kind": "gateway", "parent": "main_board", "cable": [16, 10, 4, null], "breaker": [null, 63], "lighting": false, "load": false, "supply": false, "backed_up": true},
+  {"id": "backup_gateway", "kind": "islanding_switch", "parent": "main_board", "cable": [16, 10, 4, null], "breaker": [null, 63], "lighting": false, "load": false, "supply": false, "backed_up": true},
   {"id": "battery", "kind": "battery", "parent": "backup_gateway", "cable": [4, 2.5, 3, null], "breaker": ["B", 25], "lighting": false, "load": true, "supply": true, "backed_up": true},
   {"id": "backed_up_circuits", "kind": "board", "parent": "backup_gateway", "cable": [16, 10, 1, null], "breaker": [null, 63], "lighting": false, "load": false, "supply": false, "backed_up": true},
   {"id": "lights", "kind": "circuit", "parent": "backed_up_circuits", "cable": [1.5, 1, 40, null], "breaker": ["B", 6], "lighting": true, "load": true, "supply": false, "backed_up": true},
