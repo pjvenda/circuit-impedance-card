@@ -17,7 +17,7 @@
   "entity": {
     "sensor": {
       "loop_resistance": {
-        "name": "Loop resistance"
+        "name": "Line-neutral resistance"
       },
       "resistance_status": {
         "name": "Resistance status",

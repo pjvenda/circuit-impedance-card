@@ -129,7 +129,7 @@ async def test_finds_each_resistance(hass, house, entry):
     await house.wait(7200)  # Idle and silent for two hours
     await house.switch(21, "heater", "kettle", "garage")
     for name, ohms in OHMS.items():
-        state = hass.states.get(f"sensor.home_{name}_loop_resistance")
+        state = hass.states.get(f"sensor.home_{name}_line_neutral_resistance")
         assert float(state.state) == pytest.approx(ohms, rel=0.1)
         assert (state.attributes["from"], state.attributes["to"]) == ("Main", name.capitalize())
         assert hass.states.get(f"sensor.home_{name}_resistance_status").state == "ok"
@@ -180,7 +180,7 @@ async def test_steps_survive_a_reload_and_names_can_change(hass, house, entry, d
     assert min(before.values()) >= 2
     assert (await edit(dialog, "kettle", name="Tea"))["type"] is FlowResultType.MENU
     assert steps(entry) == before
-    state = hass.states.get("sensor.home_kettle_loop_resistance")
+    state = hass.states.get("sensor.home_kettle_line_neutral_resistance")
     assert state.attributes["to"] == "Tea"
     names = {d.name for d in dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)}
     assert "Home Tea" in names and "Home Kettle" not in names
@@ -235,7 +235,7 @@ async def test_turning_off_and_on_again(hass, entry, collected, hass_storage):
     for answer, expected in (("keep", count), ("clear", 0)):
         assert (await edit(collected, "kettle", estimate=False))["type"] is FlowResultType.MENU
         assert "kettle" not in entry.runtime_data
-        assert hass.states.get("sensor.home_kettle_loop_resistance").state == "unavailable"
+        assert hass.states.get("sensor.home_kettle_line_neutral_resistance").state == "unavailable"
         form = await edit(collected, "kettle", estimate=True)
         assert form["step_id"] == "resume"
         await collected.send({"steps": answer})
@@ -317,7 +317,7 @@ async def test_the_card_is_told_where_to_find_each_estimate(hass, entry, hass_ws
 
     found, config = await nodes()
     assert found["kettle"] == {
-        "entity": "sensor.home_kettle_loop_resistance",
+        "entity": "sensor.home_kettle_line_neutral_resistance",
         "status": "sensor.home_kettle_resistance_status",
         "from": "Main",
         "to": "Kettle",
@@ -328,7 +328,7 @@ async def test_the_card_is_told_where_to_find_each_estimate(hass, entry, hass_ws
     assert (attributes["collected_steps"], attributes["steps_needed"], attributes["last_step"]) == (0, 20, None)
 
     registry = er.async_get(hass)
-    registry.async_update_entity("sensor.home_kettle_loop_resistance", new_entity_id="sensor.tea")
+    registry.async_update_entity("sensor.home_kettle_line_neutral_resistance", new_entity_id="sensor.tea")
     assert (await nodes())[0]["kettle"]["entity"] == "sensor.tea"
     registry.async_update_entity("sensor.tea", disabled_by=er.RegistryEntryDisabler.USER)
     assert (await nodes())[0]["kettle"]["disabled"] is True
@@ -337,7 +337,7 @@ async def test_the_card_is_told_where_to_find_each_estimate(hass, entry, hass_ws
 async def test_the_card_hears_of_an_estimate_that_is_turned_on(hass, entry, dialog, hass_ws_client):
     await edit(dialog, "kettle", estimate=False)
     await edit(dialog, "garage", estimate=False)
-    er.async_get(hass).async_remove("sensor.home_kettle_loop_resistance")  # As if it had never been on
+    er.async_get(hass).async_remove("sensor.home_kettle_line_neutral_resistance")  # As if it had never been on
     client = await hass_ws_client(hass)
     await client.send_json_auto_id({"type": f"{DOMAIN}/subscribe"})
     await client.receive_json()
@@ -349,4 +349,4 @@ async def test_the_card_hears_of_an_estimate_that_is_turned_on(hass, entry, dial
         nodes = (await client.receive_json())["event"]["config"]["nodes"]
         if "resistance" in (kettle := next(n for n in nodes if n["id"] == "kettle")):
             break
-    assert kettle["resistance"]["entity"] == "sensor.home_kettle_loop_resistance"
+    assert kettle["resistance"]["entity"] == "sensor.home_kettle_line_neutral_resistance"

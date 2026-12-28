@@ -17,7 +17,7 @@ from custom_components.circuit_impedance.const import DOMAIN
 from custom_components.circuit_impedance.diagnostics import async_get_config_entry_diagnostics
 
 VOLTS, GRID, STATUS = "sensor.volts", "sensor.grid", "binary_sensor.grid_status"
-RESISTANCE = "sensor.supply_loop_resistance"
+RESISTANCE = "sensor.supply_line_neutral_resistance"
 STATE = "sensor.supply_resistance_status"
 STEPS = "sensor.supply_accepted_steps"
 CONFIG = {

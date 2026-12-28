@@ -216,7 +216,7 @@ The command is `circuit_impedance/subscribe`, with an optional `entry`. It is in
 
 | Entity | Purpose |
 | --- | --- |
-| `sensor.<circuit>_loop_resistance` | Line-neutral resistance, Ω. Never name it Zs or impedance |
+| `sensor.<circuit>_line_neutral_resistance` | Line-neutral resistance, Ω. Never name it Zs or impedance |
 | `sensor.<circuit>_resistance_change` | Change from baseline, % |
 | `binary_sensor.<circuit>_resistance_high` | Problem state for automations |
 | Diagnostic: accepted steps, last accepted step, rejected steps by reason | Shows whether the estimate can be trusted |
@@ -275,7 +275,7 @@ Status: **confirmed by the owner and built, 2026-12-28.** Checked on the simulat
 
 | Entity | Details |
 | --- | --- |
-| `sensor.<name>_loop_resistance` | Ω, 3 decimals, `state_class: measurement` so that long-term statistics are kept. Unknown until there are 20 steps. No device class, because Home Assistant has none for resistance |
+| `sensor.<name>_line_neutral_resistance` | Ω, 3 decimals, `state_class: measurement` so that long-term statistics are kept. Unknown until there are 20 steps. No device class, because Home Assistant has none for resistance |
 | `sensor.<name>_resistance_status` | Diagnostic, one of the states below |
 | `sensor.<name>_accepted_steps` | Diagnostic. Total since the steps were last cleared |
 | `sensor.<name>_last_accepted_step` | Diagnostic timestamp |
@@ -500,7 +500,7 @@ One device for each item, named after the installation and the item, and linked 
 
 | Entity | Details |
 | --- | --- |
-| Loop resistance | As for the supply. Attributes name the two ends |
+| Line-neutral resistance | As for the supply. Attributes name the two ends |
 | Resistance status | Diagnostic. The same states as the supply, without `grid_disconnected` |
 | Accepted steps, last accepted step | Diagnostic, and off by default, so that ten items do not add forty entities |
 

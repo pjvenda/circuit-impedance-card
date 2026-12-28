@@ -197,7 +197,7 @@ The resistance entities of the supply appear once these sensors are set. Until t
 
 | Entity | Shows |
 | --- | --- |
-| Loop resistance | The estimate in Ω, from the latest 50 load steps. Unknown until there are 20, which can take several days |
+| Line-neutral resistance | The estimate in Ω, from the latest 50 load steps. Unknown until there are 20, which can take several days |
 | Resistance status | Whether to trust it. Attributes give the standard error, and how many load changes were rejected and why |
 | Accepted steps | Load steps used since the start |
 | Last accepted step | When the latest one happened |
