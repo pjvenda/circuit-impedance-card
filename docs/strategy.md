@@ -164,7 +164,7 @@ A schematic of each board with one row per circuit, showing Zs, current, drop an
 - The wires are SVG. Names and values are HTML buttons in rows of a fixed height, so a screen reader can read them and they reflow on a phone.
 - All quantities come from the same code as the three views, so the two cards cannot disagree. A wire takes the most serious status of anything on its circuit.
 - Selecting a value opens the details panel of that view below the board.
-- It shows the layout of the boards (owner, 2026-12-29): a bar and its first set of breakers. The bars run from left to right in the order they feed each other, such as gateway, consumer unit and garage. The circuits of a sub-board come straight after the breaker that feeds it. Everything else is a plain wire, so spurs, plugs and appliances further along are left out. One that is close to or over a limit is named under its circuit, so that nothing serious is hidden.
+- It shows the layout of the boards (owner, 2026-12-29): a bar and its first set of breakers. The bars run from left to right in the order they feed each other, such as gateway, consumer unit and garage. The circuits of a sub-board come straight after the breaker that feeds it. Every circuit with a breaker in the board is shown, also if it feeds a single appliance such as an immersion heater (owner, 2026-12-29). Everything else is a plain wire, so spurs, plugs and appliances further along are left out. One that is close to or over a limit is named under its circuit, so that nothing serious is hidden.
 - A gateway is drawn as a board, with supplies and their breakers on its left (owner, 2026-12-29). Isolators cannot be entered yet, so they are not drawn.
 - The integration says which items are boards (`board`). Without it, a node with breakers connected to it is one.
 - The layout follows from the room there is: supplies beside the bar they feed, then above the drawing, then values under the names. On a very wide screen it stays compact and centred.
@@ -242,7 +242,7 @@ As of 2026-12-29. Update this when it changes.
 - **Also built:** the card shows those results in the details panel, in all three views. See the [specification](sensors.md#specification-resistance-on-the-card). Zs and Ze are labelled line-earth (L-E) wherever they show (owner, 2026-12-28).
 - **Simulator:** it now has a gateway between the supplies and the consumer unit. A separate Home Assistant with 5 load steps each gave 0.107 Ω for the supply (0.10 Ω true), 0.0054 Ω for the cable to the consumer unit (0.0052 Ω) and 0.267 Ω for the kettle plug (0.267 Ω).
 - **Guess marks** (owner, 2026-12-28): built. The "?" on a circle belongs to impedance, so only the Impedance view shows it. In the Load and Voltage views, the details panel names the items whose guessed cable a cable loss, voltage or drop rests on.
-- **Proposed next, for the owner to choose:** [general circuits](sensors.md#stage-2-general-circuits), or a first release. The icon for HACS is a draft, for the owner to approve.
+- **Proposed next, for the owner to choose:** [general circuits](sensors.md#stage-2-general-circuits), or a first release. The icon for HACS is accepted for now (owner, 2026-12-29).
 - **Needs time, not work:** alert limits depend on at least 4 weeks of readings from real meters. The integration has not been installed on the owner's own system yet.
 - An older version of the integration cannot read an installation once this one has opened it.
 

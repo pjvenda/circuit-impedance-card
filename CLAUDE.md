@@ -125,7 +125,7 @@ See [Where things stand](docs/strategy.md#where-things-stand), then "Order of wo
 
 - The HACS type is Integration. The release has the built card inside it, as a zip (`hacs.json`), and the default branch is hidden in HACS because it has no built card.
 - The version is in both `package.json` and `manifest.json`. A test and the release workflow check that they agree.
-- Brand images are in the integration's `brand/`: `icon.png` (256 px) and `icon@2x.png` (512 px), drawn from `docs/brand/icon.svg`. A draft, until the owner approves it. After changing the SVG, export both again with a transparent background.
+- Brand images are in the integration's `brand/`: `icon.png` (256 px) and `icon@2x.png` (512 px), drawn from `docs/brand/icon.svg`. Accepted by the owner for now (2026-12-29). After changing the SVG, export both again with a transparent background.
 - HACS needs a public repo with a description, topics and a published GitHub release. The `hacs` CI job is switched off with `if: false` until then (owner decision, 2026-12-26).
 - Publishing a release triggers `.github/workflows/release.yml`, which attaches the zip and the built JS. `dist/` output is not committed.
 - Test the release as a HACS custom repository before submitting it to `hacs/default`.
