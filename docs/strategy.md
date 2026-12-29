@@ -68,7 +68,7 @@ Impedance, Load and Voltage show the same tree in one pane, switched with a sele
 - Selecting a node outlines the links back to the supply, not the nodes, and the details panel shows what each step adds. The other views should do the same.
 - Neutral lines use `--secondary-text-color`, because `--disabled-color` is too faint in dark themes.
 - Links that add nothing are drawn at the minimum width. A link without cable data says so and never shows zero. Its node shows no Zs, and the nodes below it show "≥" without a status, unless they are already over the limit.
-- A Zs that rests on a guess is marked "≈" and is not compared with a limit. The item where the guess was made carries a "?" with a tooltip that says what it was based on, instead of the word "guess" (owner, 2026-12-28). The details panel lists each guess, why it was made and its source.
+- A Zs that rests on a guess is marked "≈" and is not compared with a limit. In this view only, the item where the guess was made carries a "?" with a tooltip that says what it was based on, instead of the word "guess" (owner, 2026-12-28). The details panel lists each guess, why it was made and its source.
 
 - If a node's voltage sensor fails, its Zs is not shown (owner decision, 2026-12-26). A missing reading affects that node only. No voltage also affects the nodes below it.
 - The links leading only to that node lose their R1+R2 too and are drawn dashed. They end at the last working voltage sensor or where something else joins, so links shared with healthy circuits stay. Points along those links lose their Zs as well, because they have no working sensor of their own (owner decision, 2026-12-26).
@@ -216,9 +216,7 @@ As of 2026-12-28. Update this when it changes.
 - **Last built:** stage 1 of [circuit resistance](sensors.md#specification-circuit-resistance), confirmed by the owner on 2026-12-28. It estimates the wiring to hard-wired appliances and sub-boards, and to smart plugs if turned on. Checked in a separate Home Assistant with 5 steps each on the simulator: 0.273 Ω and 0.276 Ω for a true 0.267 Ω, and 0.334 Ω for 0.326 Ω. The full 20 steps, and hours of silence before a step, are covered by the tests only.
 - **Also built:** the card shows those results in the details panel, in all three views. See the [specification](sensors.md#specification-resistance-on-the-card). Zs and Ze are labelled line-earth (L-E) wherever they show (owner, 2026-12-28).
 - **Simulator:** it now has a gateway between the supplies and the consumer unit. A separate Home Assistant with 5 load steps each gave 0.107 Ω for the supply (0.10 Ω true), 0.0054 Ω for the cable to the consumer unit (0.0052 Ω) and 0.267 Ω for the kettle plug (0.267 Ω).
-- **Next** (owner, 2026-12-28): the "?" that marks a guess belongs to impedance.
-  - Keep it on the circles in the Impedance view. Remove it from the circles in the Load and Voltage views.
-  - In those views, say in the details panel that a value rests on a guess, where that matters, such as a voltage drop or heat loss worked out from a guessed cable.
+- **Guess marks** (owner, 2026-12-28): built. The "?" on a circle belongs to impedance, so only the Impedance view shows it. In the Load and Voltage views, the details panel names the items whose guessed cable a cable loss, voltage or drop rests on.
 - **Proposed next, for the owner to choose:** [general circuits](sensors.md#stage-2-general-circuits) and [editing on the diagram](#setting-up-circuits), while readings collect. The diagram could come first if filling in the installation with forms is what holds things up.
 - **Needs time, not work:** alert limits depend on at least 4 weeks of readings from real meters. The integration has not been installed on the owner's own system yet.
 - An older version of the integration cannot read an installation once this one has opened it.

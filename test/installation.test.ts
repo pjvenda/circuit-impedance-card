@@ -87,9 +87,13 @@ describe("installations from the integration", () => {
     const root = buildTree(config, true);
     const at = readVoltages(root, config, readLive(root, config, states, 0)).nodes;
     expect(at.get("a")).toMatchObject({ isGuess: true, isDropGuess: true, status: "none" });
+    // Named in the details panel, because the "?" is for impedance only
+    expect(at.get("a")).toMatchObject({ dropGuesses: ["a"], estimateGuesses: ["a"] });
     expect(at.get("a")!.drop).toBeGreaterThan(0);
     // Between two readings, the cable does not matter
     expect(at.get("b")).toMatchObject({ isGuess: false, isDropGuess: false, status: "ok" });
+    // Its reading is certain, but the estimate it is compared with is not
+    expect(at.get("b")).toMatchObject({ dropGuesses: [], estimateGuesses: ["b"] });
   });
 
   it("does not compare anything without Ze, except a measured Zs", () => {

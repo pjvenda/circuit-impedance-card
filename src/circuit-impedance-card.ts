@@ -94,7 +94,7 @@ interface NodeView {
   ratio?: number;
   status: Status | "flow";
   badge?: string;
-  /** Set if the value uses a guess made for this item: what it was based on */
+  /** Set if Zs uses a guess made for this item: what it was based on. Impedance view only. */
   guess?: string;
   /** Accessible description, without the name */
   description: string;
@@ -651,7 +651,6 @@ class CircuitImpedanceCard extends LitElement {
       ratio: isOrigin ? undefined : at.ratio,
       status: isOrigin || at.ratio === undefined ? "flow" : at.status,
       badge: at.isMeasured ? "M" : undefined,
-      guess: at.isGuess && !at.isMeasured ? guessText(node.config.guess, node.config.inferred) : undefined,
       description: [
         `${at.isMeasured ? "measured" : "estimated"} ${volts(at.volts)}`,
         live?.correction && `corrected by ${signed(live.correction)} V`,
@@ -1088,6 +1087,7 @@ class CircuitImpedanceCard extends LitElement {
       if (live.loss !== undefined) {
         const guess = isCableGuess(node) ? "≈" : prefix;
         rows.push(["Lost as heat in its cable, estimated", `${guess}${lossWatts(live.loss)}`]);
+        if (isCableGuess(node)) rows.push(["Cable loss rests on a guess for", node.name]);
       }
       if (live.ratio !== undefined) {
         rows.push([
@@ -1163,6 +1163,7 @@ class CircuitImpedanceCard extends LitElement {
     const live = this._live?.nodes.get(node.id);
     const origin = this._originName(node);
     const rows: [string, string][] = [];
+    const guesses = new Set<string>();
     if (at?.volts === undefined) rows.push(["Status", this._noVoltage(node).text]);
     else {
       const isOrigin = this._isOrigin(node);
@@ -1175,14 +1176,18 @@ class CircuitImpedanceCard extends LitElement {
       }
       // An estimate from an assumed voltage says nothing about a reading.
       const parent = this._voltages!.nodes.get(route[route.length - 2]?.node.id ?? "");
-      if (!at.isMeasured) rows.push(["Voltage, estimated", volts(at.volts)]);
-      else if (at.estimate !== undefined && parent?.anchored) {
+      const isCompared = at.isMeasured && at.estimate !== undefined && parent?.anchored;
+      if (!at.isMeasured || isCompared) for (const name of at.estimateGuesses) guesses.add(name);
+      const mark = at.estimateGuesses.length > 0 ? "≈ " : "";
+      if (!at.isMeasured) rows.push(["Voltage, estimated", `${mark}${volts(at.volts)}`]);
+      else if (isCompared) {
         rows.push(
-          ["Voltage, estimated", volts(at.estimate)],
-          ["Measured vs estimated", `${signed(at.volts - at.estimate)} V`],
+          ["Voltage, estimated", `${mark}${volts(at.estimate!)}`],
+          ["Measured vs estimated", `${mark}${signed(at.volts - at.estimate!)} V`],
         );
       }
       if (!isOrigin && at.drop !== undefined) {
+        for (const name of at.dropGuesses) guesses.add(name);
         rows.push([
           `Change from ${origin}`,
           `${at.isDropGuess ? "≈ " : ""}${signed(-at.drop)} V (${signed(-at.dropShare! * 100)}%)`,
@@ -1194,6 +1199,9 @@ class CircuitImpedanceCard extends LitElement {
           `${Math.round(node.dropLimit * 100)}%`,
         ]);
       }
+    }
+    if (guesses.size > 0) {
+      rows.push(["Estimates here rest on guesses for", [...guesses].join(", ")]);
     }
     if (live?.amps !== undefined && live.supplied) {
       rows.push(["Current in its cable", `${live.partial ? "At least " : ""}${amps(live.amps)}`]);

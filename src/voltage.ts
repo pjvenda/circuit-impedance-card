@@ -17,6 +17,10 @@ export interface VoltageNode {
   isGuess: boolean;
   /** `drop` rests on a guessed cable, so it is not compared with the limit */
   isDropGuess: boolean;
+  /** Names of the items whose guessed cable `drop` rests on */
+  dropGuesses: string[];
+  /** The same for `estimate` */
+  estimateGuesses: string[];
   /** Volts lost since the origin. Negative is a rise. */
   drop?: number;
   /** Drop as a fraction of the nominal voltage */
@@ -61,10 +65,10 @@ export function readVoltages(root: TreeNode, config: CardConfig, live: Live): Vo
 
   interface Upstream {
     volts?: number;
-    /** `volts`, `calculated` and `origin` rest on a guessed cable */
-    voltsGuess: boolean;
-    calculatedGuess: boolean;
-    originGuess: boolean;
+    /** Items whose guessed cable `volts`, `calculated` and `origin` rest on */
+    voltsGuesses: string[];
+    calculatedGuesses: string[];
+    originGuesses: string[];
     anchored: boolean;
     /** Calculated drop since the origin */
     calculated?: number;
@@ -87,10 +91,12 @@ export function readVoltages(root: TreeNode, config: CardConfig, live: Live): Vo
     const anchored = volts !== undefined && (isMeasured || up.anchored);
 
     const lostGuess = isCableGuess(node) && lost !== 0;
-    const voltsGuess = !isMeasured && (up.voltsGuess || lostGuess);
-    const calculatedGuess = up.calculatedGuess || lostGuess;
+    const ownGuesses = lostGuess ? [node.name] : [];
+    const estimateGuesses = [...up.voltsGuesses, ...ownGuesses];
+    const voltsGuesses = isMeasured ? [] : estimateGuesses;
+    const calculatedGuesses = [...up.calculatedGuesses, ...ownGuesses];
     const isDifference = anchored && up.anchored && up.volts !== undefined;
-    const isGuess = isDifference && isMeasured ? up.voltsGuess : lostGuess;
+    const isGuess = isDifference && isMeasured ? up.voltsGuesses.length > 0 : lostGuess;
 
     // Readings are compared only with other readings, never with an assumed voltage.
     const linkDrop = isHidden
@@ -100,7 +106,10 @@ export function readVoltages(root: TreeNode, config: CardConfig, live: Live): Vo
         : lost;
     const isFromOrigin = up.originMeasured && up.origin !== undefined && anchored;
     const drop = isHidden ? undefined : isFromOrigin ? up.origin! - volts! : calculated;
-    const isDropGuess = isFromOrigin ? up.originGuess || voltsGuess : calculatedGuess;
+    const dropGuesses = isFromOrigin
+      ? [...new Set([...up.originGuesses, ...voltsGuesses])]
+      : calculatedGuesses;
+    const isDropGuess = dropGuesses.length > 0;
     const dropShare = drop === undefined ? undefined : drop / nominal;
     const ratio =
       dropShare === undefined || node.dropLimit === undefined || isDropGuess
@@ -108,10 +117,10 @@ export function readVoltages(root: TreeNode, config: CardConfig, live: Live): Vo
         : Math.max(0, dropShare) / node.dropLimit;
     nodes.set(node.id, {
       volts, isMeasured, estimate, anchored, linkDrop, drop, dropShare, ratio,
-      isGuess, isDropGuess, status: statusFor(ratio),
+      isGuess, isDropGuess, dropGuesses, estimateGuesses, status: statusFor(ratio),
     });
     for (const next of [...node.children, ...node.sources]) {
-      visit(next, { ...up, volts, anchored, calculated, voltsGuess, calculatedGuess });
+      visit(next, { ...up, volts, anchored, calculated, voltsGuesses, calculatedGuesses });
     }
   };
 
@@ -123,14 +132,14 @@ export function readVoltages(root: TreeNode, config: CardConfig, live: Live): Vo
     // With a reading, the origin is that reading plus what its own cable loses.
     const origin = own === undefined ? nominal : lost === undefined ? undefined : own + lost;
     if (own !== undefined) supply ??= origin;
-    const originGuess = own !== undefined && isCableGuess(top) && lost !== 0;
+    const originGuesses = own !== undefined && isCableGuess(top) && lost !== 0 ? [top.name] : [];
     visit(top, {
       volts: origin,
       anchored: own !== undefined,
-      voltsGuess: originGuess,
+      voltsGuesses: originGuesses,
       calculated: 0,
-      calculatedGuess: false,
-      originGuess,
+      calculatedGuesses: [],
+      originGuesses,
       origin,
       originMeasured: own !== undefined,
     });
