@@ -44,7 +44,7 @@
     "step": {
       "init": {
         "title": "Your installation",
-        "description": "Describe your boards, circuits and supplies. Enter only what you know. The card shows it.",
+        "description": "Describe your boards, circuits and supplies. Enter only what you know. The card shows it.{diagram}",
         "menu_options": {
           "start": "Start with a consumer unit and grid",
           "overview": "Overview",

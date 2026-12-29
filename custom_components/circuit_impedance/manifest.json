@@ -1,9 +1,18 @@
 {
   "domain": "circuit_impedance",
   "name": "Circuit Impedance",
-  "codeowners": ["@pjvenda"],
+  "after_dependencies": [
+    "frontend",
+    "panel_custom"
+  ],
+  "codeowners": [
+    "@pjvenda"
+  ],
   "config_flow": true,
-  "dependencies": ["websocket_api"],
+  "dependencies": [
+    "http",
+    "websocket_api"
+  ],
   "documentation": "https://github.com/pjvenda/circuit-impedance-card",
   "integration_type": "service",
   "iot_class": "calculated",

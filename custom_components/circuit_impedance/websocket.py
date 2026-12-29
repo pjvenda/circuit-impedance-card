@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 import probatio
@@ -28,7 +29,7 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, subscribe)
 
 
-def _message(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
+def card_message(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
     stored = entry.options.get(CONF_INSTALLATION)
     if not stored:
         return {"entry": entry.entry_id, "config": None}
@@ -72,34 +73,40 @@ def _resistances(
     return result
 
 
-@websocket_api.websocket_command(
-    {
-        probatio.Required("type"): f"{DOMAIN}/subscribe",
-        probatio.Optional("entry"): str,
-    }
-)
 @callback
-def subscribe(
+def find_entry(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
-) -> None:
-    """Without an entry, uses the only one there is."""
+) -> ConfigEntry | None:
+    """The installation asked for, or the only one. Reports an error if there is none."""
     entries = hass.config_entries.async_entries(DOMAIN)
     if wanted := msg.get("entry"):
         entries = [entry for entry in entries if entry.entry_id == wanted]
     if not entries:
         connection.send_error(msg["id"], "not_found", "This installation does not exist")
-        return
+        return None
     if len(entries) > 1:
         choices = ", ".join(f"{entry.entry_id} ({entry.title})" for entry in entries)
         connection.send_error(msg["id"], "several", f"Set entry to one of: {choices}")
+        return None
+    return entries[0]
+
+
+@callback
+def follow(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+    message: Callable[[HomeAssistant, ConfigEntry], dict[str, Any]],
+) -> None:
+    """Sends a message about an installation now, and again whenever it changes."""
+    if (entry := find_entry(hass, connection, msg)) is None:
         return
-    entry = entries[0]
     sent: dict[str, Any] = {}
 
     @callback
     def send(updated: ConfigEntry) -> None:
         nonlocal sent
-        sent = _message(hass, updated)
+        sent = message(hass, updated)
         connection.send_event(msg["id"], sent)
 
     @callback
@@ -114,7 +121,7 @@ def subscribe(
     @callback
     def renamed(event: Event[er.EventEntityRegistryUpdatedData]) -> None:
         """The card finds the resistances by entity id, which people can change."""
-        if hass.config_entries.async_get_entry(entry.entry_id) and _message(hass, entry) != sent:
+        if hass.config_entries.async_get_entry(entry.entry_id) and message(hass, entry) != sent:
             send(entry)
 
     @callback
@@ -135,3 +142,17 @@ def subscribe(
     connection.subscriptions[msg["id"]] = stop
     connection.send_result(msg["id"])
     send(entry)
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required("type"): f"{DOMAIN}/subscribe",
+        probatio.Optional("entry"): str,
+    }
+)
+@callback
+def subscribe(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Without an entry, uses the only one there is."""
+    follow(hass, connection, msg, card_message)

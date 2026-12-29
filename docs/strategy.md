@@ -39,8 +39,8 @@ Every calculated value is an estimate. None of this replaces inspection and test
 | Multiple sources, two-way flow, configurable backup | **Built** (not released) |
 | Board card | **Built** (not released) |
 | Installation format, with import and export | **Built** in the integration (not released), and shown by the card. See [Installation format](schema.md) |
-| Setting up circuits visually | **Built** in the integration's setup dialogs (not released) |
-| Editing on the diagram | Requested (owner, 2026-12-28), not built. See [Setting up circuits](#setting-up-circuits) |
+| Setting up circuits visually | **Built** in the integration's setup dialogs and on the diagram (not released) |
+| Editing on the diagram | **Built** (not released): in the card's settings and on a page of its own. See [Setting up circuits](#setting-up-circuits) |
 | Matching sensors when importing | **Built** in the integration (not released). See [Installation format](schema.md#matching-sensors) |
 | Inferred cable length and size | **Built** in the integration (not released). The card shows the results, marked as guesses |
 | Finding and describing spurs on ring circuits | Requested (owner, 2026-12-28), noted for [later](sensors.md#later) |
@@ -176,19 +176,30 @@ A consumer unit schematic with one row per circuit, showing Zs, current, drop an
 
 Users must be able to set up circuits, sensors, and optional cable length and conductor size (CSA) without writing YAML. YAML keeps working.
 
-- **In the integration:** circuits are set up in Home Assistant's own dialogs. The card shows the installation without further setup. An editor to choose the installation and view is not built yet.
-- **On the diagram** (requested by the owner, 2026-12-28; the details below are proposed, not built): once an installation exists, most settings are changed on a screen that shows it as a diagram, apart from the Impedance, Load and Voltage views.
-  - Select a cable to change its size, length, ring or radial, and breaker. Select a node to change its name, sensors, tests and notes. A **+** on a node adds something to it.
-  - Items with something missing or guessed are marked, so the diagram shows what is left to fill in.
-  - It opens from the integration's settings button, as a panel for administrators only. Home Assistant supports this (`config_panel_domain`, checked in 2026.12.3). The card on dashboards stays for viewing.
-  - It uses the same layout code as the card, and saves through the integration with the same checks as the forms. If somebody else has changed the installation meanwhile, it does not overwrite their change.
-  - The forms and import stay until the diagram can do the same. The first item still comes from "Start with a consumer unit and grid" or an import.
-  - Choosing an item on the diagram is in scope. Dragging items to move them is not: "Connected to" is a list.
-  - The integration has to ship the JavaScript for this, so it also needs the packaging planned for the release.
-- **YAML-only users** have no visual circuit editor. If one is wanted later, it could go in the card editor: `getConfigElement` returns a small Lit element that wraps Home Assistant's `ha-form` and fires `config-changed`, with no new dependencies.
-  - The circuit list uses the object selector with `fields` and `multiple: true`. Sensors use the entity selector, filtered by device class.
-  - The simpler `getConfigForm` is static, so it cannot offer the current circuits as a `parent` list.
-  - `ha-form` is not a documented API for custom elements. Check it in the dev container first.
+Reviewed on 2026-12-29, when the owner asked for circuits to be easier to add, remove and change where the card is set up. What made it hard:
+
+- The circuits were not where people look for them. Editing the card on a dashboard only showed YAML, and the forms were in the integration's settings.
+- Every change went through a menu, then a list of names, then a long form, with no picture of where the item is.
+- Nothing showed which circuits still had something missing. Their order could only be changed by importing.
+
+What was built is one diagram editor, opened from three places. The [mockup](mockups/README.md#editing-on-the-diagram) shows the idea.
+
+- **Where the card is set up:** editing either card on a dashboard shows its few options, with the diagram below. The preview beside it follows each change. Circuits are saved as they are changed, not with the card, and the dialog says so.
+- **On a page of its own,** with room for a large installation, linked from the integration's settings dialog. It is for administrators only and is not in the sidebar.
+- **In the settings dialog,** the forms, overview, import and export stay as they were.
+
+How it works:
+
+- Selecting a circle or cable opens its form below the diagram. **+** on an item connects something new to it, and suggests the likeliest kind. **Add, then another** is for entering a whole board.
+- An item can be moved up or down among those beside it, moved elsewhere with "Connected to", or removed with or without what is connected to it.
+- A "?" marks an item with something missing or guessed, and "!" one whose values do not usually go together. This diagram describes the installation, so the rule that keeps "?" out of the Load and Voltage views does not apply to it.
+- It uses the same layout code as the card. The integration decides which fields apply, checks every change with the same rules as the forms, and asks the same questions before load steps are lost.
+- If somebody else changed the installation meanwhile, nothing is saved and the person is told. Unsaved changes are never dropped without asking.
+- The fields are plain HTML inputs, not Home Assistant's `ha-form`, which is not a documented API for custom elements.
+- **Not `config_panel_domain`,** as first proposed. Checked in 2026.12: it makes the settings button open the page instead of the dialog, which would hide import, export and the overview. It could be used once the page has these too.
+- The page needs the built card in the integration's `frontend/` folder. Without it, the link is left out and everything else works. The release has to put it there.
+- Dragging items to move them is not planned: "Connected to" is a list. There is no undo.
+- **YAML-only users** have no visual circuit editor. A card that lists its own circuits opens as YAML, with a message that says why.
 
 Incomplete circuits must be handled while they are being entered, and a card editor must never drop config keys it does not recognise.
 
@@ -217,13 +228,14 @@ Open: baseline period, alert thresholds, minimum load, and whether the trend app
 
 ## Where things stand
 
-As of 2026-12-28. Update this when it changes.
+As of 2026-12-29. Update this when it changes.
 
-- **Last built:** stage 1 of [circuit resistance](sensors.md#specification-circuit-resistance), confirmed by the owner on 2026-12-28. It estimates the wiring to hard-wired appliances and sub-boards, and to smart plugs if turned on. Checked in a separate Home Assistant with 5 steps each on the simulator: 0.273 Ω and 0.276 Ω for a true 0.267 Ω, and 0.334 Ω for 0.326 Ω. The full 20 steps, and hours of silence before a step, are covered by the tests only.
+- **Last built** (2026-12-29): the [Board card](#board-card), and [editing on the diagram](#setting-up-circuits). The editor was checked in a separate Home Assistant 2026.12: adding, changing, moving and removing items, a change made in two windows at once, the card's settings, the page, a dark theme and a phone width.
+- **Before that:** stage 1 of [circuit resistance](sensors.md#specification-circuit-resistance), confirmed by the owner on 2026-12-28. It estimates the wiring to hard-wired appliances and sub-boards, and to smart plugs if turned on. Checked in a separate Home Assistant with 5 steps each on the simulator: 0.273 Ω and 0.276 Ω for a true 0.267 Ω, and 0.334 Ω for 0.326 Ω. The full 20 steps, and hours of silence before a step, are covered by the tests only.
 - **Also built:** the card shows those results in the details panel, in all three views. See the [specification](sensors.md#specification-resistance-on-the-card). Zs and Ze are labelled line-earth (L-E) wherever they show (owner, 2026-12-28).
 - **Simulator:** it now has a gateway between the supplies and the consumer unit. A separate Home Assistant with 5 load steps each gave 0.107 Ω for the supply (0.10 Ω true), 0.0054 Ω for the cable to the consumer unit (0.0052 Ω) and 0.267 Ω for the kettle plug (0.267 Ω).
 - **Guess marks** (owner, 2026-12-28): built. The "?" on a circle belongs to impedance, so only the Impedance view shows it. In the Load and Voltage views, the details panel names the items whose guessed cable a cable loss, voltage or drop rests on.
-- **Proposed next, for the owner to choose:** [general circuits](sensors.md#stage-2-general-circuits) and [editing on the diagram](#setting-up-circuits), while readings collect. The diagram could come first if filling in the installation with forms is what holds things up.
+- **Proposed next, for the owner to choose:** [general circuits](sensors.md#stage-2-general-circuits), or packaging the card inside the integration, which the page for editing needs in a release.
 - **Needs time, not work:** alert limits depend on at least 4 weeks of readings from real meters. The integration has not been installed on the owner's own system yet.
 - An older version of the integration cannot read an installation once this one has opened it.
 

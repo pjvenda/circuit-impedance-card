@@ -9,6 +9,8 @@ services:
       - ./dev/simulator.yaml:/config/simulator.yaml:ro
       - ./dist:/config/www/dev:ro
       - ./custom_components/circuit_impedance:/config/custom_components/circuit_impedance:ro
+      # The page for editing on a diagram loads the card from the integration
+      - ./dist:/config/custom_components/circuit_impedance/frontend:ro
       - ./dev/loader.js:/config/www/dev-loader.js:ro
     environment: ["TZ=Europe/London"]
     restart: unless-stopped

@@ -39,7 +39,7 @@ type: custom:circuit-impedance-card
 title: House circuits
 ```
 
-The card follows changes made there. Its only other options are `default_view`, `stale_after` and `entry`, which is needed only if there is more than one installation. The card then lists the values to choose from. Do not combine it with `nodes`.
+The card follows changes made there. To change the circuits, edit the card on its dashboard: see [Editing circuits on a diagram](#editing-circuits-on-a-diagram). Its only other options are `default_view`, `stale_after` and `entry`, which is needed only if there is more than one installation. The card then lists the values to choose from. Do not combine it with `nodes`.
 
 ## Reading the card
 
@@ -204,7 +204,7 @@ A separate integration in this repo lets you describe your installation in forms
 
 **It needs** Home Assistant 2026.10 or later and a single-phase supply. The resistance estimate also needs a voltage sensor near the meter, and grid power or current that shows direction.
 
-1. Copy `custom_components/circuit_impedance` into the `custom_components` folder of your Home Assistant configuration, then restart.
+1. Copy `custom_components/circuit_impedance` into the `custom_components` folder of your Home Assistant configuration. Put a copy of the built card, `circuit-impedance-card.js`, in its `frontend` folder. Then restart.
 2. Go to **Settings > Devices & services > Add integration** and choose **Circuit Impedance**.
 3. Give it a name, then press its settings button. Choose **Start with a consumer unit and grid**, or **Import** a description.
 4. Under **Change an item**, add the voltage sensor to the consumer unit, and the power or current sensor to the grid. On the grid, also set **Slowest sensor** to how long the slowest of these takes to show a change. If you are not sure, leave it empty for 30 seconds.
@@ -228,7 +228,7 @@ The resistance entities of the supply appear once these sensors are set. Until t
 | Grid disconnected | Nothing. The last result stays, and collecting resumes with the grid |
 | Sensor unavailable | Check the chosen sensors. One that is silent for 10 minutes counts as unavailable |
 
-**Describing your installation:** press the settings button on the integration to add boards, circuits and supplies, or to import and export them as text. Enter only what you know, because even a list of circuit names is enough to start:
+**Describing your installation:** use the [diagram](#editing-circuits-on-a-diagram), or press the settings button on the integration to fill in forms, or to import and export text. Enter only what you know, because even a list of circuit names is enough to start:
 
 ```yaml
 - circuit: Kitchen sockets
@@ -239,6 +239,23 @@ The resistance entities of the supply appear once these sensors are set. Until t
 ```
 
 The overview shows calculated Zs and works out some of what is missing. Every guess is marked ≈ with its reason. It is not a recommendation, and does not show what is really fitted. If values you entered do not usually go together, the overview points it out. Leave decisions about the wiring to a qualified electrician. The figures come from free published sources, listed in [Reference figures](docs/reference.md), which do not replace BS 7671. The full format is in [Installation format](docs/schema.md). The card shows it, with every guess marked: see [Circuits from the integration](#circuits-from-the-integration).
+
+### Editing circuits on a diagram
+
+Once the integration is added, administrators can add, change and remove circuits on a diagram. There are two ways to open it:
+
+- Edit either card on a dashboard. The diagram is below the card's own options.
+- Choose **Edit it on a diagram** in the integration's settings, for a page with more room. This needs `circuit-impedance-card.js` in the integration's `frontend` folder as well.
+
+On the diagram:
+
+- Select a circle or cable to change its name, cable, breaker, sensors, tests or notes. Leave anything you do not know empty.
+- **+** connects something new to an item. **Add, then another** is the quickest way to enter a whole consumer unit.
+- **Move up** and **Move down** change the order, which the cards follow. To move something to another board or circuit, change **Connected to**.
+- **Remove** asks what to do with anything connected to it.
+- **?** marks an item with something missing or guessed. **!** marks one with values that do not usually go together.
+
+Each change is saved as you make it, for every card that shows the installation. Cancelling the card's settings does not undo it. A card that lists its own `nodes` is edited as YAML instead.
 
 **Batteries and solar:** connect each one to the board it is wired to. If you have a switching device for islanding (SDFI), often sold as a gateway, add it as an **Islanding switch** and put what it keeps running behind it. Without one, batteries and solar are taken to stop when the grid does. On the card, a switch that connects only supplies is drawn between them and the consumer unit. One that also feeds circuits is drawn with the circuits.
 
@@ -271,7 +288,7 @@ npm start   # starts Home Assistant on port 8123 and rebuilds the card on change
 
 This needs Node.js and Docker. The tests also need Python 3.11 or later, with PyYAML (`pip install pyyaml`). It also resumes work after a restart. The separate steps are `npm install`, `docker compose up -d` and `npm run dev`.
 
-Create a throwaway user, then open **Impedance dev** in the sidebar. The example lives in `dev/dashboard.yaml`. Reload the page after each rebuild. After changing `compose.yaml` or `dev/configuration.yaml`, run `docker compose up -d --force-recreate`.
+Create a throwaway user, then open **Impedance dev** in the sidebar. The example lives in `dev/dashboard.yaml`. Reload the page after each rebuild. The page for editing circuits uses the same build. After changing `compose.yaml` or `dev/configuration.yaml`, run `docker compose up -d --force-recreate`.
 
 The dashboard has a simulated house below the card, defined in `dev/simulator.yaml`. Switch loads on and off, change the solar output and battery mode, disconnect the grid or take a meter offline, and the card responds as it would to real sensors.
 

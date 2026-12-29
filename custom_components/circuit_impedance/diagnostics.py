@@ -7,16 +7,17 @@ from typing import Any
 
 from homeassistant.core import HomeAssistant
 
-from . import CircuitImpedanceEntry, installation_of
+from . import CircuitImpedanceEntry
 from .collector import Collector
 from .const import CONF_CURRENT, CONF_POWER
 from .estimates import Supply, supply
+from .saving import stored
 
 
 async def async_get_config_entry_diagnostics(
     hass: HomeAssistant, entry: CircuitImpedanceEntry
 ) -> dict[str, Any]:
-    home = installation_of(entry)
+    home = stored(entry)
     found: dict[str, Any] = {
         "note": "The steps are readings from a real house. Do not post them publicly.",
         "estimates": [

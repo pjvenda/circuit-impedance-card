@@ -160,3 +160,33 @@ def remove(installation: Installation, id: str, *, with_connected: bool) -> Inst
         if i.id not in gone
     )
     return check(replace(installation, items=items))
+
+
+def _group(installation: Installation, item: Item) -> list[Item]:
+    """What an item can change places with: the card draws supplies apart."""
+
+    def is_supply(other: Item) -> bool:
+        return other.can_supply and not installation.connected(other.id)
+
+    if item.parent is None or item.kind == "grid":
+        return [item]
+    beside = [i for i in installation.connected(item.parent) if i.kind != "grid"]
+    return [i for i in beside if is_supply(i) == is_supply(item)]
+
+
+def can_move(installation: Installation, id: str, by: int) -> bool:
+    group = [i.id for i in _group(installation, installation.item(id))]
+    return 0 <= group.index(id) + by < len(group)
+
+
+def move(installation: Installation, id: str, by: int) -> Installation:
+    """Swaps an item with the one before (-1) or after it (1), as they are shown."""
+    if not can_move(installation, id, by):
+        return installation
+    group = [i.id for i in _group(installation, installation.item(id))]
+    other = group[group.index(id) + by]
+    places = {id: installation.item(other), other: installation.item(id)}
+    # What is connected to them follows by its parent, wherever it is in the list
+    return check(
+        replace(installation, items=tuple(places.get(i.id, i) for i in installation.items))
+    )

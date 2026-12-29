@@ -10,7 +10,7 @@ This repo is public. `README.md` documents the options and calculations; keep it
 - To start or resume work, run `npm start` (`dev/start.sh`). It installs packages if needed, starts Home Assistant, waits until it answers, then runs `npm run dev`. The Home Assistant user and settings are in the ignored `config/` directory, so they survive stopping the codespace but not deleting it.
 - `npm run dev` rebuilds `dist/circuit-impedance-card.js` on change. It is normally already running in another terminal.
 - `docker compose up -d` starts Home Assistant on port 8123. The test dashboard is **Impedance dev**, defined in `dev/dashboard.yaml`.
-- `dist/` is mounted into the container, so a rebuild plus a page reload shows the change. `dev/loader.js` avoids the browser cache, because Home Assistant lets browsers keep `/local` files for 31 days.
+- `dist/` is mounted into the container twice, for the dashboard and for the integration's page, so a rebuild plus a page reload shows the change. `dev/loader.js` avoids the browser cache, because Home Assistant lets browsers keep `/local` files for 31 days.
 - After changing `compose.yaml` or `dev/configuration.yaml`, run `docker compose up -d --force-recreate`.
 - `dev/simulator.yaml` is a simulated house for the test dashboard: loads, solar, battery mode, grid connection and an offline meter. It has a gateway between the supplies and the consumer unit. Keep its sums balanced: house = grid + battery + solar, and consumer unit = house - solar.
 - `npm test` runs the card's calculation and link route tests, then the Python tests in `test/python` (Python 3.11 or later, with PyYAML). `npm run build` type-checks and bundles.
@@ -42,12 +42,16 @@ This repo is public. `README.md` documents the options and calculations; keep it
 - `src/base-card.ts`: what both cards share: config, the installation, the values of each view and the details panels.
 - `src/circuit-impedance-card.ts`: the tree, drawn as SVG. Also the entry point, which registers both cards.
 - `src/board.ts` and `src/circuit-impedance-board-card.ts`: the rows of the Board card, and the table that shows them.
+- `src/circuit-impedance-diagram.ts`: the diagram on which circuits are added, changed and removed. `src/edit.ts` has its fields and choices, without rendering. The integration decides which fields apply and checks every change.
+- `src/settings.ts`: where the diagram is shown: the card's settings on a dashboard, and a page of its own.
 - `src/types.ts`: config and tree types.
 - `custom_components/circuit_impedance/estimator.py`: line-neutral resistance from load steps. No Home Assistant imports.
 - `custom_components/circuit_impedance/collector.py`: feeds live readings to the estimator, stores its steps and works out the status. There is one collector for the supply and one for each item with an estimate. The other files there are the setup dialogs, sensors and diagnostics.
 - `custom_components/circuit_impedance/installation.py`: reads, checks and writes the format in `docs/schema.md`. No Home Assistant imports. `editing.py` (import, connect, remove), `matching.py` (sensors named in an import), `estimates.py` (which resistances can be estimated, from which sensors, and why others cannot), `inference.py` (works out what is missing) and `overview.py` (describes it in words) build on it, also without Home Assistant.
 - `custom_components/circuit_impedance/card.py`: turns an installation into the config the card draws, with guesses marked. No Home Assistant imports. `websocket.py` sends it.
 - `custom_components/circuit_impedance/reference.json`: published figures with their sources, read through `reference.py`. Add or change figures there, then run `python3 dev/reference.py` to update `docs/reference.md`. A test keeps the constants in `src/model.ts` the same. BS 7671 itself has not been available, so use these until the owner has a copy.
+- `custom_components/circuit_impedance/forms.py`: which fields an item has, and between an item and its form. No Home Assistant imports. The dialogs and the diagram both use it, so add a field there, in `options_flow.py`, `src/edit.ts` and the translations. Tests compare them.
+- `custom_components/circuit_impedance/editor.py`: the commands behind the diagram. `panel.py` registers its page, if the built card is in `frontend/`. `saving.py` reads and saves an installation.
 - `custom_components/circuit_impedance/options_flow.py`: the forms, import and export. Sensors are entered here, never when the integration is added (owner, 2026-12-28). `migration.py` moves those of older entries.
 - `test/installations/`: made-up examples of different homes, with the results every reader must give. Never add a real one. After changing one, or `card.py` or `inference.py`, run `python3 dev/card_examples.py` to update `card.json`, which keeps the card and the integration in agreement.
 - `dev/trial.py`: runs the estimator on exported history. Never put exports in the repo.
@@ -79,7 +83,7 @@ This repo is public. `README.md` documents the options and calculations; keep it
 - Protection applies to the link feeding a node and is inherited by its children until overridden.
 - A measured Zs replaces the calculated value on its own node only and is compared with 80% of the limit.
 - The layout is a fixed tree, not force-directed, so nodes stay in the same place between loads.
-- Circuits, sensors and optional cable data are set up visually, in the integration's dialogs. The card also accepts circuits in YAML, using the same field names, and must work without the integration.
+- Circuits, sensors and optional cable data are set up visually, on the diagram or in the integration's dialogs. Never set `config_panel_domain` while only the dialogs have import and export, because it hides them. The card also accepts circuits in YAML, using the same field names, and must work without the integration.
 - The card is mainly for live data, as current as the sensors allow (owner, 2026-12-26). Mark old readings.
 - An installation can have several sources: grid, solar and battery, with separate inverters (owner, 2026-12-26). Grid and battery flow both ways, and what the battery feeds in a power cut is configurable. Never treat grid import as house load, and never apply grid Zs figures when running disconnected from the grid. Then Zs comes from the backup source and is shown without a percentage or status. Fault current checks do not belong in the Impedance view. They may get a view of their own later. The proposed design is in [docs/strategy.md](docs/strategy.md).
 - Link width shows the value of the current view, not the cable size.
@@ -109,7 +113,7 @@ Monitoring resistance over time and alerting when it drifts is a core purpose, b
 
 ## Status
 
-v0.1.0, not yet released. The Impedance, Load and Voltage views and the Board card are built, with sources and live sensors. The integration describes the installation, which the card shows. It also estimates the resistance of the supply and of the wiring to appliances, sub-boards and chosen plugs, which the card shows in its details panel. It does not ship the card yet.
+v0.1.0, not yet released. The Impedance, Load and Voltage views and the Board card are built, with sources and live sensors. The integration describes the installation, which the card shows. It also estimates the resistance of the supply and of the wiring to appliances, sub-boards and chosen plugs, which the card shows in its details panel. Circuits can be edited on a diagram. The integration does not ship the card yet, so its page for editing needs the built card copied in.
 
 ## Next
 

@@ -5,7 +5,6 @@ Each change is saved when its form is submitted, then the menu is shown again.
 
 from __future__ import annotations
 
-from dataclasses import fields, replace
 from typing import Any
 
 import probatio
@@ -16,7 +15,7 @@ from homeassistant.const import CONF_NAME
 from homeassistant.data_entry_flow import section
 from homeassistant.helpers import entity_registry as er, selector
 
-from . import editing, matching
+from . import editing, matching, panel
 from .collector import (
     async_clear,
     async_with_steps,
@@ -33,25 +32,23 @@ from .const import (
     CONF_VOLTAGE,
     DOMAIN,
 )
-from .estimates import single, supply
+from .forms import changed, has_timing, other_kinds, shown_values
 from .inference import infer
 from .installation import (
     EARTHING,
     KINDS,
     SENSOR_LIMITS,
     SIZES,
-    Breaker,
-    Cable,
     Installation,
     InvalidInstallation,
     Item,
-    Test,
     load_yaml,
     read,
     to_yaml,
     write,
 )
 from .overview import details, escape, overview
+from .saving import refuse_shared_voltage, save, stored
 
 WHOLE = "*"  # Never an item id
 SUPPLY = "*"
@@ -59,7 +56,6 @@ MAX_TEXT = 200_000
 MAX_LISTED = 20
 MAX_NAMES = 3
 
-SAME_FORM = (("board", "islanding_switch", "junction"), ("circuit", "spur"), ("plug", "appliance"))
 LINE = "\u2003"
 
 
@@ -105,10 +101,6 @@ YES_NO = _select(["usual", "yes", "no"], "yes_no")
 TEXT = selector.TextSelector(selector.TextSelectorConfig(multiline=True))
 
 
-def _choice(value: bool | None) -> str:
-    return {None: "usual", True: "yes", False: "no"}[value]
-
-
 class InstallationFlow(OptionsFlow):
     """Add, change, import and export."""
 
@@ -126,32 +118,13 @@ class InstallationFlow(OptionsFlow):
 
     @property
     def _home(self) -> Installation | None:
-        stored = self.config_entry.options.get(CONF_INSTALLATION)
-        return read(stored) if stored else None
+        return stored(self.config_entry)
 
     def _save(self, installation: Installation) -> None:
-        self.hass.config_entries.async_update_entry(
-            self.config_entry,
-            options={
-                **self.config_entry.options,
-                CONF_INSTALLATION: write(installation, sensors=True),
-            },
-        )
+        save(self.hass, self.config_entry, installation)
 
     def _refuse_shared_voltage(self, new: Installation) -> None:
-        """Two estimates from one voltage sensor would describe the same supply."""
-        found, now = supply(new), supply(self._home)
-        if isinstance(found, str) or (not isinstance(now, str) and now.voltage == found.voltage):
-            return
-        for entry in self.hass.config_entries.async_entries(DOMAIN):
-            stored = entry.options.get(CONF_INSTALLATION)
-            if entry.entry_id == self.config_entry.entry_id or not stored:
-                continue
-            other = supply(read(stored))
-            if not isinstance(other, str) and other.voltage == found.voltage:
-                raise InvalidInstallation(
-                    [f"{found.voltage} is already the supply voltage of {entry.title}"]
-                )
+        refuse_shared_voltage(self.hass, self.config_entry, new)
 
     def _items(self, *leave_out: str, connects: bool = False) -> selector.SelectSelector:
         """A list indented to show what is connected to what."""
@@ -191,12 +164,18 @@ class InstallationFlow(OptionsFlow):
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         self._draft = None
+        address = panel.link(self.hass, self.config_entry.entry_id)
+        diagram = {"diagram": f"\n\n[Edit it on a diagram]({address})" if address else ""}
         if self._home is None:
-            return self.async_show_menu(step_id="init", menu_options=["start", "import"])
+            return self.async_show_menu(
+                step_id="init", menu_options=["start", "import"], description_placeholders=diagram
+            )
         options = ["overview", "add", "edit", "remove", "import", "export"]
         if await async_with_steps(self.hass, self.config_entry, self._home):
             options.append("restart")
-        return self.async_show_menu(step_id="init", menu_options=options)
+        return self.async_show_menu(
+            step_id="init", menu_options=options, description_placeholders=diagram
+        )
 
     async def async_step_start(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         self._save(editing.starter())
@@ -246,7 +225,7 @@ class InstallationFlow(OptionsFlow):
         home, item = self._draft or self._home, self._item
         if user_input is not None:
             try:
-                new = editing.put(home, _changed(item, user_input))
+                new = editing.put(home, changed(item, user_input))
                 self._refuse_shared_voltage(new)
             except InvalidInstallation as error:
                 problems = error.problems
@@ -256,7 +235,7 @@ class InstallationFlow(OptionsFlow):
         return self._form(
             "details",
             self._details_schema(home, item),
-            user_input if user_input is not None else _shown(item),
+            user_input if user_input is not None else shown_values(item),
             problems,
             name=escape(item.name),
             worked_out=f"**Worked out so far** (≈ is a guess)\n\n{worked_out}" if worked_out else "",
@@ -336,7 +315,7 @@ class InstallationFlow(OptionsFlow):
                 probatio.Schema(content), {"collapsed": collapsed}
             )
 
-        if same := next((kinds for kinds in SAME_FORM if item.kind in kinds), None):
+        if len(same := other_kinds(item.kind)) > 1:
             schema[probatio.Required("kind")] = _select(list(same), "kind")
         if item.parent is not None:
             below = [i.id for i in home.below(item.id)]
@@ -394,10 +373,10 @@ class InstallationFlow(OptionsFlow):
         sensors[optional("voltage")] = _entity("voltage", multiple=True)
         if item.kind in ("grid", "islanding_switch"):
             sensors[optional("grid_status")] = _entity("grid_status")
-        if _has_timing(item):
+        if has_timing(item):
             for key, unit in ((CONF_UPDATE_INTERVAL, "s"), (CONF_MIN_STEP, "A")):
                 sensors[optional(key)] = _number(unit, SENSOR_LIMITS[key])
-        needed = _has_timing(item) or item.parent is None
+        needed = has_timing(item) or item.parent is None
         add("sensors", sensors, collapsed=not needed)
         schema[optional("notes")] = TEXT
         return schema
@@ -602,129 +581,3 @@ def _label(ref: matching.Reference) -> str:
     more = len(ref.items) - MAX_NAMES
     names = ", ".join(ref.items[:MAX_NAMES]) + (f" and {more} more" if more > 0 else "")
     return f"{ref.entity} ({kind}): {names}"
-
-
-# Between an item and its form
-
-
-def _has_timing(item: Item) -> bool:
-    return item.kind == "grid" or item.can_estimate
-
-
-def _shown(item: Item) -> dict[str, Any]:
-    cable, breaker = item.cable or Cable(), item.breaker or Breaker()
-    test = item.latest_test
-
-    def size(value: float | None) -> str | None:
-        return None if value is None else f"{value:g}"
-
-    values: dict[str, Any] = {
-        CONF_NAME: item.name,
-        "kind": item.kind,
-        "connected_to": item.parent,
-        "lighting": bool(item.lighting),
-        "single_load": bool(item.single_load),
-        "estimate": item.wants_estimate,
-        "notes": item.notes,
-        "cable": {
-            "shape": {None: "unknown", True: "ring", False: "radial"}[cable.ring],
-            "live": size(cable.live),
-            "cpc": size(cable.cpc),
-            "neutral": size(cable.neutral),
-            "length": cable.length,
-            "r1_r2": item.r1_r2,
-        },
-        "breaker": {f.name: getattr(breaker, f.name) for f in fields(Breaker)},
-        "supply": {
-            "ze": item.ze,
-            "earthing": item.earthing,
-            **{key: _choice(getattr(item, key)) for key in ("backup", "supply", "load")},
-        },
-        "test": {"date": test.date, "zs": test.zs} if test else {},
-        "sensors": {
-            key: [value] if key in ("power", "current", "voltage") and isinstance(value, str) else value
-            for key, value in item.sensors.items()
-        },
-    }
-    return {
-        key: {k: v for k, v in value.items() if v is not None} if isinstance(value, dict) else value
-        for key, value in values.items()
-        if value is not None
-    }
-
-
-def _changed(item: Item, form: dict[str, Any]) -> Item:
-    """The item with what was entered. Anything not on the form stays."""
-    new: dict[str, Any] = {CONF_NAME: form[CONF_NAME], "notes": form.get("notes")}
-    new["kind"] = form.get("kind", item.kind)
-    new["parent"] = form.get("connected_to", item.parent)
-    if form.get("lighting", bool(item.lighting)) != bool(item.lighting):
-        new["lighting"] = form["lighting"]
-    single_load = form.get("single_load", bool(item.single_load))
-    if new["kind"] != "circuit":
-        new["single_load"] = None
-    elif single_load != bool(item.single_load):
-        new["single_load"] = single_load
-    plain = replace(item, kind=new["kind"], estimate=None)
-    if not plain.can_estimate:
-        new["estimate"] = None
-    elif new["kind"] != item.kind or form.get("estimate", item.wants_estimate) != item.wants_estimate:
-        wanted = form.get("estimate", item.wants_estimate)
-        new["estimate"] = None if wanted == plain.wants_estimate else wanted
-    if (entered := form.get("cable")) is not None:
-        before = item.cable or Cable()
-        shape = {"ring": True, "radial": False, "unknown": None}
-        cable = Cable(
-            **{
-                key: _tidy(entered.get(key)) for key in ("live", "cpc", "neutral", "length")
-            },
-            ring=shape[entered["shape"]] if "shape" in entered else before.ring,
-        )
-        new["cable"] = None if cable == Cable() else cable
-        new["r1_r2"] = _tidy(entered.get("r1_r2"))
-    if (entered := form.get("breaker")) is not None:
-        breaker = Breaker(
-            type=entered.get("type"),
-            device=entered.get("device") or None,
-            **{key: _tidy(entered.get(key)) for key in ("rating", "rcd_ma", "max_zs")},
-        )
-        new["breaker"] = None if breaker == Breaker() else breaker
-    if (entered := form.get("supply")) is not None:
-        new["ze"] = _tidy(entered.get("ze"))
-        if item.kind == "grid":
-            new["earthing"] = entered.get("earthing")
-        for key in ("backup", "supply", "load"):
-            if key in entered:
-                new[key] = {"usual": None, "yes": True, "no": False}[entered[key]]
-    entered = form.get("test") or {}
-    if entered.get("zs") is not None:
-        test = Test(_tidy(entered["zs"]), entered.get("date"))
-        if test != item.latest_test:
-            others = tuple(t for t in item.tests if t.date != test.date)
-            new["tests"] = (*others, test)
-    if (entered := form.get("sensors")) is not None:
-        shown = ("power", "current", "invert", "voltage", "grid_status")
-        if _has_timing(item):
-            shown += (CONF_UPDATE_INTERVAL, CONF_MIN_STEP)
-        sensors = {k: v for k, v in item.sensors.items() if k not in shown}
-        for key in shown:
-            value = entered.get(key)
-            if isinstance(value, list):
-                value = value[0] if len(value) == 1 else value or None
-            elif isinstance(value, float):
-                value = _tidy(value)
-            if value is not None and value is not False:
-                sensors[key] = value
-        before = item.sensors.get("voltage")
-        if sensors.get("voltage") != (single(before) or before):
-            sensors.pop("voltage_offset", None)  # It corrects one particular sensor
-        new["sensors"] = sensors
-    return replace(item, **new)
-
-
-def _tidy(value: Any) -> float | None:
-    """A number from a form: 25 rather than 25.0, and sizes from text."""
-    if value is None:
-        return None
-    number = float(value)
-    return int(number) if number == int(number) else number

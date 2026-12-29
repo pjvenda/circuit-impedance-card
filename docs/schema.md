@@ -323,7 +323,7 @@ One item is one form. Its sections match the layers, so a form never mixes desig
 
 - Only the sections that apply to the kind are shown.
 - `voltage_offset`, and the timing (`update_interval`, `min_step`) of anything without a resistance estimate, are not on the forms yet. Importing them works, and the forms keep them. Choosing another voltage sensor removes the offset.
-- The first version uses Home Assistant's own forms, with import and export for larger changes. A visual tree editor can come later and use the same format.
+- The settings dialogs use Home Assistant's own forms, with import and export for larger changes. The [diagram editor](strategy.md#setting-up-circuits) has the same fields. `form_fields` in `forms.py` says which apply, and a test keeps the two the same.
 
 ## Storage in Home Assistant
 

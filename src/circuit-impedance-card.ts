@@ -9,7 +9,9 @@ import {
   type NodeView,
 } from "./base-card";
 import { BOARD_TYPE, CircuitImpedanceBoardCard } from "./circuit-impedance-board-card";
+import { CircuitImpedanceDiagram } from "./circuit-impedance-diagram";
 import { RADIUS, linkWidth, routePath, type PlacedNode } from "./layout";
+import { CircuitImpedanceCardEditor, CircuitImpedancePanel } from "./settings";
 import type { View } from "./types";
 
 const CARD_TYPE = "circuit-impedance-card";
@@ -448,9 +450,19 @@ const CARDS = [
   },
 ];
 
+/** The page of the integration loads this file too, so it can run twice */
+const define = (name: string, element: CustomElementConstructor): boolean => {
+  if (customElements.get(name)) return false;
+  customElements.define(name, element);
+  return true;
+};
+
+define("circuit-impedance-diagram", CircuitImpedanceDiagram);
+define("circuit-impedance-card-editor", CircuitImpedanceCardEditor);
+define("circuit-impedance-panel", CircuitImpedancePanel);
+
 const registry = window as unknown as { customCards?: object[] };
 registry.customCards = registry.customCards ?? [];
 for (const { type, element, name, description } of CARDS) {
-  if (!customElements.get(type)) customElements.define(type, element);
-  registry.customCards.push({ type, name, description, preview: true });
+  if (define(type, element)) registry.customCards.push({ type, name, description, preview: true });
 }

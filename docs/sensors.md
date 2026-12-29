@@ -234,6 +234,17 @@ Keep it in a module with no Home Assistant imports and test it on synthetic data
 
 Every result is an estimate and does not replace inspection and testing.
 
+**Commands for the [diagram editor](strategy.md#setting-up-circuits)** are in `editor.py`, and only for administrators:
+
+- `circuit_impedance/edit`, with an optional `entry`, sends the card's config and every item with its place, the values of its form, the fields that apply, its guesses and discrepancies, and a `version`. It sends them again after each change.
+- `circuit_impedance/change` makes one change: `start`, `add`, `put`, `move` or `remove`. It needs the `version` that was being looked at. The answer is one of:
+  - `saved`, with the `item` to show next
+  - `problems`, a list of what to put right
+  - `clears`, the estimates whose load steps would be deleted. Send the change again with `clear: true` to go ahead
+  - `resumes`, the estimates that have earlier steps. Send it again with `steps: keep` or `steps: clear`
+  - `stale`, because the installation is no longer the given `version`
+- Nothing is saved with any answer but `saved`.
+
 ## Step 4 specification: incomer only
 
 Status: **confirmed by the owner and built, 2026-12-28.** Checked on the simulator, not yet run on real meters. Refined from the first trial on real meters. Where this differs from the proposed architecture above, this section applies to step 4.
@@ -687,7 +698,7 @@ This is the detail for the sensor work. The [strategy](strategy.md) has the orde
 6. Per-segment resistance for circuits: [stage 1 is built](#specification-circuit-resistance).
 7. ~~Card reads from the integration.~~ Built, as are the Load and Voltage views.
 8. Baseline, drift and alerts.
-9. Board card.
+9. ~~Board card.~~ Built.
 
 ## Questions for the owner
 

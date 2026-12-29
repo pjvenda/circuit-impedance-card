@@ -5,12 +5,13 @@ import type { States } from "./live";
 export interface Hass {
   states: States;
   connection?: Connection;
+  callWS?<T>(request: { type: string; [key: string]: unknown }): Promise<T>;
   config?: { components: string[] };
 }
 
 export interface Connection {
-  subscribeMessage(
-    callback: (message: Message) => void,
+  subscribeMessage<T>(
+    callback: (message: T) => void,
     request: { type: string; entry?: string },
   ): Promise<() => unknown>;
 }
@@ -27,43 +28,40 @@ export interface Update {
 }
 
 const RETRY_MS = 10_000;
+export const REMOVED = "This installation was removed.";
 const WHERE = "Settings > Devices & services > Circuit Impedance";
 
 const failure = (error: { code?: string; message?: string }): string =>
   error?.code === "unknown_command"
     ? "The Circuit Impedance integration is not running. Add it, or list nodes in this card's options."
+    : error?.code === "unauthorized"
+      ? "Only administrators can change circuits."
     : (error?.message ?? "The installation could not be loaded");
 
 /**
- * Follows an installation in the integration, and tries again if that fails,
- * for example while Home Assistant starts. Returns a function that stops it.
+ * Follows something in the integration, and tries again if that fails, for
+ * example while Home Assistant starts. Returns a function that stops it.
  */
-export function subscribe(
+export function follow<T>(
   connection: Connection,
-  entry: string | undefined,
-  receive: (update: Update) => void,
+  request: { type: string; entry?: string },
+  onMessage: (message: T) => void,
+  onFailure: (reason: string) => void,
 ): () => void {
   let isStopped = false;
   let retry: ReturnType<typeof setTimeout> | undefined;
   let unsubscribe: (() => unknown) | undefined;
 
-  const onMessage = ({ config, removed }: Message) => {
-    if (isStopped) return;
-    if (removed) receive({ message: "This installation was removed." });
-    else if (config) receive({ config });
-    else receive({ message: `No circuits have been entered yet. Go to ${WHERE} and press the settings button.` });
-  };
   const start = async () => {
     try {
-      const stop = await connection.subscribeMessage(onMessage, {
-        type: "circuit_impedance/subscribe",
-        ...(entry === undefined ? {} : { entry }),
-      });
+      const stop = await connection.subscribeMessage<T>((message) => {
+        if (!isStopped) onMessage(message);
+      }, request);
       if (isStopped) stop();
       else unsubscribe = stop;
     } catch (error) {
       if (isStopped) return;
-      receive({ message: failure(error as { code?: string; message?: string }) });
+      onFailure(failure(error as { code?: string; message?: string }));
       retry = setTimeout(start, RETRY_MS);
     }
   };
@@ -73,4 +71,22 @@ export function subscribe(
     clearTimeout(retry);
     unsubscribe?.();
   };
+}
+
+/** Follows an installation, as the cards draw it */
+export function subscribe(
+  connection: Connection,
+  entry: string | undefined,
+  receive: (update: Update) => void,
+): () => void {
+  return follow<Message>(
+    connection,
+    { type: "circuit_impedance/subscribe", ...(entry === undefined ? {} : { entry }) },
+    ({ config, removed }) => {
+      if (removed) receive({ message: REMOVED });
+      else if (config) receive({ config });
+      else receive({ message: `No circuits have been entered yet. Edit this card to add some, or go to ${WHERE} and press the settings button.` });
+    },
+    (message) => receive({ message }),
+  );
 }

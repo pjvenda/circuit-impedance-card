@@ -1,6 +1,6 @@
 # Mockups
 
-Design proposals, kept for reference. All four views have since been built, with differences. All circuits, loads and voltage readings are made up, and the circuits match `dev/dashboard.yaml`. Each view has a light and a dark version. The dots move when an SVG is opened in a browser.
+Design proposals, kept for reference. All four views have since been built, with differences. All circuits, loads and voltage readings are made up, and the circuits of the views match `dev/dashboard.yaml`. Each view has a light and a dark version. The dots move when an SVG is opened in a browser.
 
 Zs values come from `src/model.ts`. Current and voltage drop are rough illustrations.
 
@@ -35,6 +35,12 @@ Nodes show voltage: **M** for a sensor reading, **≈** for an estimate. Links s
 ![Board view](board-light.svg)
 
 A consumer unit schematic with one row per circuit, showing Zs, current, drop and voltage together. Denser than the tree, and probably easier to read on a phone if the columns are trimmed. [Dark](board-dark.svg).
+
+## Editing on the diagram
+
+![Editing on the diagram](editor-light.svg)
+
+Drawn and built on 2026-12-29. The diagram has the same layout as the tree, without readings. The form of the selected item is below it. [Dark](editor-dark.svg). In the built version, the sections of the form can be folded, and longer descriptions sit under the fields. See [Setting up circuits](../strategy.md#setting-up-circuits).
 
 ## Ideas taken from other cards
 

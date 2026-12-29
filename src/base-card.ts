@@ -190,7 +190,7 @@ function zsStatus(node: TreeNode): string {
 }
 
 /** Text from the integration, in which only web links are recognised */
-function linked(text: string) {
+export function linked(text: string) {
   return text.split(/(\[[^\]]+\]\(https:\/\/[^\s)]+\))/).map((part) => {
     const link = /^\[([^\]]+)\]\((https:\/\/[^\s)]+)\)$/.exec(part);
     return link
@@ -271,6 +271,10 @@ export abstract class InstallationCard extends LitElement {
         },
       ],
     };
+  }
+
+  static getConfigElement(): HTMLElement {
+    return document.createElement("circuit-impedance-card-editor");
   }
 
   setConfig(config: UserConfig): void {
@@ -838,7 +842,7 @@ export abstract class InstallationCard extends LitElement {
   protected _noSensors(): string {
     const needed = this._view === "load" ? "power or current" : "voltage";
     const where = this._reference
-      ? `Change an item in the settings of the Circuit Impedance integration to add ${needed} sensors.`
+      ? `Edit this card and select a circuit to add its ${needed} sensors.`
       : `Add ${needed} sensors to this card's options.`;
     return `This view needs live readings, and no sensors are set. ${where}`;
   }

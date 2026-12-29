@@ -12,12 +12,12 @@ from homeassistant.helpers import config_validation as cv, device_registry as dr
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.typing import ConfigType
 
+from . import editor, panel, websocket
 from .collector import TICK, Collector, device_id, store
 from .const import CONF_INSTALLATION, DOMAIN
 from .estimates import Wiring, running
-from .installation import Installation, read
 from .migration import move_sensors
-from .websocket import async_register
+from .saving import stored
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -29,13 +29,10 @@ type CircuitImpedanceEntry = ConfigEntry[dict[str | None, Collector]]
 """A collector for each estimate, by item id. The supply's is None."""
 
 
-def installation_of(entry: ConfigEntry) -> Installation | None:
-    stored = entry.options.get(CONF_INSTALLATION)
-    return read(stored) if stored else None
-
-
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    async_register(hass)
+    websocket.async_register(hass)
+    editor.async_register(hass)
+    await panel.async_register(hass)
     return True
 
 
@@ -57,11 +54,11 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: CircuitImpedanceEntry) -> bool:
-    used = running(installation_of(entry))
+    used = running(stored(entry))
 
     async def changed(hass: HomeAssistant, entry: ConfigEntry) -> None:
         # A reload loses a step in progress, so only when an estimate changes
-        if running(installation_of(entry)) != used:
+        if running(stored(entry)) != used:
             await hass.config_entries.async_reload(entry.entry_id)
         else:
             await _forget_removed(hass, entry)
@@ -121,7 +118,7 @@ async def _forget_removed(hass: HomeAssistant, entry: ConfigEntry) -> None:
 
     An item that only lost its sensors keeps both.
     """
-    home = installation_of(entry)
+    home = stored(entry)
     left = {device_id(entry, item.id) for item in home.items} if home else set()
     left.add(device_id(entry))
     registry = dr.async_get(hass)
@@ -144,6 +141,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: CircuitImpedanceEntry) 
 
 async def async_remove_entry(hass: HomeAssistant, entry: CircuitImpedanceEntry) -> None:
     await store(hass, entry.entry_id).async_remove()
-    home = installation_of(entry)
+    home = stored(entry)
     for item in home.items if home else ():
         await store(hass, entry.entry_id, item.id).async_remove()

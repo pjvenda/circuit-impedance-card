@@ -2,6 +2,9 @@ node_modules/
 config/
 dist/*
 !dist/.gitkeep
+# The built card, copied in to show the diagram
+custom_components/circuit_impedance/frontend/*
+!custom_components/circuit_impedance/frontend/.gitkeep
 __pycache__/
 # History exports are real house data
 *.csv
