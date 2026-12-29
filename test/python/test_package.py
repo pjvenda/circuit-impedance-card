@@ -30,7 +30,7 @@ class Package(unittest.TestCase):
                 self.assertEqual(archive.read("frontend/circuit-impedance-card.js"), b"built")
                 domain = json.loads(archive.read("manifest.json"))["domain"]
         self.assertEqual(domain, "circuit_impedance")
-        for name in ("__init__.py", "reference.json", "translations/en.json"):
+        for name in ("__init__.py", "reference.json", "translations/en.json", "brand/icon.png"):
             self.assertIn(name, names)
         self.assertFalse([n for n in names if "__pycache__" in n or n.endswith((".pyc", ".gitkeep"))])
         hacs = json.loads((ROOT / "hacs.json").read_text())
