@@ -197,7 +197,7 @@ How it works:
 - If somebody else changed the installation meanwhile, nothing is saved and the person is told. Unsaved changes are never dropped without asking.
 - The fields are plain HTML inputs, not Home Assistant's `ha-form`, which is not a documented API for custom elements.
 - **Not `config_panel_domain`,** as first proposed. Checked in 2026.12: it makes the settings button open the page instead of the dialog, which would hide import, export and the overview. It could be used once the page has these too.
-- The page needs the built card in the integration's `frontend/` folder. Without it, the link is left out and everything else works. The release has to put it there.
+- The page uses the card that is packaged in the integration. If another dashboard already has its address, the page is left out and everything else works.
 - Dragging items to move them is not planned: "Connected to" is a list. There is no undo.
 - **YAML-only users** have no visual circuit editor. A card that lists its own circuits opens as YAML, with a message that says why.
 
@@ -231,11 +231,12 @@ Open: baseline period, alert thresholds, minimum load, and whether the trend app
 As of 2026-12-29. Update this when it changes.
 
 - **Last built** (2026-12-29): the [Board card](#board-card), and [editing on the diagram](#setting-up-circuits). The editor was checked in a separate Home Assistant 2026.12: adding, changing, moving and removing items, a change made in two windows at once, the card's settings, the page, a dark theme and a phone width.
+- **Packaging** (owner, 2026-12-29): the card is inside the integration, which loads it on every dashboard. Checked by unpacking the release zip into a clean Home Assistant 2026.12 without a card resource.
 - **Before that:** stage 1 of [circuit resistance](sensors.md#specification-circuit-resistance), confirmed by the owner on 2026-12-28. It estimates the wiring to hard-wired appliances and sub-boards, and to smart plugs if turned on. Checked in a separate Home Assistant with 5 steps each on the simulator: 0.273 Ω and 0.276 Ω for a true 0.267 Ω, and 0.334 Ω for 0.326 Ω. The full 20 steps, and hours of silence before a step, are covered by the tests only.
 - **Also built:** the card shows those results in the details panel, in all three views. See the [specification](sensors.md#specification-resistance-on-the-card). Zs and Ze are labelled line-earth (L-E) wherever they show (owner, 2026-12-28).
 - **Simulator:** it now has a gateway between the supplies and the consumer unit. A separate Home Assistant with 5 load steps each gave 0.107 Ω for the supply (0.10 Ω true), 0.0054 Ω for the cable to the consumer unit (0.0052 Ω) and 0.267 Ω for the kettle plug (0.267 Ω).
 - **Guess marks** (owner, 2026-12-28): built. The "?" on a circle belongs to impedance, so only the Impedance view shows it. In the Load and Voltage views, the details panel names the items whose guessed cable a cable loss, voltage or drop rests on.
-- **Proposed next, for the owner to choose:** [general circuits](sensors.md#stage-2-general-circuits), or packaging the card inside the integration, which the page for editing needs in a release.
+- **Proposed next, for the owner to choose:** [general circuits](sensors.md#stage-2-general-circuits), or a first release. That needs brand images for HACS.
 - **Needs time, not work:** alert limits depend on at least 4 weeks of readings from real meters. The integration has not been installed on the owner's own system yet.
 - An older version of the integration cannot read an installation once this one has opened it.
 

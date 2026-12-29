@@ -6,7 +6,19 @@ A Home Assistant dashboard card that maps earth fault loop impedance (Zs) across
 
 ## Installation
 
-There is no release yet, so HACS cannot install it. Once there is one, add this repository to HACS as a custom repository with the type **Dashboard**, then install **Circuit Impedance Card**. Until then, build it with `npm run build`, copy `dist/circuit-impedance-card.js` to `config/www/` and add `/local/circuit-impedance-card.js` as a JavaScript module under **Settings > Dashboards > Resources**.
+The cards come inside the [Circuit Impedance integration](#circuit-impedance-integration-early-version), which needs Home Assistant 2026.10 or later.
+
+There is no release yet, so HACS cannot install it. Once there is one:
+
+1. Add this repository to HACS as a custom repository with the type **Integration**, install **Circuit Impedance**, then restart Home Assistant.
+2. Go to **Settings > Devices & services > Add integration** and choose **Circuit Impedance**. Only a name is needed.
+3. Reload the browser page. Both cards are now in the list when you add a card to a dashboard.
+
+Until then, run `npm run package` and unpack `dist/circuit_impedance.zip` into `custom_components/circuit_impedance` in your Home Assistant configuration, then continue from the restart.
+
+If you added `circuit-impedance-card.js` under **Settings > Dashboards > Resources** before, remove it there. Otherwise an old copy could be used instead.
+
+**Without the integration,** the cards still work with circuits listed in their options. Copy `circuit-impedance-card.js` to `config/www/` and add `/local/circuit-impedance-card.js` as a JavaScript module under **Settings > Dashboards > Resources**.
 
 ## Example
 
@@ -204,10 +216,9 @@ A separate integration in this repo lets you describe your installation in forms
 
 **It needs** Home Assistant 2026.10 or later and a single-phase supply. The resistance estimate also needs a voltage sensor near the meter, and grid power or current that shows direction.
 
-1. Copy `custom_components/circuit_impedance` into the `custom_components` folder of your Home Assistant configuration. Put a copy of the built card, `circuit-impedance-card.js`, in its `frontend` folder. Then restart.
-2. Go to **Settings > Devices & services > Add integration** and choose **Circuit Impedance**.
-3. Give it a name, then press its settings button. Choose **Start with a consumer unit and grid**, or **Import** a description.
-4. Under **Change an item**, add the voltage sensor to the consumer unit, and the power or current sensor to the grid. On the grid, also set **Slowest sensor** to how long the slowest of these takes to show a change. If you are not sure, leave it empty for 30 seconds.
+1. [Install it](#installation).
+2. Press its settings button. Choose **Start with a consumer unit and grid**, or **Import** a description.
+3. Under **Change an item**, add the voltage sensor to the consumer unit, and the power or current sensor to the grid. On the grid, also set **Slowest sensor** to how long the slowest of these takes to show a change. If you are not sure, leave it empty for 30 seconds.
 
 The resistance entities of the supply appear once these sensors are set. Until then, the overview says what is missing. Each must be a single sensor, because several added together change at different moments.
 
@@ -245,7 +256,7 @@ The overview shows calculated Zs and works out some of what is missing. Every gu
 Once the integration is added, administrators can add, change and remove circuits on a diagram. There are two ways to open it:
 
 - Edit either card on a dashboard. The diagram is below the card's own options.
-- Choose **Edit it on a diagram** in the integration's settings, for a page with more room. This needs `circuit-impedance-card.js` in the integration's `frontend` folder as well.
+- Choose **Edit it on a diagram** in the integration's settings, for a page with more room.
 
 On the diagram:
 
@@ -303,4 +314,6 @@ The resistance estimator can also be tried on history exported from Home Assista
 
 ## Releasing
 
-Set the version in `package.json`, then publish a GitHub release. The workflow builds the card and attaches `circuit-impedance-card.js`.
+Set the same version in `package.json` and `custom_components/circuit_impedance/manifest.json`, then publish a GitHub release with that version as its tag, such as `v0.1.0`. The workflow stops if they differ. It attaches `circuit_impedance.zip`, which HACS installs, and `circuit-impedance-card.js` for use without the integration.
+
+`npm run package` makes the same zip in `dist/`. While `npm run dev` is running, use `python3 dev/package.py` instead, which packs its latest build.

@@ -51,9 +51,10 @@ This repo is public. `README.md` documents the options and calculations; keep it
 - `custom_components/circuit_impedance/card.py`: turns an installation into the config the card draws, with guesses marked. No Home Assistant imports. `websocket.py` sends it.
 - `custom_components/circuit_impedance/reference.json`: published figures with their sources, read through `reference.py`. Add or change figures there, then run `python3 dev/reference.py` to update `docs/reference.md`. A test keeps the constants in `src/model.ts` the same. BS 7671 itself has not been available, so use these until the owner has a copy.
 - `custom_components/circuit_impedance/forms.py`: which fields an item has, and between an item and its form. No Home Assistant imports. The dialogs and the diagram both use it, so add a field there, in `options_flow.py`, `src/edit.ts` and the translations. Tests compare them.
-- `custom_components/circuit_impedance/editor.py`: the commands behind the diagram. `panel.py` registers its page, if the built card is in `frontend/`. `saving.py` reads and saves an installation.
+- `custom_components/circuit_impedance/editor.py`: the commands behind the diagram. `panel.py` gives browsers the card on every dashboard, and registers that page. Neither may ever stop the integration from starting. `saving.py` reads and saves an installation.
 - `custom_components/circuit_impedance/options_flow.py`: the forms, import and export. Sensors are entered here, never when the integration is added (owner, 2026-12-28). `migration.py` moves those of older entries.
 - `test/installations/`: made-up examples of different homes, with the results every reader must give. Never add a real one. After changing one, or `card.py` or `inference.py`, run `python3 dev/card_examples.py` to update `card.json`, which keeps the card and the integration in agreement.
+- `dev/package.py`: packs the integration with the built card inside, as HACS installs it. `npm run package` builds first.
 - `dev/trial.py`: runs the estimator on exported history. Never put exports in the repo.
 - Lit with TypeScript, bundled by Vite. Reactive properties use `static properties` with `declare`, not decorators.
 - Invalid config throws from `setConfig`, so Home Assistant shows the message in an error card.
@@ -113,7 +114,7 @@ Monitoring resistance over time and alerting when it drifts is a core purpose, b
 
 ## Status
 
-v0.1.0, not yet released. The Impedance, Load and Voltage views and the Board card are built, with sources and live sensors. The integration describes the installation, which the card shows. It also estimates the resistance of the supply and of the wiring to appliances, sub-boards and chosen plugs, which the card shows in its details panel. Circuits can be edited on a diagram. The integration does not ship the card yet, so its page for editing needs the built card copied in.
+v0.1.0, not yet released. The Impedance, Load and Voltage views and the Board card are built, with sources and live sensors. The integration describes the installation, which the card shows. It also estimates the resistance of the supply and of the wiring to appliances, sub-boards and chosen plugs, which the card shows in its details panel. Circuits can be edited on a diagram. Releases contain the card inside the integration.
 
 ## Next
 
@@ -121,7 +122,9 @@ See [Where things stand](docs/strategy.md#where-things-stand), then "Order of wo
 
 ## Publishing
 
-- This describes the card as it is now. When the integration is added, the HACS type becomes Integration and the release must package the built card inside it. See [docs/sensors.md](docs/sensors.md).
+- The HACS type is Integration. The release has the built card inside it, as a zip (`hacs.json`), and the default branch is hidden in HACS because it has no built card.
+- The version is in both `package.json` and `manifest.json`. A test and the release workflow check that they agree.
+- HACS asks for brand images (`brand/icon.png` in the integration). There are none yet.
 - HACS needs a public repo with a description, topics and a published GitHub release. The `hacs` CI job is switched off with `if: false` until then (owner decision, 2026-12-26).
-- Publishing a release triggers `.github/workflows/release.yml`, which attaches the built JS. `dist/` output is not committed.
+- Publishing a release triggers `.github/workflows/release.yml`, which attaches the zip and the built JS. `dist/` output is not committed.
 - Test the release as a HACS custom repository before submitting it to `hacs/default`.

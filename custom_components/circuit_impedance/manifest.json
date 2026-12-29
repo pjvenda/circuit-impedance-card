@@ -3,6 +3,7 @@
   "name": "Circuit Impedance",
   "after_dependencies": [
     "frontend",
+    "lovelace",
     "panel_custom"
   ],
   "codeowners": [

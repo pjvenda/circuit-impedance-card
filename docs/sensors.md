@@ -681,9 +681,10 @@ Consequences to handle:
 
 - HACS allows one integration per repo, under `custom_components/<name>/`.
 - Installing needs a Home Assistant restart.
-- The integration can register the card automatically only for storage-mode dashboards. YAML-mode users add the resource by hand.
-- Browsers and the mobile apps can keep an old card after an update, so check the card and integration versions match.
-- `dist/` is not committed, so the release must package the built card inside the integration. Check HACS's zip release support.
+- ~~The integration can register the card automatically only for storage-mode dashboards.~~ Built with Home Assistant's `add_extra_js_url`, which loads the card on every page, so it works for YAML dashboards too.
+- ~~Browsers and the mobile apps can keep an old card after an update.~~ The card is sent with `Cache-Control: no-cache`, so browsers ask each time whether it changed.
+- ~~`dist/` is not committed, so the release must package the built card inside the integration.~~ Built as a zip release, which HACS unpacks into the integration's folder.
+- The card is loaded once the integration has been added in Home Assistant, and then needs a page reload.
 - CI needs the `integration` category, `hassfest` and Python tests.
 
 ## Suggested order
