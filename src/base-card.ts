@@ -69,6 +69,50 @@ const STATUS_TEXT = {
   none: "No limit set",
 } as const;
 
+/** Links share a route near their parent, so the most serious is drawn last */
+export const DRAW_ORDER = { none: 0, flow: 1, ok: 2, warn: 3, over: 4 } as const;
+
+/** Seconds for a dot to move one step. Fixed values avoid jumps on small changes. */
+const DOT_SECONDS = [0.4, 0.6, 0.8, 1.2, 1.6, 2.4, 3.2, 4.8, 6.4, 9];
+const DOT_STEP = 24;
+/** How long a dot takes for one step at a current. Stronger ones move faster. */
+export function dotSeconds(amps: number): number {
+  const seconds = DOT_STEP / Math.abs(amps) / 3;
+  return DOT_SECONDS.find((s) => s >= seconds) ?? DOT_SECONDS[DOT_SECONDS.length - 1]!;
+}
+
+/** Links and the dots that move along them */
+export const flowStyles = css`
+  .dots {
+    fill: none;
+    stroke: var(--status);
+    stroke-linecap: round;
+    stroke-dasharray: 0.1 23.9;
+    animation: flow linear infinite;
+  }
+  .dots.back {
+    animation-direction: reverse;
+  }
+  @keyframes flow {
+    from {
+      stroke-dashoffset: 24;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .dots {
+      animation: none;
+    }
+  }
+  .link {
+    fill: none;
+    stroke: var(--status);
+    stroke-linejoin: round;
+  }
+`;
+
 /** What a view shows for one node and its link */
 export interface NodeView {
   value: string;

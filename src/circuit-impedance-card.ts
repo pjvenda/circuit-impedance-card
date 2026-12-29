@@ -1,8 +1,11 @@
 import { css, html, nothing, svg } from "lit";
 import {
   InstallationCard,
+  DRAW_ORDER,
   STATUS_MARK,
   VIEW_NAMES,
+  dotSeconds,
+  flowStyles,
   guessText,
   hasLinkData,
   ohms,
@@ -15,14 +18,8 @@ import { CircuitImpedanceCardEditor, CircuitImpedancePanel } from "./settings";
 import type { View } from "./types";
 
 const CARD_TYPE = "circuit-impedance-card";
-/** Seconds for a dot to move one step. Fixed values avoid jumps on small changes. */
-const DOT_SECONDS = [0.4, 0.6, 0.8, 1.2, 1.6, 2.4, 3.2, 4.8, 6.4, 9];
-const DOT_STEP = 24;
 const truncate = (text: string, max: number) =>
   text.length > max ? `${text.slice(0, max - 1)}…` : text;
-
-/** Links share a route near their parent, so the most serious is drawn last */
-const DRAW_ORDER = { none: 0, flow: 1, ok: 2, warn: 3, over: 4 } as const;
 
 class CircuitImpedanceCard extends InstallationCard {
   getCardSize(): number {
@@ -132,8 +129,6 @@ class CircuitImpedanceCard extends InstallationCard {
     // A ring final has two legs. Nodes are drawn on top and hide the ends.
     const offsets = offset ? [-offset, offset] : [0];
     const flow = (view.flow ?? 0) * link.direction;
-    const seconds = DOT_STEP / Math.abs(flow) / 3;
-    const step = DOT_SECONDS.find((s) => s >= seconds) ?? DOT_SECONDS[DOT_SECONDS.length - 1];
     return svg`
       <g class=${view.faded ? "faded" : ""}>
         ${offsets.map((o) => {
@@ -146,7 +141,7 @@ class CircuitImpedanceCard extends InstallationCard {
                 : svg`<path
                     class="dots ${view.status} ${flow < 0 ? "back" : ""}"
                     stroke-width=${width + 4}
-                    style="animation-duration:${step}s"
+                    style="animation-duration:${dotSeconds(flow)}s"
                     d=${d}
                   ></path>`
             }
@@ -249,6 +244,7 @@ class CircuitImpedanceCard extends InstallationCard {
 
   static styles = [
     InstallationCard.styles,
+    flowStyles,
     css`
     .scroll {
       overflow-x: auto;
@@ -291,34 +287,6 @@ class CircuitImpedanceCard extends InstallationCard {
       color: var(--primary-text-color, #212121);
       border: 2px solid var(--primary-color, #03a9f4);
       padding: 4px 13px;
-    }
-    .dots {
-      fill: none;
-      stroke: var(--status);
-      stroke-linecap: round;
-      stroke-dasharray: 0.1 23.9;
-      animation: flow linear infinite;
-    }
-    .dots.back {
-      animation-direction: reverse;
-    }
-    @keyframes flow {
-      from {
-        stroke-dashoffset: 24;
-      }
-      to {
-        stroke-dashoffset: 0;
-      }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .dots {
-        animation: none;
-      }
-    }
-    .link {
-      fill: none;
-      stroke: var(--status);
-      stroke-linejoin: round;
     }
     .target {
       cursor: pointer;

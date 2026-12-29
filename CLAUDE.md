@@ -41,7 +41,7 @@ This repo is public. `README.md` documents the options and calculations; keep it
 - `src/layout.ts`: tree layout, left to right, one row per leaf, and the rounded link routes.
 - `src/base-card.ts`: what both cards share: config, the installation, the values of each view and the details panels.
 - `src/circuit-impedance-card.ts`: the tree, drawn as SVG. Also the entry point, which registers both cards.
-- `src/board.ts` and `src/circuit-impedance-board-card.ts`: the rows of the Board card, and the table that shows them.
+- `src/board.ts` and `src/circuit-impedance-board-card.ts`: the order of the Board card (bars, supplies and rows), and the schematic that shows them.
 - `src/circuit-impedance-diagram.ts`: the diagram on which circuits are added, changed and removed. `src/edit.ts` has its fields and choices, without rendering. The integration decides which fields apply and checks every change.
 - `src/settings.ts`: where the diagram is shown: the card's settings on a dashboard, and a page of its own.
 - `src/types.ts`: config and tree types.

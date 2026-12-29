@@ -160,11 +160,13 @@ Running without the grid is called island mode. The device that separates the ho
 
 A consumer unit schematic with one row per circuit, showing Zs, current, drop and voltage side by side. It is a second card type in the same bundle (`circuit-impedance-board-card`) and uses the same circuit config format. Built 2026-12-29:
 
-- It is a table, not a drawing, so it can be read by a screen reader and reflows on a phone.
-- All quantities come from the same code as the three views, so the two cards cannot disagree.
-- Selecting a value opens the details panel of that view under the row.
-- The grid, its other supplies and a switch that connects only supplies are listed first, as on the tree. If the supply is split between boards, each board has a section.
-- Differences from the mockup: load is shown as power with the current below it, as in the Load view, and there are no moving dots.
+- It is drawn like the mockup: a bar, and a wire to each circuit with its breaker and moving dots. A first version, a plain table, did not look like the mockup (owner, 2026-12-29).
+- The wires are SVG. Names and values are HTML buttons in rows of a fixed height, so a screen reader can read them and they reflow on a phone.
+- All quantities come from the same code as the three views, so the two cards cannot disagree. A wire takes the most serious status of its values.
+- Selecting a value opens the details panel of that view below the board.
+- A gateway, or anything else that only passes power on to boards, is drawn between the supplies and the bar, so the consumer unit is the bar. If the supply is split between boards, each has a bar.
+- The layout follows from the room there is: supplies beside the bar, then above it, then values under the names. On a very wide screen it stays compact and centred.
+- Differences from the mockup: Zs is headed "Zs (L-E)", the earth conductor size is in the details only, and the supplies include solar and battery.
 
 ### Sensors and groups
 
