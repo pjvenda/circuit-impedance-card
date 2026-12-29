@@ -1,6 +1,6 @@
 # Mockups
 
-Design proposals, kept for reference. The Impedance, Load and Voltage views have since been built, with differences. The Board view has not. All circuits, loads and voltage readings are made up, and the circuits match `dev/dashboard.yaml`. Each view has a light and a dark version. The dots move when an SVG is opened in a browser.
+Design proposals, kept for reference. All four views have since been built, with differences. All circuits, loads and voltage readings are made up, and the circuits match `dev/dashboard.yaml`. Each view has a light and a dark version. The dots move when an SVG is opened in a browser.
 
 Zs values come from `src/model.ts`. Current and voltage drop are rough illustrations.
 

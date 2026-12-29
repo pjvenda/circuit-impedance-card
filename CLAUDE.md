@@ -39,7 +39,9 @@ This repo is public. `README.md` documents the options and calculations; keep it
 - `src/installation.ts`: follows an installation in the integration, through its WebSocket command. No rendering.
 - `src/resistance.ts`: what to show about an estimated line-neutral resistance. No rendering.
 - `src/layout.ts`: tree layout, left to right, one row per leaf, and the rounded link routes.
-- `src/circuit-impedance-card.ts`: Lit element, SVG rendering and details panel.
+- `src/base-card.ts`: what both cards share: config, the installation, the values of each view and the details panels.
+- `src/circuit-impedance-card.ts`: the tree, drawn as SVG. Also the entry point, which registers both cards.
+- `src/board.ts` and `src/circuit-impedance-board-card.ts`: the rows of the Board card, and the table that shows them.
 - `src/types.ts`: config and tree types.
 - `custom_components/circuit_impedance/estimator.py`: line-neutral resistance from load steps. No Home Assistant imports.
 - `custom_components/circuit_impedance/collector.py`: feeds live readings to the estimator, stores its steps and works out the status. There is one collector for the supply and one for each item with an estimate. The other files there are the setup dialogs, sensors and diagnostics.
@@ -83,7 +85,7 @@ This repo is public. `README.md` documents the options and calculations; keep it
 - Link width shows the value of the current view, not the cable size.
 - Cable length and conductor size (CSA) are both optional. The rules for inferring them are in [docs/strategy.md](docs/strategy.md).
 - Impedance, Load and Voltage are views of the same tree in one pane, switched with a selector (decided 2026-12-26).
-- The Board view (consumer unit schematic) is a separate card type in the same bundle, sharing the model and circuit config format.
+- The Board card (consumer unit schematic) is a separate card type in the same bundle, sharing the model, circuit config format and details panels. It takes its values from the views, never from calculations of its own.
 - Sensors depend on each installation, so the card assumes none. Each node takes optional `power`, `current` and `voltage` entities. Missing readings are estimated where possible, otherwise shown as unknown, never as zero.
 
 ## Plans
@@ -107,7 +109,7 @@ Monitoring resistance over time and alerting when it drifts is a core purpose, b
 
 ## Status
 
-v0.1.0, not yet released. The Impedance, Load and Voltage views are built, with sources and live sensors. The integration describes the installation, which the card shows. It also estimates the resistance of the supply and of the wiring to appliances, sub-boards and chosen plugs, which the card shows in its details panel. It does not ship the card yet.
+v0.1.0, not yet released. The Impedance, Load and Voltage views and the Board card are built, with sources and live sensors. The integration describes the installation, which the card shows. It also estimates the resistance of the supply and of the wiring to appliances, sub-boards and chosen plugs, which the card shows in its details panel. It does not ship the card yet.
 
 ## Next
 

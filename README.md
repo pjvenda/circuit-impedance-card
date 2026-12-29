@@ -81,6 +81,22 @@ The card opens on this view when it has live sensors. Use the buttons at the top
 - A drop worked out from a guessed cable has no status or arc.
 - Without a `voltage` sensor at the consumer unit, the nominal voltage is assumed at the supply and a notice says so. The drops are still worked out.
 
+## Board card
+
+A second card in the same file lists the consumer unit like a schedule: one row for each circuit, with its breaker, cable, Zs, load, voltage drop and voltage side by side. It takes the same options as the tree, or none if the circuits come from the integration.
+
+```yaml
+type: custom:circuit-impedance-board-card
+title: Consumer unit
+```
+
+- What feeds the board comes first, then its circuits in the order you entered them. Spurs, plugs and sub-board circuits are indented under what they are connected to.
+- Colours, **M**, **≈**, **≥**, **?**, **!** and **✕** mean the same as on the tree. The bar in each value shows how much of its limit is used.
+- Load shows power, with the current its colour is based on below it. Drop is the change in voltage from the consumer unit, or from the supply if the consumer unit has a `cable`.
+- Select a value for its details, which open under the row.
+- Without live sensors only Zs is shown. On a narrow screen the values move under the circuit's name.
+- `default_view` has no effect on this card.
+
 ## Options
 
 These are for listing circuits in the card itself.
@@ -245,7 +261,7 @@ Changing a sensor or its direction, or what is between the two ends, clears the 
 
 ## Plans
 
-See [Strategy and planned functionality](docs/strategy.md) for what is coming, including resistance on the card and for general circuits, alerts and a consumer unit view. Those are not available yet.
+See [Strategy and planned functionality](docs/strategy.md) for what is coming, including resistance for general circuits, and alerts. Those are not available yet.
 
 ## Development
 

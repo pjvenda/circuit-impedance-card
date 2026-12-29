@@ -37,7 +37,7 @@ Every calculated value is an estimate. None of this replaces inspection and test
 | Fault current view | Possible, not scheduled |
 | Live data as the main use of the card | Decided (owner, 2026-12-26) |
 | Multiple sources, two-way flow, configurable backup | **Built** (not released) |
-| Board card | Decided |
+| Board card | **Built** (not released) |
 | Installation format, with import and export | **Built** in the integration (not released), and shown by the card. See [Installation format](schema.md) |
 | Setting up circuits visually | **Built** in the integration's setup dialogs (not released) |
 | Editing on the diagram | Requested (owner, 2026-12-28), not built. See [Setting up circuits](#setting-up-circuits) |
@@ -158,7 +158,13 @@ Running without the grid is called island mode. The device that separates the ho
 
 ### Board card
 
-A consumer unit schematic with one row per circuit, showing Zs, current, drop and voltage side by side. It is a second card type in the same bundle and uses the same circuit config format.
+A consumer unit schematic with one row per circuit, showing Zs, current, drop and voltage side by side. It is a second card type in the same bundle (`circuit-impedance-board-card`) and uses the same circuit config format. Built 2026-12-29:
+
+- It is a table, not a drawing, so it can be read by a screen reader and reflows on a phone.
+- All quantities come from the same code as the three views, so the two cards cannot disagree.
+- Selecting a value opens the details panel of that view under the row.
+- The grid, its other supplies and a switch that connects only supplies are listed first, as on the tree. If the supply is split between boards, each board has a section.
+- Differences from the mockup: load is shown as power with the current below it, as in the Load view, and there are no moving dots.
 
 ### Sensors and groups
 
@@ -230,7 +236,7 @@ As of 2026-12-28. Update this when it changes.
 5. **Circuit setup** in the integration. Built: the forms, import and export, and the card shows the installation from the integration.
 6. **Per-circuit resistance, baseline, drift and alerts,** with thresholds chosen from the real spread. The first part is built: the supply estimate uses [the installation's own sensors](sensors.md#specification-use-the-installations-sensors), so none are entered twice. So is the wiring to appliances, plugs and sub-boards: [circuit resistance](sensors.md#specification-circuit-resistance). The card shows the results. Next, general circuits.
 7. **Inferred cable data.** Built in the integration, ahead of step 6. See [the rules](schema.md#working-out-what-is-missing).
-8. **Board card.**
+8. ~~**Board card.**~~ Built.
 
 The electrical figures come from free published sources, listed in [Reference figures](reference.md). They do not replace BS 7671. Until the owner has a copy to check them against, they are used as they are and the source is shown to users (owner, 2026-12-28).
 
