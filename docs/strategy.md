@@ -164,11 +164,11 @@ A schematic of each board with one row per circuit, showing Zs, current, drop an
 - The wires are SVG. Names and values are HTML buttons in rows of a fixed height, so a screen reader can read them and they reflow on a phone.
 - All quantities come from the same code as the three views, so the two cards cannot disagree. A wire takes the most serious status of anything on its circuit.
 - Selecting a value opens the details panel of that view below the board.
-- It shows the layout of the boards (owner, 2026-12-29): a bar and its first set of breakers. A sub-board has a bar of its own below, in the same layout. Everything else is a plain wire, so spurs, plugs and appliances further along are left out. One that is close to or over a limit is named under its circuit, so that nothing serious is hidden.
-- A gateway is drawn as a board, with supplies and their breakers on the left and feeds on the right. The owner was not sure about this, so it may change. Isolators cannot be entered yet, so they are not drawn.
+- It shows the layout of the boards (owner, 2026-12-29): a bar and its first set of breakers. The bars run from left to right in the order they feed each other, such as gateway, consumer unit and garage. The circuits of a sub-board come straight after the breaker that feeds it. Everything else is a plain wire, so spurs, plugs and appliances further along are left out. One that is close to or over a limit is named under its circuit, so that nothing serious is hidden.
+- A gateway is drawn as a board, with supplies and their breakers on its left (owner, 2026-12-29). Isolators cannot be entered yet, so they are not drawn.
 - The integration says which items are boards (`board`). Without it, a node with breakers connected to it is one.
-- The layout follows from the room there is: supplies beside the bar, then above it, then values under the names. On a very wide screen it stays compact and centred.
-- Differences from the mockup: Zs is headed "Zs (L-E)", the earth conductor size is in the details only, the supplies include solar and battery, spurs are left out, and sub-boards are separate.
+- The layout follows from the room there is: supplies beside the bar they feed, then above the drawing, then values under the names. On a very wide screen it stays compact and centred.
+- Differences from the mockup: Zs is headed "Zs (L-E)", the earth conductor size is in the details only, the supplies include solar and battery, spurs are left out, and a sub-board has a bar.
 
 ### Sensors and groups
 

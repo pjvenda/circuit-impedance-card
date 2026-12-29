@@ -95,7 +95,7 @@ The card opens on this view when it has live sensors. Use the buttons at the top
 
 ## Board card
 
-A second card in the same file draws each board as a schematic: a bar with what feeds it on the left, and on the right a wire for each circuit through its breaker, with its Zs (line-earth), current, voltage drop and voltage side by side. It takes the same options as the tree, or none if the circuits come from the integration.
+A second card in the same file draws your boards as a schematic, from the supplies on the left to the circuits on the right. Each board is a bar, with a wire for each circuit through its breaker, and its Zs (line-earth), current, voltage drop and voltage side by side. It takes the same options as the tree, or none if the circuits come from the integration.
 
 ```yaml
 type: custom:circuit-impedance-board-card
@@ -103,7 +103,7 @@ title: Consumer unit
 ```
 
 - Circuits are in the order you entered them. A double wire is a ring final.
-- A sub-board, such as one in a garage, has a wire on the board that feeds it and a bar of its own below. A gateway is drawn as a board too, with the grid, solar and battery on its left and what it feeds on its right.
+- Boards follow each other in the order they are fed, such as gateway, consumer unit and garage. The circuits of a sub-board come straight after the breaker that feeds it. A gateway is drawn as a board too, with the grid, solar and battery on its left.
 - Breakers and fuses are shown where you entered them. For the one between the grid and the first item, enter it with that item in YAML, or with the grid in the integration.
 - Spurs, plugs and appliances further along a circuit are not drawn, because this card shows the boards. If one is close to or over a limit, its name appears under the circuit and colours the wire. The tree shows them all.
 - Select a bar, or anything that feeds it, for its details. With live sensors, a wire is thicker the more current it carries, and dots move the way it flows. Its colour is the most serious of the values on that circuit.
