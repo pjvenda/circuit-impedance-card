@@ -158,15 +158,17 @@ Running without the grid is called island mode. The device that separates the ho
 
 ### Board card
 
-A consumer unit schematic with one row per circuit, showing Zs, current, drop and voltage side by side. It is a second card type in the same bundle (`circuit-impedance-board-card`) and uses the same circuit config format. Built 2026-12-29:
+A schematic of each board with one row per circuit, showing Zs, current, drop and voltage side by side. It is a second card type in the same bundle (`circuit-impedance-board-card`) and uses the same circuit config format. Built 2026-12-29:
 
 - It is drawn like the mockup: a bar, and a wire to each circuit with its breaker and moving dots. A first version, a plain table, did not look like the mockup (owner, 2026-12-29).
 - The wires are SVG. Names and values are HTML buttons in rows of a fixed height, so a screen reader can read them and they reflow on a phone.
-- All quantities come from the same code as the three views, so the two cards cannot disagree. A wire takes the most serious status of its values.
+- All quantities come from the same code as the three views, so the two cards cannot disagree. A wire takes the most serious status of anything on its circuit.
 - Selecting a value opens the details panel of that view below the board.
-- A gateway, or anything else that only passes power on to boards, is drawn between the supplies and the bar, so the consumer unit is the bar. If the supply is split between boards, each has a bar.
+- It shows the layout of the boards (owner, 2026-12-29): a bar and its first set of breakers. A sub-board has a bar of its own below, in the same layout. Everything else is a plain wire, so spurs, plugs and appliances further along are left out. One that is close to or over a limit is named under its circuit, so that nothing serious is hidden.
+- A gateway is drawn as a board, with supplies and their breakers on the left and feeds on the right. The owner was not sure about this, so it may change. Isolators cannot be entered yet, so they are not drawn.
+- The integration says which items are boards (`board`). Without it, a node with breakers connected to it is one.
 - The layout follows from the room there is: supplies beside the bar, then above it, then values under the names. On a very wide screen it stays compact and centred.
-- Differences from the mockup: Zs is headed "Zs (L-E)", the earth conductor size is in the details only, and the supplies include solar and battery.
+- Differences from the mockup: Zs is headed "Zs (L-E)", the earth conductor size is in the details only, the supplies include solar and battery, spurs are left out, and sub-boards are separate.
 
 ### Sensors and groups
 

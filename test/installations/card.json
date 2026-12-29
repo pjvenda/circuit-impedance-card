@@ -18,7 +18,8 @@
       "cpc": 16,
       "length": 3
      },
-     "protection": null
+     "protection": null,
+     "board": true
     },
     {
      "id": "water_heating",
@@ -105,7 +106,8 @@
      "protection": {
       "type": "C",
       "rating": 40
-     }
+     },
+     "board": true
     },
     {
      "id": "garage_sockets",
@@ -189,6 +191,7 @@
       "length": 3
      },
      "protection": null,
+     "board": true,
      "islanding_switch": true
     },
     {
@@ -200,7 +203,8 @@
       "cpc": 16,
       "length": 5
      },
-     "protection": null
+     "protection": null,
+     "board": true
     },
     {
      "id": "ground_floor_sockets",
@@ -381,7 +385,8 @@
      "id": "consumer_unit",
      "name": "Consumer unit",
      "missing": true,
-     "protection": null
+     "protection": null,
+     "board": true
     },
     {
      "id": "sockets",
@@ -450,7 +455,8 @@
       "cpc": 16,
       "length": 6
      },
-     "protection": null
+     "protection": null,
+     "board": true
     },
     {
      "id": "workshop",
@@ -464,7 +470,8 @@
      "protection": {
       "type": "C",
       "rating": 50
-     }
+     },
+     "board": true
     },
     {
      "id": "lathe",
@@ -497,7 +504,8 @@
      "protection": {
       "type": "B",
       "rating": 32
-     }
+     },
+     "board": true
     },
     {
      "id": "stable_lights",
@@ -583,7 +591,8 @@
     {
      "id": "cabin",
      "name": "Cabin",
-     "protection": null
+     "protection": null,
+     "board": true
     },
     {
      "id": "everything",
@@ -668,7 +677,8 @@
       "cpc": 16,
       "length": 2
      },
-     "protection": null
+     "protection": null,
+     "board": true
     },
     {
      "id": "car_charger",
@@ -702,6 +712,7 @@
       "rating": 63,
       "max_zs": 0.8
      },
+     "board": true,
      "islanding_switch": true
     },
     {
@@ -712,7 +723,8 @@
       "live": 16,
       "cpc": 10,
       "length": 1
-     }
+     },
+     "board": true
     },
     {
      "id": "lights",
@@ -831,7 +843,8 @@
       "cpc": 16,
       "length": 1
      },
-     "protection": null
+     "protection": null,
+     "board": false
     },
     {
      "id": "house",
@@ -842,7 +855,8 @@
       "cpc": 16,
       "length": 2
      },
-     "protection": null
+     "protection": null,
+     "board": true
     },
     {
      "id": "sockets",
@@ -870,7 +884,8 @@
       "length": 22,
       "neutral": 16
      },
-     "protection": null
+     "protection": null,
+     "board": true
     },
     {
      "id": "sockets_2",
@@ -938,7 +953,8 @@
      "id": "board_main",
      "name": "Board: main",
      "missing": true,
-     "protection": null
+     "protection": null,
+     "board": true
     },
     {
      "id": "cafe_ring",
@@ -957,7 +973,8 @@
      "name": "Joint box",
      "parent": "cafe_ring",
      "known": "6 m",
-     "missing": true
+     "missing": true,
+     "board": false
     },
     {
      "id": "7",

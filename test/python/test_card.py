@@ -66,6 +66,19 @@ class Card(unittest.TestCase):
         self.assertEqual(nodes["car"]["protection"]["rating"], 40)
         self.assertEqual(nodes["spur"]["protection"]["rating"], 50)
 
+    def test_says_which_items_are_boards(self):
+        grid = {**GRID, "breaker": {"device": "fuse", "rating": 80}}
+        joint = {"junction": "Joint", "connected": [{"board": "Garage"}, {"spur": "Spur"}]}
+        _, nodes = card(grid, {"circuit": "Sockets", "connected": [joint]})
+        self.assertEqual({key: node["board"] for key, node in nodes.items() if "board" in node}, {
+            next(key for key, node in nodes.items() if "parent" not in node): True,
+            "joint": False,
+            "garage": True,
+        })
+        # The fuse of the grid is drawn where the grid joins the first board
+        first = next(node for node in nodes.values() if "parent" not in node)
+        self.assertEqual(first["protection"], {"rating": 80})
+
     def test_guessed_breakers_are_only_words(self):
         _, nodes = card(GRID, {"circuit": "A", "cable": "ring 2.5/1.5, 40 m"})
         self.assertIsNone(nodes["a"]["protection"])

@@ -85,6 +85,8 @@ export interface NodeConfig extends SensorConfig, WorkedOut {
   measured?: { zs?: number; date?: string };
   /** Lighting has a lower voltage drop limit. Inherited by child nodes. */
   lighting?: boolean;
+  /** It is a board. Without this, a node is one if a child has a breaker. */
+  board?: boolean;
 }
 
 export const SOURCE_TYPES = ["solar", "battery", "generator", "other"] as const;

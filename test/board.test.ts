@@ -1,79 +1,94 @@
 import { describe, expect, it } from "vitest";
-import { boardLayout, type BoardRow } from "../src/board";
+import { boardLayout } from "../src/board";
 import { buildTree } from "../src/model";
 import type { CardConfig, NodeConfig, SourceConfig } from "../src/types";
 
 const cable = { live: 2.5, cpc: 1.5, length: 20 };
 const layout = (nodes: NodeConfig[], sources: SourceConfig[] = [], hasGrid = true) => {
   const config: CardConfig = { type: "x", supply: { name: "Grid", ze: 0.35 }, sources, nodes };
-  return boardLayout(buildTree(config, true), hasGrid).map(({ node, upstream, supplies, rows }) => ({
+  return boardLayout(buildTree(config, true), hasGrid).map(({ node, supplies, rows, feeds }) => ({
     bar: node.name,
-    upstream: upstream.map((n) => n.name),
-    supplies: supplies.map((s) => (s.via ? `${s.node.name} via ${s.via.name}` : s.node.name)),
-    rows: rows.map(({ node: n, depth, from }: BoardRow) =>
-      from === undefined ? `${depth} ${n.name}` : `${depth} ${n.name} from ${rows[from]!.node.name}`,
+    supplies: supplies.map(({ name }) => name),
+    rows: rows.map((row) =>
+      [row.node.name, row.isBoard && "(board)", ...row.beyond.map(({ name }) => `+${name}`)]
+        .filter(Boolean)
+        .join(" "),
     ),
+    ...(feeds ? { feeds: feeds.name } : {}),
   }));
 };
+const protection = { type: "B", rating: 16 } as const;
 
 describe("boardLayout", () => {
-  it("lists circuits in the order entered, with what branches off them", () => {
+  it("lists only the ways of a board, and says what is further along", () => {
     expect(
-      layout([
-        { id: "cu" },
-        { id: "sockets", parent: "cu", cable },
-        { id: "lights", parent: "cu", cable },
-        { id: "spur", parent: "sockets", cable },
-      ]),
+      layout(
+        [
+          { id: "cu" },
+          { id: "sockets", parent: "cu", protection },
+          { id: "lights", parent: "cu", protection },
+          { id: "spur", parent: "sockets", cable },
+          { id: "plug", parent: "spur", plug: true },
+        ],
+        [{ id: "charger", connects_to: "lights" }],
+      ),
     ).toEqual([
-      { bar: "cu", upstream: [], supplies: ["Grid"], rows: ["0 sockets", "1 spur from sockets", "0 lights"] },
+      { bar: "cu", supplies: ["Grid"], rows: ["sockets +spur +plug", "lights +charger"] },
     ]);
   });
 
-  it("puts what feeds the board beside the grid, and other sources where they join", () => {
-    const nodes = [{ id: "cu" }, { id: "garage", parent: "cu", cable }];
-    const sources: SourceConfig[] = [
-      { id: "battery", type: "battery", connects_to: "cu" },
-      { id: "solar", type: "solar", connects_to: "garage" },
+  it("draws a sub-board in the same way, after the board that feeds it", () => {
+    const nodes: NodeConfig[] = [
+      { id: "cu" },
+      { id: "garage", parent: "cu", protection },
+      { id: "lights", parent: "cu", protection },
+      { id: "a", parent: "garage", protection },
     ];
-    expect(layout(nodes, sources)[0]).toMatchObject({
-      supplies: ["Grid", "battery"],
-      rows: ["0 garage", "1 solar from garage"],
-    });
-    expect(layout(nodes, sources, false)[0]!.supplies).toEqual(["battery"]);
+    expect(layout(nodes, [{ id: "solar", type: "solar", connects_to: "garage" }])).toEqual([
+      { bar: "cu", supplies: ["Grid"], rows: ["garage (board)", "lights"] },
+      { bar: "garage", supplies: ["cu", "solar"], rows: ["a"] },
+    ]);
   });
 
-  it("makes the consumer unit the bar, not the gateway before it", () => {
+  it("draws a gateway as a board, with supplies on one side and feeds on the other", () => {
     const nodes: NodeConfig[] = [
       { id: "gateway", islanding_switch: true },
       { id: "cu", parent: "gateway", cable },
-      { id: "a", parent: "cu", cable },
+      { id: "a", parent: "cu", protection },
     ];
-    expect(layout(nodes, [{ id: "battery", connects_to: "gateway" }])).toEqual([
-      { bar: "cu", upstream: ["gateway"], supplies: ["Grid via gateway", "battery via gateway"], rows: ["0 a"] },
+    const sources: SourceConfig[] = [
+      { id: "solar", type: "solar", connects_to: "gateway" },
+      { id: "battery", type: "battery", connects_to: "gateway" },
+    ];
+    expect(layout(nodes, sources)).toEqual([
+      { bar: "gateway", supplies: ["solar", "Grid", "battery"], rows: ["cu (board)"] },
+      { bar: "cu", supplies: ["gateway"], rows: ["a"] },
     ]);
-    // With a circuit of its own, it is a board as well
-    expect(layout([...nodes, { id: "b", parent: "gateway", cable }])[0]!.bar).toBe("gateway");
+    expect(layout(nodes, sources, false)[0]!.supplies).toEqual(["solar", "battery"]);
   });
 
-  it("treats an islanding switch without circuits as part of the supplies", () => {
+  it("believes what it is told about boards", () => {
+    const nodes = (joint: Partial<NodeConfig>, unit: Partial<NodeConfig>): NodeConfig[] => [
+      { id: "cu" },
+      { id: "x", parent: "cu", ...joint },
+      { id: "y", parent: "x", protection, ...unit },
+      { id: "z", parent: "y" },
+    ];
+    // A fused spur does not make a circuit a board
+    expect(layout(nodes({ own_load: true }, {}))[0]!.rows).toEqual(["x +y +z"]);
+    // A board beyond a joint is still drawn, though its breakers are not known
+    expect(layout(nodes({ board: false }, { board: true }))).toEqual([
+      { bar: "cu", supplies: ["Grid"], rows: ["x"] },
+      { bar: "y", supplies: ["x"], rows: ["z"] },
+    ]);
+  });
+
+  it("puts an islanding switch that only connects supplies before the board it feeds", () => {
     const nodes = [{ id: "cu" }, { id: "switch", parent: "cu", islanding_switch: true }];
-    expect(layout(nodes, [{ id: "battery", connects_to: "switch" }])[0]).toMatchObject({
-      supplies: ["Grid", "battery via switch"],
-      rows: [],
-    });
-    expect(layout(nodes)[0]!.supplies).toEqual(["Grid", "switch"]);
-  });
-
-  it("gives each board of a split supply a bar of its own", () => {
-    expect(
-      layout([
-        { id: "tails" },
-        { id: "house", parent: "tails", cable },
-        { id: "annexe", parent: "tails", cable },
-        { id: "a", parent: "house", cable },
-        { id: "b", parent: "annexe", cable },
-      ]).map(({ bar, upstream, rows }) => [bar, upstream, rows]),
-    ).toEqual([["house", ["tails"], ["0 a"]], ["annexe", ["tails"], ["0 b"]]]);
+    expect(layout(nodes, [{ id: "battery", connects_to: "switch" }])).toEqual([
+      { bar: "switch", supplies: ["battery"], rows: [], feeds: "cu" },
+      { bar: "cu", supplies: ["Grid", "switch"], rows: [] },
+    ]);
+    expect(layout(nodes)).toHaveLength(1);
   });
 });

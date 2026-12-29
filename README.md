@@ -95,16 +95,18 @@ The card opens on this view when it has live sensors. Use the buttons at the top
 
 ## Board card
 
-A second card in the same file draws the consumer unit as a schematic: a bar fed by your supplies, with a wire for each circuit through its breaker, and its Zs (line-earth), current, voltage drop and voltage side by side. It takes the same options as the tree, or none if the circuits come from the integration.
+A second card in the same file draws each board as a schematic: a bar with what feeds it on the left, and on the right a wire for each circuit through its breaker, with its Zs (line-earth), current, voltage drop and voltage side by side. It takes the same options as the tree, or none if the circuits come from the integration.
 
 ```yaml
 type: custom:circuit-impedance-board-card
 title: Consumer unit
 ```
 
-- Circuits are in the order you entered them. Spurs, plugs and sub-board circuits branch off the wire they are connected to. A double wire is a ring final.
-- If the first item is a gateway or splits the supply, and leads only to boards, each of those boards is a bar. Select the bar, or anything that feeds it, for its details.
-- With live sensors, a wire is thicker the more current it carries, and dots move the way it flows. Its colour is the most serious of its values.
+- Circuits are in the order you entered them. A double wire is a ring final.
+- A sub-board, such as one in a garage, has a wire on the board that feeds it and a bar of its own below. A gateway is drawn as a board too, with the grid, solar and battery on its left and what it feeds on its right.
+- Breakers and fuses are shown where you entered them. For the one between the grid and the first item, enter it with that item in YAML, or with the grid in the integration.
+- Spurs, plugs and appliances further along a circuit are not drawn, because this card shows the boards. If one is close to or over a limit, its name appears under the circuit and colours the wire. The tree shows them all.
+- Select a bar, or anything that feeds it, for its details. With live sensors, a wire is thicker the more current it carries, and dots move the way it flows. Its colour is the most serious of the values on that circuit.
 - Colours, **M**, **≈**, **≥**, **?**, **!** and **✕** mean the same as on the tree.
 - Drop is the change in voltage from the consumer unit, or from the supply if the consumer unit has a `cable`.
 - Select a value for its details, which open below the board. Power is in the details of the current.
@@ -142,6 +144,7 @@ These are for listing circuits in the card itself.
 | `protection` | `type` (B, C or D) and `rating` in amps, or `max_zs` in Ω for anything else. With only a `rating`, the Load view works but there is no Zs limit. Applies to this link and is inherited by child nodes |
 | `measured` | Test result: `zs` in Ω, and optionally its `date` |
 | `lighting` | Set to `true` for a lighting circuit, which has a lower voltage drop limit. Inherited by child nodes |
+| `board` | Whether the Board card draws this node as a board. Without it, a node is a board if something connected to it has `protection`, so set `false` for a circuit with a fused spur |
 | `power`, `current` | Sensor for this circuit, or a list to add up. If both are set, power gives the direction |
 | `voltage` | Voltage sensor at this point, or a list to use the lowest |
 | `voltage_offset` | Volts to add to the `voltage` reading, to correct a sensor that reads low (positive) or high (negative). See below |

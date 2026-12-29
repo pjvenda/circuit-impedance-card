@@ -10,8 +10,8 @@ import {
   volts,
   type NodeView,
 } from "./base-card";
-import { boardLayout, type Board, type BoardSupply } from "./board";
-import { linkWidth, routePath } from "./layout";
+import { boardLayout, type Board, type BoardRow } from "./board";
+import { linkWidth } from "./layout";
 import type { TreeNode, View } from "./types";
 
 export const BOARD_TYPE = "circuit-impedance-board-card";
@@ -35,11 +35,11 @@ const NARROW_ROW = 92;
 const HEAD = 56;
 const SUPPLY_ROW = 70;
 const SUPPLY_WIDTH = 132;
-const SWITCH_WIDTH = 112;
+/** `start` is how far a breaker is from the bar, on either side */
 const BREAKER = { start: 24, width: 48, height: 26 };
-/** Room for a breaker before the next branch leaves */
-const BRANCH = BREAKER.start + BREAKER.width + 18;
-const CORNER = 12;
+/** The bar's position with the supplies on its left */
+const BESIDE = SUPPLY_WIDTH + BREAKER.width + BREAKER.start;
+const LEAST_WIRE = 110;
 /** Least room for a name, and for each value */
 const NAME = 130;
 const COLUMN = 98;
@@ -49,7 +49,7 @@ const PADDING = 34;
 const truncate = (text: string, max: number) =>
   text.length > max ? `${text.slice(0, max - 1)}…` : text;
 
-/** The consumer unit as a schematic: a bar, with one row for each circuit */
+/** Each board as a schematic: a bar, its supplies on the left and its circuits on the right */
 export class CircuitImpedanceBoardCard extends InstallationCard {
   static properties = { ...InstallationCard.properties, _width: { state: true } };
   protected _showsEveryView = true;
@@ -104,7 +104,7 @@ export class CircuitImpedanceBoardCard extends InstallationCard {
     if (!this._config || !this._tree || !this._cells) return nothing;
     const boards = boardLayout(this._tree, !this._config.supply.off_grid);
     const placed = this._layout!.nodes.find(({ node }) => node.id === this._selected);
-    const hasRing = this._layout!.nodes.some(({ node }) => node.config?.cable?.ring);
+    const hasRing = boards.some(({ rows }) => rows.some(({ node }) => node.config?.cable?.ring));
     return html`
       <ha-card .header=${this._config.title}>
         ${this._renderNotices()} ${boards.map((board) => this._renderBoard(board))}
@@ -118,29 +118,27 @@ export class CircuitImpedanceBoardCard extends InstallationCard {
   }
 
   private _renderBoard(board: Board) {
-    const { node, rows, supplies } = board;
-    const depth = Math.max(0, ...rows.map((r) => r.depth));
+    const { node, rows, supplies, feeds } = board;
     const count = this._labels().length;
-    const beside = SUPPLY_WIDTH + 30 + this._switches(board).columns * SWITCH_WIDTH;
     // Without room for everything, the supplies move above the board, and then
     // the values under the names
-    const wired = BRANCH + 20 + depth * BRANCH + NAME + PADDING;
-    const isWide = this._width >= beside + wired + count * COLUMN;
+    const wired = LEAST_WIRE + NAME + PADDING;
+    const isWide = this._width >= BESIDE + wired + count * COLUMN;
     const isNarrow = !isWide && this._width < 50 + wired + count * TIGHT_COLUMN;
     const column = isWide ? COLUMN : TIGHT_COLUMN;
     const row = isNarrow ? NARROW_ROW : ROW;
     const head = isNarrow ? 12 : HEAD;
     // The bar has room on its left for the supplies, or only for its own name
-    const bar = isWide ? beside : isNarrow ? 8 : 50;
-    const branch = isNarrow ? 16 : BRANCH;
-    const least = isNarrow ? 26 + depth * branch : BRANCH + 20 + depth * branch;
+    const bar = isWide ? BESIDE : isNarrow ? 8 : 50;
     // Wires take the space that is left over, but no more than looks right
     const labels = NAME + 40 + count * column + PADDING;
-    const wires = isNarrow ? least : Math.max(least, Math.min(290, this._width - labels - bar));
+    const wires = isNarrow ? 26 : Math.max(LEAST_WIRE, Math.min(290, this._width - labels - bar));
     const end = bar + wires;
     const circuits = Math.max(rows.length, 1) * row;
     const body = isWide ? Math.max(circuits, supplies.length * SUPPLY_ROW) : circuits;
     const height = head + body + 8;
+    // With more supplies than circuits, the circuits are in the middle
+    const lead = (body - circuits) / 2;
     const name = `${node.name}, ${this._summary(node)}`;
     return html`
       ${isWide ? nothing : this._renderSupplyList(board)}
@@ -151,9 +149,9 @@ export class CircuitImpedanceBoardCard extends InstallationCard {
           class="board ${isNarrow ? "narrow" : ""}"
           style="max-width:${isNarrow ? "none" : `${end + 220 + count * column}px`};min-height:${height}px;padding-left:${end}px;--row:${row}px;--head:${head}px;--column:${column}px"
         >
-          <svg width=${end} height=${height} role="group" aria-label="Wiring of ${node.name}">
+          <svg width=${end} height=${height} role="group" aria-label=${`Wiring of ${node.name}`}>
             ${isWide ? this._renderSupplies(board, bar, head + body / 2) : nothing}
-            ${this._renderWires(board, bar, end, head, row, branch, isNarrow)}
+            ${this._renderWires(board, bar, end, head + lead, row, isNarrow)}
             <g class="busbar" role="button" tabindex="0" aria-label=${name}
               @click=${() => this._choose(node.id)}
               @keydown=${(e: KeyboardEvent) => this._onBoardKey(e, node.id)}>
@@ -169,8 +167,9 @@ export class CircuitImpedanceBoardCard extends InstallationCard {
             : html`<div class="head" aria-hidden="true">
                 <span class="name"></span>${this._labels().map((label) => html`<span class="column">${label}</span>`)}
               </div>`}
-          ${rows.map(({ node: item }) => this._renderRow(item, isNarrow))}
-          ${rows.length === 0 ? html`<p class="vacant">No circuits have been entered here yet.</p>` : nothing}
+          ${lead > 0 ? html`<div style="height:${lead}px"></div>` : nothing}
+          ${rows.map((way) => this._renderRow(way, isNarrow))}
+          ${rows.length === 0 ? html`<p class="vacant">${feeds ? `Feeds ${feeds.name}` : "No circuits have been entered here yet."}</p>` : nothing}
         </div>
       </div>
     `;
@@ -200,6 +199,12 @@ export class CircuitImpedanceBoardCard extends InstallationCard {
       .reduce((worst, status) => (DRAW_ORDER[status] > DRAW_ORDER[worst] ? status : worst), "none");
   }
 
+  private _worst(nodes: TreeNode[]): Status {
+    return nodes
+      .map((node) => this._statusOf(node))
+      .reduce((worst, status) => (DRAW_ORDER[status] > DRAW_ORDER[worst] ? status : worst), "none");
+  }
+
   /** A wire, with its dots. `forward` is the way positive current is drawn. */
   private _renderWire(path: (offset: number) => string, node: TreeNode, status: Status, forward = 1) {
     const view = this._cells!.load.get(node.id);
@@ -221,29 +226,22 @@ export class CircuitImpedanceBoardCard extends InstallationCard {
   }
 
   private _renderWires(
-    { rows }: Board, bar: number, end: number, head: number, row: number, branch: number, isNarrow: boolean,
+    { rows }: Board, bar: number, end: number, head: number, row: number, isNarrow: boolean,
   ) {
-    const y = (index: number) => head + (index + 0.5) * row - (isNarrow ? 24 : 0);
-    const wires = rows.map(({ node, depth, from }, i) => {
-      const start = bar + depth * branch;
-      const path = (o: number) =>
-        from === undefined
-          ? `M${start},${y(i) + o} H${end}`
-          : `M${start - o},${y(from)} V${y(i) + o - CORNER} Q${start - o},${y(i) + o} ${start - o + CORNER},${y(i) + o} H${end}`;
-      const status = this._statusOf(node);
-      return { node, i, start, status, wire: this._renderWire(path, node, status) };
+    return rows.map(({ node, beyond }, i) => {
+      const y = head + (i + 0.5) * row - (isNarrow ? 24 : 0);
+      const status = this._worst([node, ...beyond]);
+      return svg`
+        ${this._renderWire((o) => `M${bar},${y + o} H${end}`, node, status)}
+        ${isNarrow ? nothing : this._renderBreaker(this._breakerOf(node), bar + BREAKER.start, y)}`;
     });
-    return svg`
-      ${[...wires].sort((a, b) => DRAW_ORDER[a.status] - DRAW_ORDER[b.status]).map(({ wire }) => wire)}
-      ${isNarrow ? nothing : wires.map(({ node, i, start }) => {
-        const label = this._breakerOf(node);
-        return label === undefined ? nothing : svg`<g class="breaker">
-          <rect x=${start + BREAKER.start} y=${y(i) - BREAKER.height / 2}
-            width=${BREAKER.width} height=${BREAKER.height} rx="4"></rect>
-          <text x=${start + BREAKER.start + BREAKER.width / 2} y=${y(i) + 4}>${label}</text>
-        </g>`;
-      })}
-    `;
+  }
+
+  private _renderBreaker(label: string | undefined, x: number, y: number) {
+    return label === undefined ? nothing : svg`<g class="breaker">
+      <rect x=${x} y=${y - BREAKER.height / 2} width=${BREAKER.width} height=${BREAKER.height} rx="4"></rect>
+      <text x=${x + BREAKER.width / 2} y=${y + 4}>${label}</text>
+    </g>`;
   }
 
   /** The breaker at its own end, not one it inherits */
@@ -254,103 +252,100 @@ export class CircuitImpedanceBoardCard extends InstallationCard {
 
   // Supplies
 
-  /** Switches between the supplies and the bar, and the column each is in */
-  private _switches({ supplies, upstream }: Board) {
-    const beside = [...new Set(supplies.flatMap(({ via }) => via ?? []))].filter((v) => !upstream.includes(v));
-    return { beside, columns: Math.max(upstream.length, beside.length > 0 ? 1 : 0) };
+  /** The item whose cable and breaker connect a supply to the board */
+  private _linkOf(supply: TreeNode, { node, incoming }: Board): TreeNode {
+    return supply === incoming ? node : supply;
   }
 
-  private _supplyText(node: TreeNode): string {
-    const load = this._cells!.load.get(node.id)!;
-    if (this._hasLive && load.value !== "–") return [load.value, load.sub].filter(Boolean).join(" ");
-    if (node.config) return this._hasLive ? "no reading" : (this._breakerOf(node) ?? "");
-    const ze = this._cells!.impedance.get(node.id)!;
+  /** The breaker of a supply, unless it is in the board before this one */
+  private _supplyBreaker(supply: TreeNode, board: Board): string | undefined {
+    const isOnBoardBefore = supply === board.incoming && !!supply.config;
+    return isOnBoardBefore ? undefined : this._breakerOf(this._linkOf(supply, board));
+  }
+
+  private _supplyText(supply: TreeNode, board: Board): string {
+    const link = this._linkOf(supply, board);
+    const isGrid = !supply.config;
+    const load = this._cells!.load.get((isGrid ? supply : link).id)!;
+    const isKnown = this._hasLive && load.value !== "–";
+    if (!isGrid && supply === board.incoming) {
+      const breaker = this._breakerOf(link);
+      return [isKnown && load.value, breaker && `through ${breaker}`].filter(Boolean).join(" ");
+    }
+    if (isKnown) return [load.value, load.sub].filter(Boolean).join(" ");
+    if (!isGrid) return this._hasLive ? "no reading" : "";
+    const ze = this._cells!.impedance.get(supply.id)!;
     return ze.value === "–" ? "Ze not known" : `Ze (L-E) ${ze.value} Ω`;
   }
 
   private _renderSupplies(board: Board, bar: number, middle: number) {
-    const { supplies, upstream } = board;
-    const { beside } = this._switches(board);
-    const at = supplies.map((supply, i) => ({
-      ...supply,
-      y: middle + (i - (supplies.length - 1) / 2) * SUPPLY_ROW,
-    }));
-    const column = (index: number) => SUPPLY_WIDTH + 36 + index * SWITCH_WIDTH;
-    const boxes = [
-      ...upstream.map((node, i) => ({ node, x: column(i), y: middle })),
-      ...beside.map((node) => {
-        const ys = at.filter(({ via }) => via === node).map(({ y }) => y);
-        return { node, x: column(0), y: ys.reduce((a, b) => a + b, 0) / ys.length };
-      }),
-    ];
-    const first = upstream[0] ?? board.node;
-    const straight = (x1: number, x2: number, y: number) => (o: number) => `M${x1},${y + o} H${x2}`;
-    const neutral = (node: TreeNode): Status => {
-      const status = this._statusOf(node);
-      return status === "ok" || status === "none" ? (this._hasLive ? "flow" : "none") : status;
-    };
-    return svg`
-      ${at.map(({ node, via, y }: BoardSupply & { y: number }) => {
-        const box = boxes.find((b) => b.node === via);
-        const path = box
-          ? (o: number) => routePath({ x: 8, y }, { x: box.x, y: box.y }, box.x - 18, o)
-          : straight(8, bar, y);
-        // The cable from the grid belongs to what it leads to
-        return node.config
-          ? this._renderWire(path, node, neutral(node), node.source ? -1 : 1)
-          : this._renderWire(path, first, neutral(first));
-      })}
-      ${boxes.map(({ node, x, y }, i) => {
-        const next = upstream[i + 1] ?? board.node;
-        const path = straight(x, upstream.includes(node) && i + 1 < upstream.length ? column(i + 1) : bar, y);
-        return upstream.includes(node)
-          ? this._renderWire(path, next, neutral(next))
-          : this._renderWire(path, node, neutral(node), -1);
-      })}
-      ${boxes.map(({ node, x, y }) => this._renderButton(node, svg`
-        <rect class="switch" x=${x} y=${y - 17} width="84" height="34" rx="6"></rect>
-        <text class="strong" x=${x + 42} y=${y + 4}>${truncate(node.name, 12)}</text>`))}
-      ${at.map(({ node, y }) => this._renderButton(node, svg`
-        <rect class="area" x="0" y=${y - 26} width=${SUPPLY_WIDTH} height="52"></rect>
-        <text class="title start" x="8" y=${y - 12}>${truncate(node.name, 17)}</text>
-        <text class="start" x="8" y=${y + 20}>${this._supplyText(node)}</text>`))}
-    `;
-  }
-
-  private _renderButton(node: TreeNode, content: unknown) {
-    const label = `${node.name}, ${this._supplyText(node)}`;
-    return svg`<g
-      class="supply ${this._selected === node.id ? "selected" : ""}"
-      role="button" tabindex="0" aria-label=${label}
-      @click=${() => this._choose(node.id)}
-      @keydown=${(e: KeyboardEvent) => this._onBoardKey(e, node.id)}
-    ><title>${label}</title>${content}</g>`;
+    const { supplies } = board;
+    return supplies.map((node, i) => {
+      const y = middle + (i - (supplies.length - 1) / 2) * SUPPLY_ROW;
+      const link = this._linkOf(node, board);
+      const own = this._statusOf(link);
+      const status = own === "ok" || own === "none" ? (this._hasLive ? "flow" : "none") : own;
+      const text = this._supplyText(node, board);
+      const breaker = this._supplyBreaker(node, board);
+      const label = [node.name, breaker, text].filter(Boolean).join(", ");
+      // Current is counted away from the grid, so what joins here is reversed
+      return svg`
+        ${this._renderWire((o) => `M8,${y + o} H${bar}`, link, status, node === board.incoming ? 1 : -1)}
+        <g
+          class="supply ${this._selected === node.id ? "selected" : ""}"
+          role="button" tabindex="0" aria-label=${label}
+          @click=${() => this._choose(node.id)}
+          @keydown=${(e: KeyboardEvent) => this._onBoardKey(e, node.id)}
+        >
+          <title>${label}</title>
+          <rect class="area" x="0" y=${y - 26} width=${bar - 10} height="52"></rect>
+          <text class="title start" x="8" y=${y - 12}>${truncate(node.name, 17)}</text>
+          <text class="start" x="8" y=${y + 20}>${text}</text>
+          ${this._renderBreaker(breaker, bar - BREAKER.start - BREAKER.width, y)}
+        </g>`;
+    });
   }
 
   /** Where there is no room for them beside the board */
   private _renderSupplyList(board: Board) {
-    const nodes = [...board.supplies.map(({ node }) => node), ...board.upstream, ...this._switches(board).beside];
-    return html`<div class="supplies" role="group" aria-label="Supplies">
-      ${nodes.map((node) => html`<button type="button" @click=${() => this._choose(node.id)}>
-        ${node.name}<small>${this._supplyText(node)}</small>
-      </button>`)}
+    return html`<div class="supplies" role="group" aria-label=${`Supplies of ${board.node.name}`}>
+      ${board.supplies.map((node) => {
+        const breaker = this._supplyBreaker(node, board);
+        return html`<button type="button" @click=${() => this._choose(node.id)}>
+          ${node.name}${breaker ? html` <b class="tag">${breaker}</b>` : nothing}
+          <small>${this._supplyText(node, board)}</small>
+        </button>`;
+      })}
     </div>`;
   }
 
   // Rows
 
-  private _renderRow(node: TreeNode, isNarrow: boolean) {
-    const cable = cableText(node.config);
+  private _renderRow({ node, isBoard, beyond }: BoardRow, isNarrow: boolean) {
+    const cable = cableText(node.config) ?? (node.config?.plug ? "" : "no cable data");
+    const note = isBoard ? "board below" : "";
+    // Not drawn, but a problem there must not go unnoticed
+    const worst = this._worst(beyond);
+    const alert =
+      worst === "warn" || worst === "over"
+        ? beyond.find((item) => this._statusOf(item) === worst)
+        : undefined;
     const breaker = isNarrow ? this._breakerOf(node) : undefined;
     const isFaded = this._cells!.load.get(node.id)?.faded;
     return html`<div
       class="row ${isFaded ? "faded" : ""} ${this._selected === node.id ? "selected" : ""}"
       role="group" aria-label=${node.name}
     >
-      <button type="button" class="name" @click=${() => this._choose(node.id)}>
-        <span>${node.name}${breaker ? html` <b class="tag">${breaker}</b>` : nothing}</span>
-        <small>${cable ?? (node.config?.plug ? "" : "no cable data")}</small>
-      </button>
+      <div class="name">
+        <button type="button" @click=${() => this._choose(node.id)}>
+          <span>${node.name}${breaker ? html` <b class="tag">${breaker}</b>` : nothing}</span>
+          <small>${[cable, note].filter(Boolean).join(" · ")}</small>
+        </button>
+        ${alert
+          ? html`<button type="button" class="alert ${worst}" title=${`Further along: ${alert.name}`}
+              @click=${() => this._choose(alert.id)}>${STATUS_MARK[worst]} ${alert.name}</button>`
+          : nothing}
+      </div>
       <div class="cells">${this._cellsOf(node).map((cell) => this._renderCell(node, cell, isNarrow))}</div>
     </div>`;
   }
@@ -459,7 +454,7 @@ export class CircuitImpedanceBoardCard extends InstallationCard {
       .board {
         position: relative;
         box-sizing: border-box;
-        margin: 8px auto 0;
+        margin: 8px auto 12px;
       }
       .board > svg {
         position: absolute;
@@ -515,9 +510,24 @@ export class CircuitImpedanceBoardCard extends InstallationCard {
         flex: 1;
         min-width: 130px;
         box-sizing: border-box;
-        padding: 4px 8px 4px 12px;
+        padding: 0 8px 0 12px;
         font-size: 14px;
+      }
+      .name button {
+        display: block;
+        max-width: 100%;
+        padding: 1px 0;
         text-align: left;
+      }
+      .name .alert {
+        overflow: hidden;
+        font-size: 11px;
+        font-weight: 600;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        text-decoration: underline;
+        text-decoration-color: var(--status);
+        text-decoration-thickness: 2px;
       }
       small {
         display: block;
@@ -571,7 +581,6 @@ export class CircuitImpedanceBoardCard extends InstallationCard {
         text-anchor: start;
       }
       .title,
-      .strong,
       .breaker text {
         fill: var(--primary-text-color, #212121);
       }
@@ -583,13 +592,9 @@ export class CircuitImpedanceBoardCard extends InstallationCard {
         font-weight: 600;
         stroke: none;
       }
-      .breaker rect,
-      .switch {
+      .breaker rect {
         fill: var(--card-background-color, #fff);
         stroke: var(--primary-text-color, #212121);
-      }
-      .strong {
-        stroke: none;
       }
       .busbar,
       .supply {
@@ -602,8 +607,8 @@ export class CircuitImpedanceBoardCard extends InstallationCard {
         fill: transparent;
       }
       .busbar:hover rect,
-      .supply:hover .switch,
-      .supply.selected .switch {
+      .supply:hover .breaker rect,
+      .supply.selected .breaker rect {
         stroke: var(--primary-color, #03a9f4);
         stroke-width: 2;
       }
@@ -643,7 +648,10 @@ export class CircuitImpedanceBoardCard extends InstallationCard {
         justify-content: center;
       }
       .narrow .name {
+        display: flex;
         flex: none;
+        gap: 8px;
+        align-items: baseline;
         padding: 2px 4px 4px 8px;
       }
       .narrow .name small {
