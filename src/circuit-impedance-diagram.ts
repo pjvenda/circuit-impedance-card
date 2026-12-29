@@ -4,6 +4,7 @@ import { cableText, linked } from "./base-card";
 import {
   FIELDS,
   KIND_NAMES,
+  SECTION_HELP,
   SECTION_NAMES,
   behind,
   formFrom,
@@ -18,6 +19,7 @@ import {
   type Field,
   type Values,
 } from "./edit";
+import { formStyles } from "./form-styles";
 import { REMOVED, follow, type Hass } from "./installation";
 import { RADIUS, layoutTree, routePath, type PlacedNode } from "./layout";
 import { buildTree } from "./model";
@@ -41,8 +43,8 @@ const truncate = (text: string, max: number) =>
 
 /**
  * An installation as a diagram on which each part can be selected and changed.
- * The integration checks and saves every change, with the same rules as its
- * settings dialogs.
+ * The integration checks and saves every change. Fires `installation` with each
+ * version of it, or with nothing if there is none to show.
  */
 export class CircuitImpedanceDiagram extends LitElement {
   static properties = {
@@ -101,6 +103,7 @@ export class CircuitImpedanceDiagram extends LitElement {
       this._stop = undefined;
       this._close();
       this._data = undefined;
+      this._announce();
     }
     this._connect();
   }
@@ -115,11 +118,17 @@ export class CircuitImpedanceDiagram extends LitElement {
       (reason) => {
         this._data = undefined;
         this._message = reason;
+        this._announce();
       },
     );
   }
 
+  private _announce(data?: Editable): void {
+    this.dispatchEvent(new CustomEvent("installation", { detail: data }));
+  }
+
   private _receive(data: Editable): void {
+    this._announce(data.removed ? undefined : data);
     if (data.removed) {
       this._data = undefined;
       this._message = REMOVED;
@@ -431,7 +440,7 @@ export class CircuitImpedanceDiagram extends LitElement {
           section === "" ? nothing : this._renderSection(section, names, kind, isNew),
         )}
         <div class="fields">${this._renderField("", "notes", kind, isNew)}</div>
-        ${item && (item.notes.length + item.discrepancies.length > 0 || this._lacksCable(item)) ? this._renderNotes(item) : nothing}
+        ${item && (item.calculated.length + item.notes.length + item.discrepancies.length > 0 || this._lacksCable(item)) ? this._renderNotes(item) : nothing}
         ${this._renderAnswer()}
         ${
           this._wanted
@@ -460,8 +469,10 @@ export class CircuitImpedanceDiagram extends LitElement {
       ([name, value]) => names.includes(name) && !["unknown", "usual", false].includes(value as string),
     );
     const isFirst = isNew ? ["cable", "breaker"].includes(section) : section === "sensors" && kind === "grid";
+    const help = SECTION_HELP[section];
     return html`<details ?open=${entered || isFirst}>
       <summary>${SECTION_NAMES[section]}</summary>
+      ${help ? html`<p class="help">${help}</p>` : nothing}
       <div class="fields">${names.map((name) => this._renderField(section, name, kind, isNew))}</div>
     </details>`;
   }
@@ -498,6 +509,17 @@ export class CircuitImpedanceDiagram extends LitElement {
         <select data-field=${key} @change=${(e: Event) => set((e.target as HTMLSelectElement).value || undefined)}>
           ${all.map(([v, text]) => html`<option value=${v} .selected=${v === current}>${text}</option>`)}
         </select>${help}
+      </label>`;
+    }
+    if (field.type === "suggest") {
+      const known = field.options!;
+      const name = known.find(([v]) => v === value)?.[1] ?? String(value ?? "");
+      return html`<label>${label}
+        <input type="text" list="${key}-list" data-field=${key} .value=${name} @change=${(e: Event) => {
+          const text = (e.target as HTMLInputElement).value.trim();
+          set((known.find(([, l]) => l.toLowerCase() === text.toLowerCase())?.[0] ?? text) || undefined);
+        }} />
+        <datalist id="${key}-list">${known.map(([, l]) => html`<option value=${l}></option>`)}</datalist>${help}
       </label>`;
     }
     if (field.type === "long") {
@@ -561,6 +583,7 @@ export class CircuitImpedanceDiagram extends LitElement {
         ? html`<h4>${title}</h4><ul>${texts.map((text) => html`<li>${linked(text)}</li>`)}</ul>`
         : nothing;
     return html`<div class="notes">
+      ${list("Worked out so far, as an estimate", item.calculated)}
       ${list("Entered values that do not usually go together", item.discrepancies)}
       ${list("Guesses and gaps", [
         ...(this._lacksCable(item)
@@ -631,255 +654,151 @@ export class CircuitImpedanceDiagram extends LitElement {
     return nothing;
   }
 
-  static styles = css`
-    :host {
-      display: block;
-      color: var(--primary-text-color, #212121);
-    }
-    .message,
-    .hint {
-      margin: 0;
-      padding: 12px 16px;
-    }
-    .hint,
-    .help,
-    small {
-      font-size: 12px;
-      color: var(--secondary-text-color, #666);
-    }
-    .help {
-      margin: 4px 0 0;
-    }
-    a {
-      color: var(--primary-color, #03a9f4);
-    }
-    .scroll {
-      overflow-x: auto;
-      padding: 0 8px 8px;
-    }
-    .scroll svg {
-      display: block;
-      width: 100%;
-      margin: 0 auto;
-    }
-    .link,
-    .node,
-    .plus {
-      cursor: pointer;
-      outline: none;
-    }
-    .line {
-      fill: none;
-      stroke: var(--secondary-text-color, #666);
-      stroke-width: 2;
-    }
-    .link:hover .line,
-    .link.selected .line {
-      stroke: var(--primary-color, #03a9f4);
-      stroke-width: 4;
-    }
-    path.hit {
-      fill: none;
-      stroke: transparent;
-      stroke-width: 18;
-      pointer-events: stroke;
-    }
-    circle.hit {
-      fill: transparent;
-    }
-    .ring,
-    .badge {
-      fill: var(--card-background-color, #fff);
-      stroke: var(--secondary-text-color, #666);
-      stroke-width: 3;
-    }
-    .badge {
-      stroke-width: 2;
-    }
-    .absent .ring {
-      stroke-dasharray: 5 5;
-    }
-    .node:hover .ring,
-    .node:focus-visible .ring,
-    .node.parent .ring {
-      stroke: var(--primary-color, #03a9f4);
-    }
-    .node.selected .ring {
-      stroke: var(--primary-color, #03a9f4);
-      stroke-width: 6;
-    }
-    .dot {
-      fill: var(--primary-color, #03a9f4);
-    }
-    .plus path {
-      stroke: var(--text-primary-color, #fff);
-      stroke-width: 2;
-    }
-    .plus:hover .dot,
-    .plus:focus-visible .dot {
-      stroke: var(--primary-text-color, #212121);
-      stroke-width: 2;
-    }
-    text {
-      font-family: inherit;
-      font-size: 11px;
-      text-anchor: middle;
-      fill: var(--secondary-text-color, #666);
-      paint-order: stroke;
-      stroke: var(--card-background-color, #fff);
-      stroke-width: 3px;
-    }
-    .value,
-    .name,
-    .badge-text {
-      fill: var(--primary-text-color, #212121);
-    }
-    .value {
-      font-size: 14px;
-      font-weight: 600;
-    }
-    .value.long {
-      font-size: 11px;
-    }
-    .kind {
-      font-size: 9px;
-    }
-    .name {
-      font-size: 13px;
-    }
-    .badge-text {
-      font-weight: 700;
-      stroke: none;
-    }
-    .form {
-      padding: 12px 16px 16px;
-      border-top: 1px solid var(--divider-color, #ddd);
-    }
-    .title,
-    .tools,
-    .actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-    }
-    .title {
-      justify-content: space-between;
-      margin-bottom: 8px;
-    }
-    h3 {
-      margin: 0;
-      font-size: 17px;
-      font-weight: 500;
-    }
-    h4 {
-      margin: 12px 0 4px;
-      font-size: 14px;
-      font-weight: 500;
-    }
-    .fields {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-      gap: 12px;
-      align-items: start;
-    }
-    label,
-    .sensors {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      min-width: 0;
-      font-size: 13px;
-    }
-    .wide {
-      grid-column: 1 / -1;
-      margin-top: 12px;
-    }
-    .yes {
-      flex-direction: row;
-      align-items: flex-start;
-    }
-    .yes small {
-      display: block;
-    }
-    input:not([type="checkbox"]),
-    select,
-    textarea {
-      box-sizing: border-box;
-      width: 100%;
-      min-height: 38px;
-      padding: 8px;
-      font: inherit;
-      font-size: 14px;
-      color: var(--primary-text-color, #212121);
-      background: var(--secondary-background-color, #f3f3f3);
-      border: 1px solid var(--divider-color, #ddd);
-      border-radius: 4px;
-      color-scheme: light dark;
-    }
-    details {
-      margin-top: 12px;
-      border-top: 1px solid var(--divider-color, #ddd);
-    }
-    summary {
-      padding: 10px 0;
-      font-weight: 500;
-      cursor: pointer;
-    }
-    button {
-      padding: 8px 16px;
-      font: inherit;
-      font-size: 13px;
-      font-weight: 500;
-      color: var(--primary-text-color, #212121);
-      background: none;
-      border: 1px solid var(--divider-color, #ddd);
-      border-radius: 18px;
-      cursor: pointer;
-    }
-    button:disabled {
-      opacity: 0.5;
-      cursor: default;
-    }
-    button.main {
-      color: var(--text-primary-color, #fff);
-      background: var(--primary-color, #03a9f4);
-      border-color: var(--primary-color, #03a9f4);
-    }
-    button.danger {
-      color: var(--error-color, #db4437);
-      border-color: var(--error-color, #db4437);
-    }
-    :focus-visible {
-      outline: 2px solid var(--primary-color, #03a9f4);
-      outline-offset: 1px;
-    }
-    .actions {
-      margin-top: 16px;
-    }
-    .ask {
-      margin: 12px 0;
-      padding: 10px 12px;
-      font-size: 14px;
-      border-left: 4px solid var(--warning-color, #ffa600);
-    }
-    .problem {
-      border-left-color: var(--error-color, #db4437);
-    }
-    .ask p {
-      margin: 0 0 8px;
-    }
-    .ask button {
-      margin: 0 8px 4px 0;
-    }
-    ul {
-      margin: 0;
-      padding-left: 20px;
-      font-size: 13px;
-    }
-    .notes p {
-      font-size: 12px;
-      color: var(--secondary-text-color, #666);
-    }
-  `;
+  static styles = [
+    formStyles,
+    css`
+      :host {
+        display: block;
+        color: var(--primary-text-color, #212121);
+      }
+      .message,
+      .hint {
+        margin: 0;
+        padding: 12px 16px;
+      }
+      .hint {
+        font-size: 12px;
+        color: var(--secondary-text-color, #666);
+      }
+      .help {
+        margin: 4px 0 8px;
+      }
+      .scroll {
+        overflow-x: auto;
+        padding: 0 8px 8px;
+      }
+      .scroll svg {
+        display: block;
+        width: 100%;
+        margin: 0 auto;
+      }
+      .link,
+      .node,
+      .plus {
+        cursor: pointer;
+        outline: none;
+      }
+      .line {
+        fill: none;
+        stroke: var(--secondary-text-color, #666);
+        stroke-width: 2;
+      }
+      .link:hover .line,
+      .link.selected .line {
+        stroke: var(--primary-color, #03a9f4);
+        stroke-width: 4;
+      }
+      path.hit {
+        fill: none;
+        stroke: transparent;
+        stroke-width: 18;
+        pointer-events: stroke;
+      }
+      circle.hit {
+        fill: transparent;
+      }
+      .ring,
+      .badge {
+        fill: var(--card-background-color, #fff);
+        stroke: var(--secondary-text-color, #666);
+        stroke-width: 3;
+      }
+      .badge {
+        stroke-width: 2;
+      }
+      .absent .ring {
+        stroke-dasharray: 5 5;
+      }
+      .node:hover .ring,
+      .node:focus-visible .ring,
+      .node.parent .ring {
+        stroke: var(--primary-color, #03a9f4);
+      }
+      .node.selected .ring {
+        stroke: var(--primary-color, #03a9f4);
+        stroke-width: 6;
+      }
+      .dot {
+        fill: var(--primary-color, #03a9f4);
+      }
+      .plus path {
+        stroke: var(--text-primary-color, #fff);
+        stroke-width: 2;
+      }
+      .plus:hover .dot,
+      .plus:focus-visible .dot {
+        stroke: var(--primary-text-color, #212121);
+        stroke-width: 2;
+      }
+      text {
+        font-family: inherit;
+        font-size: 11px;
+        text-anchor: middle;
+        fill: var(--secondary-text-color, #666);
+        paint-order: stroke;
+        stroke: var(--card-background-color, #fff);
+        stroke-width: 3px;
+      }
+      .value,
+      .name,
+      .badge-text {
+        fill: var(--primary-text-color, #212121);
+      }
+      .value {
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .value.long {
+        font-size: 11px;
+      }
+      .kind {
+        font-size: 9px;
+      }
+      .name {
+        font-size: 13px;
+      }
+      .badge-text {
+        font-weight: 700;
+        stroke: none;
+      }
+      .form {
+        padding: 12px 16px 16px;
+        border-top: 1px solid var(--divider-color, #ddd);
+      }
+      .title,
+      .tools,
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+      }
+      .title {
+        justify-content: space-between;
+        margin-bottom: 8px;
+      }
+      h3 {
+        margin: 0;
+        font-size: 17px;
+        font-weight: 500;
+      }
+      .actions {
+        margin-top: 16px;
+      }
+      .notes p {
+        font-size: 12px;
+        color: var(--secondary-text-color, #666);
+      }
+    `,
+  ];
 }

@@ -51,7 +51,7 @@ type: custom:circuit-impedance-card
 title: House circuits
 ```
 
-The card follows changes made there. To change the circuits, edit the card on its dashboard: see [Editing circuits on a diagram](#editing-circuits-on-a-diagram). Its only other options are `default_view`, `stale_after` and `entry`, which is needed only if there is more than one installation. The card then lists the values to choose from. Do not combine it with `nodes`.
+The card follows changes made there. To change the circuits, edit the card on its dashboard: see [Your installation](#your-installation). Its only other options are `default_view`, `stale_after` and `entry`, which is needed only if there is more than one installation. The card then lists the values to choose from. Do not combine it with `nodes`.
 
 ## Reading the card
 
@@ -212,17 +212,17 @@ Only copper conductors are supported. Reactance is ignored, which matters mainly
 
 ## Circuit Impedance integration (early version)
 
-A separate integration in this repo lets you describe your installation in forms, for the card to show. It also estimates the line-neutral resistance of your supply, and of the wiring to appliances and boards that have their own sensors, from how far the voltage moves when loads switch. A rising value over time can mean a deteriorating connection. It has no alerts yet. Select an item on the card to see its estimate: see [Resistance on the card](#resistance-on-the-card).
+A separate integration in this repo lets you describe your installation on a page of its own, for the card to show. It also estimates the line-neutral resistance of your supply, and of the wiring to appliances and boards that have their own sensors, from how far the voltage moves when loads switch. A rising value over time can mean a deteriorating connection. It has no alerts yet. Select an item on the card to see its estimate: see [Resistance on the card](#resistance-on-the-card).
 
 > The resistance is an estimate. It is not Zs or Ze, says nothing about the earth path, and does not replace inspection and testing.
 
 **It needs** Home Assistant 2026.10 or later and a single-phase supply. The resistance estimate also needs a voltage sensor near the meter, and grid power or current that shows direction.
 
 1. [Install it](#installation).
-2. Press its settings button. Choose **Start with a consumer unit and grid**, or **Import** a description.
-3. Under **Change an item**, add the voltage sensor to the consumer unit, and the power or current sensor to the grid. On the grid, also set **Slowest sensor** to how long the slowest of these takes to show a change. If you are not sure, leave it empty for 30 seconds.
+2. Under **Settings > Devices & services > Circuit Impedance**, press **Configure** (the cogwheel) to open [your installation](#your-installation). Choose **Start with a consumer unit and grid**, or **Import** a description.
+3. Select the consumer unit and add the voltage sensor. Select the grid and add the power or current sensor. On the grid, also set **Slowest sensor** to how long the slowest of these takes to show a change. If you are not sure, leave it empty for 30 seconds.
 
-The resistance entities of the supply appear once these sensors are set. Until then, the overview says what is missing. Each must be a single sensor, because several added together change at different moments.
+The resistance entities of the supply appear once these sensors are set. Until then, **Resistance estimates** on the same page says what is missing. Each must be a single sensor, because several added together change at different moments.
 
 | Entity | Shows |
 | --- | --- |
@@ -241,7 +241,7 @@ The resistance entities of the supply appear once these sensors are set. Until t
 | Grid disconnected | Nothing. The last result stays, and collecting resumes with the grid |
 | Sensor unavailable | Check the chosen sensors. One that is silent for 10 minutes counts as unavailable |
 
-**Describing your installation:** use the [diagram](#editing-circuits-on-a-diagram), or press the settings button on the integration to fill in forms, or to import and export text. Enter only what you know, because even a list of circuit names is enough to start:
+**Describing your installation:** use the diagram on [its page](#your-installation), or import it as text. Enter only what you know, because even a list of circuit names is enough to start:
 
 ```yaml
 - circuit: Kitchen sockets
@@ -253,12 +253,16 @@ The resistance entities of the supply appear once these sensors are set. Until t
 
 The overview shows calculated Zs and works out some of what is missing. Every guess is marked ≈ with its reason. It is not a recommendation, and does not show what is really fitted. If values you entered do not usually go together, the overview points it out. Leave decisions about the wiring to a qualified electrician. The figures come from free published sources, listed in [Reference figures](docs/reference.md), which do not replace BS 7671. The full format is in [Installation format](docs/schema.md). The card shows it, with every guess marked: see [Circuits from the integration](#circuits-from-the-integration).
 
-### Editing circuits on a diagram
+### Your installation
 
-Once the integration is added, administrators can add, change and remove circuits on a diagram. There are two ways to open it:
+The **Configure** button of the integration opens one page with everything about your installation, for administrators only:
 
-- Edit either card on a dashboard. The diagram is below the card's own options.
-- Choose **Edit it on a diagram** in the integration's settings, for a page with more room.
+- **The diagram,** to add, change, move and remove circuits. It is also below the options of either card when you edit it on a dashboard.
+- **Overview:** every item in words, with calculated Zs (L-E) and what does not usually go together.
+- **Resistance estimates:** what each one uses, or why there is none. **Start again** deletes the load steps of one estimate.
+- **Import** and **Export** the installation, or part of it, as text. An import shows what it changes before you save it.
+
+If the page cannot open, the button says why and what to do. What you entered is kept.
 
 On the diagram:
 
@@ -272,7 +276,7 @@ Each change is saved as you make it, for every card that shows the installation.
 
 **Batteries and solar:** connect each one to the board it is wired to. If you have a switching device for islanding (SDFI), often sold as a gateway, add it as an **Islanding switch** and put what it keeps running behind it. Without one, batteries and solar are taken to stop when the grid does. On the card, a switch that connects only supplies is drawn between them and the consumer unit. One that also feeds circuits is drawn with the circuits.
 
-**Importing sensors:** if the text names sensors, the import lists each one so that you can choose the matching sensor in your Home Assistant. Those with the same name are already chosen. Any left empty is not imported.
+**Importing sensors:** exports leave sensors out unless you ask for them. If the text names sensors, the import lists each one so that you can choose the matching sensor in your Home Assistant. Those with the same name are already chosen. Any left empty is not imported.
 
 **Resistance of the wiring:** the integration can also estimate the line and neutral resistance from a board to a point where voltage is measured. It needs a voltage sensor on the board, and on one of these:
 
@@ -283,9 +287,8 @@ Each change is saved as you make it, for every card that shows the installation.
 | **Smart plug** | Voltage, and power or current | Off. Turn on **Estimate the resistance of the wiring to here** if it stays in its socket |
 
 - Only loads that switch by about 460 W or more count, and 20 are needed.
-- **If you move a smart plug to another socket,** choose **Start an estimate again** in the settings menu. The integration cannot tell, and the result would shift as if the wiring had changed. A different appliance in the same plug and socket does not matter.
+- **If you move a smart plug to another socket,** choose **Start again** under **Resistance estimates**. The integration cannot tell, and the result would shift as if the wiring had changed. A different appliance in the same plug and socket does not matter.
 - A meter on the circuit, if there is one, is used to leave out moments when something else on the circuit switched too.
-- The overview lists what each estimate uses, or why there is none.
 
 Changing a sensor or its direction, or what is between the two ends, clears the steps collected so far. You are asked first. The diagnostics download contains readings from your home, so do not post it publicly.
 

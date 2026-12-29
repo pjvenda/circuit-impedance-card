@@ -40,7 +40,7 @@ A consumer unit schematic with one row per circuit, showing Zs, current, drop an
 
 ![Editing on the diagram](editor-light.svg)
 
-Drawn and built on 2026-12-29. The diagram has the same layout as the tree, without readings. The form of the selected item is below it. [Dark](editor-dark.svg). In the built version, the sections of the form can be folded, and longer descriptions sit under the fields. See [Setting up circuits](../strategy.md#setting-up-circuits).
+Drawn and built on 2026-12-29. The diagram has the same layout as the tree, without readings. The form of the selected item is below it. [Dark](editor-dark.svg). In the built version, the sections of the form can be folded, longer descriptions sit under the fields, and the overview, import and export are below the diagram. See [Setting up circuits](../strategy.md#setting-up-circuits).
 
 ## Ideas taken from other cards
 

@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
-  KIND_NAMES, behind, formFrom, newValues, places, sensorsFor, usualKind,
+  KIND_NAMES, behind, formFrom, newValues, places, sensorsFor, tree, usualKind,
   type EditItem, type Editable,
 } from "../src/edit";
 
 const item = (id: string, kind: string, parent: string | null): EditItem => ({
-  id, kind, name: id.toUpperCase(), parent, fields: {}, values: {}, notes: [], discrepancies: [], up: false, down: false,
+  id, kind, name: id.toUpperCase(), parent, fields: {}, values: {}, calculated: [], notes: [], discrepancies: [], up: false, down: false,
 });
 const connects = ["board", "circuit", "spur"];
 const data: Editable = {
-  entry: "e", title: "Home", version: "1", config: null,
+  entry: "e", title: "Home", version: "1", config: null, overview: null,
   kinds: Object.fromEntries(
     Object.keys(KIND_NAMES).map((k) => [k, { connects: connects.includes(k), becomes: [k], fields: {} }]),
   ),
@@ -67,5 +67,13 @@ describe("choices", () => {
     };
     expect(sensorsFor("power", states).map(([id]) => id)).toEqual(["sensor.a", "sensor.b"]);
     expect(sensorsFor("grid_status", states)).toHaveLength(4);
+  });
+});
+
+describe("tree", () => {
+  it("lists every item, indented by how far it is along", () => {
+    expect(tree(data).map(([id, name]) => [id, name.lastIndexOf("\u2003") + 1])).toEqual([
+      ["cu", 0], ["grid", 1], ["a", 1], ["s", 2], ["p", 3], ["b", 1],
+    ]);
   });
 });

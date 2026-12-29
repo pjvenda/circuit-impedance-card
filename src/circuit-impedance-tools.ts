@@ -1,0 +1,502 @@
+import { LitElement, css, html, nothing } from "lit";
+import { linked } from "./base-card";
+import {
+  FIELDS,
+  places,
+  sensorNow,
+  sensorsFor,
+  tree,
+  type Answer,
+  type Editable,
+  type ImportAnswer,
+  type Overview,
+  type Reference,
+  type Review,
+} from "./edit";
+import { formStyles } from "./form-styles";
+import type { Hass } from "./installation";
+
+/** One import, from its text to the review. It is only saved after that. */
+interface Import {
+  text: string;
+  /** Empty to replace the whole installation */
+  to: string;
+  /** The installation it was checked against */
+  version?: string;
+  sensors?: Reference[];
+  /** The sensor to use for each of `sensors`. Empty to leave it out. */
+  uses: string[];
+  review?: Review;
+  problems?: string[];
+  isStale?: boolean;
+  isSaved?: boolean;
+}
+
+const NEW: Import = { text: "", to: "", uses: [] };
+
+/**
+ * What can be done with an installation besides changing its parts on the
+ * diagram: look at it in words, start estimates again, import and export. The
+ * integration does the work, and this shows its answers.
+ */
+export class CircuitImpedanceTools extends LitElement {
+  static properties = {
+    hass: { attribute: false },
+    data: { attribute: false },
+    _import: { state: true },
+    _export: { state: true },
+    _steps: { state: true },
+    _restarting: { state: true },
+    _isBusy: { state: true },
+    _error: { state: true },
+  };
+
+  declare hass?: Hass;
+  declare data?: Editable;
+  declare _import: Import;
+  declare _export: { item?: string; sensors: boolean; text?: string; note?: string };
+  /** The estimates with load steps. The supply is null. */
+  declare _steps: (string | null)[];
+  /** The estimate that is about to lose them */
+  declare _restarting?: string | null;
+  declare _isBusy: boolean;
+  /** What went wrong with an estimate or export */
+  declare _error?: string;
+
+  constructor() {
+    super();
+    this._import = NEW;
+    this._export = { sensors: false };
+    this._steps = [];
+    this._isBusy = false;
+  }
+
+  willUpdate(changed: Map<string, unknown>): void {
+    if (!changed.has("data")) return;
+    const before = changed.get("data") as Editable | undefined;
+    if (before?.version === this.data?.version) return;
+    // The text no longer describes the installation
+    this._export = { sensors: this._export.sensors, item: this._export.item };
+    this._restarting = undefined;
+    void this._loadSteps();
+  }
+
+  private _call<T>(command: string, fields: Record<string, unknown> = {}): Promise<T> {
+    return this.hass!.callWS!<T>({ type: `circuit_impedance/${command}`, entry: this.data!.entry, ...fields });
+  }
+
+  /** Runs one command at a time. Returns nothing if it failed. */
+  private async _run<T>(command: string, fields: Record<string, unknown>, fail: (reason: string) => void) {
+    if (this._isBusy || !this.hass?.callWS || !this.data) return undefined;
+    this._isBusy = true;
+    try {
+      return await this._call<T>(command, fields);
+    } catch (error) {
+      fail((error as Error)?.message ?? "Home Assistant did not answer");
+      return undefined;
+    } finally {
+      this._isBusy = false;
+    }
+  }
+
+  // Estimates
+
+  private async _loadSteps(): Promise<void> {
+    try {
+      this._steps = (await this._call<{ items: (string | null)[] }>("steps")).items;
+    } catch {
+      this._steps = [];
+    }
+  }
+
+  private async _restart(item: string | null): Promise<void> {
+    this._error = undefined;
+    const fail = (reason: string) => (this._error = reason);
+    const answer = await this._run<Answer>("restart", { version: this.data!.version, item }, fail);
+    this._restarting = undefined;
+    if (answer?.stale) fail("The installation was changed meanwhile, so nothing was deleted. Try again.");
+    if (answer?.problems) fail(answer.problems.join(". "));
+    await this._loadSteps();
+  }
+
+  // Import
+
+  private async _next(more: Record<string, unknown> = {}): Promise<void> {
+    const { text, to, sensors, uses } = this._import;
+    const isFirst = this._import.version === undefined;
+    const version = this._import.version ?? this.data!.version;
+    const answer = await this._run<ImportAnswer>(
+      "import",
+      {
+        version,
+        text,
+        ...(to ? { connected_to: to } : {}),
+        ...(sensors
+          ? { sensors: sensors.map(({ field, entity }, i) => ({ field, entity, ...(uses[i] ? { use: uses[i] } : {}) })) }
+          : {}),
+        ...more,
+      },
+      (reason) => (this._import = { ...this._import, problems: [reason] }),
+    );
+    if (!answer) return;
+    if (answer.saved) this._import = { ...NEW, isSaved: true };
+    else {
+      this._import = {
+        ...this._import,
+        problems: answer.problems,
+        isStale: answer.stale,
+        review: answer.review,
+        // Until the text is accepted, it is checked against the latest
+        version: answer.problems && isFirst ? undefined : version,
+        ...(answer.sensors
+          ? { sensors: answer.sensors, uses: answer.sensors.map(({ entity, exists }) => (exists ? entity : "")) }
+          : {}),
+      };
+    }
+    await this.updateComplete;
+    this.renderRoot.querySelector("#import")?.scrollIntoView({ block: "nearest" });
+  }
+
+  /** Back to the text, or to the sensors if there are any and `toText` is not set */
+  private _back(toText = false): void {
+    const { text, to, sensors, uses, version } = this._import;
+    this._import = toText || !sensors ? { ...NEW, text, to } : { text, to, sensors, uses, version };
+  }
+
+  private async _readFile(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    this._import = { ...NEW, to: this._import.to, text: await file.text() };
+    input.value = "";
+  }
+
+  // Export
+
+  private async _show(): Promise<void> {
+    this._error = undefined;
+    const { item = this.data!.items[0]!.id, sensors } = this._export;
+    const answer = await this._run<{ text?: string; problems?: string[] }>("export", { item, sensors }, (reason) => {
+      this._export = { ...this._export, note: reason };
+    });
+    if (answer) this._export = { ...this._export, text: answer.text, note: answer.problems?.join(". ") };
+  }
+
+  private async _copy(): Promise<void> {
+    let note = "Copied.";
+    try {
+      await navigator.clipboard.writeText(this._export.text!);
+    } catch {
+      // Browsers only allow it over HTTPS
+      this.renderRoot.querySelector<HTMLTextAreaElement>("#exported")?.select();
+      note = "The browser does not allow copying here. The text is selected, so copy it from the keyboard or menu.";
+    }
+    this._export = { ...this._export, note };
+  }
+
+  private _download(): void {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([this._export.text!], { type: "text/yaml" }));
+    link.download = "installation.yaml";
+    link.click();
+    URL.revokeObjectURL(link.href);
+  }
+
+  // Drawing
+
+  render() {
+    if (!this.data) return nothing;
+    const { overview } = this.data;
+    if (!overview) return this._renderImport(true);
+    return html`
+      <details>
+        <summary>Overview</summary>
+        ${this._renderOverview(overview)}
+      </details>
+      ${this._renderEstimates(overview)} ${this._renderImport(false)} ${this._renderExport()}
+    `;
+  }
+
+  private _renderOverview({ items, discrepancies, source }: Overview) {
+    return html`
+      <ul class="tree">
+        ${items.map(({ name, depth, text }) => html`<li style="padding-left:${depth * 20}px"><b>${name}</b>${text ? ` · ${text}` : ""}</li>`)}
+      </ul>
+      ${
+        discrepancies.length > 0
+          ? html`<h4>Entered values that do not usually go together</h4>
+              <ul>${discrepancies.map(({ name, text }) => html`<li><b>${name}:</b> ${linked(text)}</li>`)}</ul>`
+          : nothing
+      }
+      <p class="help">
+        ≈ marks a guess. "At least" and "plus unknown cables" mean that a cable on the way is not known. Zs is
+        estimated at operating temperature, and test results are as entered. These are estimates and do not replace
+        inspection and testing. ${linked(source)}
+      </p>
+    `;
+  }
+
+  private _renderEstimates({ estimates }: Overview) {
+    return html`<details>
+      <summary>Resistance estimates</summary>
+      <p class="help">
+        Line and neutral only, from voltage changes when loads switch. They say nothing about the earth. Start one again
+        after moving a plug or appliance, or when its wiring was repaired or changed.
+      </p>
+      <ul class="tree">
+        ${estimates.map(({ id, name, text }) => html`<li>
+          <b>${name}</b> · ${text}
+          ${this._steps.includes(id) && this._restarting !== id
+            ? html`<button type="button" ?disabled=${this._isBusy} aria-label="Start again: ${name}"
+                @click=${() => (this._restarting = id)}>Start again</button>`
+            : nothing}
+          ${this._restarting === id
+            ? html`<div class="ask" role="alert">
+                <p>
+                  The load steps collected for ${name} will be deleted, and its resistance is unknown until there are
+                  enough new ones. The history in Home Assistant stays.
+                </p>
+                <button type="button" class="danger" ?disabled=${this._isBusy} @click=${() => this._restart(id)}>Delete them and start again</button>
+                <button type="button" @click=${() => (this._restarting = undefined)}>Keep them</button>
+              </div>`
+            : nothing}
+        </li>`)}
+      </ul>
+      ${this._error ? html`<p class="ask problem" role="alert">${this._error}</p>` : nothing}
+    </details>`;
+  }
+
+  private _renderImport(isFirst: boolean) {
+    const { text, sensors, review, problems, isStale, isSaved } = this._import;
+    const step = review ? "Check before saving" : sensors ? "Match the sensors" : "";
+    return html`<details id="import" ?open=${isFirst}>
+      <summary>Import${step ? `: ${step.toLowerCase()}` : ""}</summary>
+      ${review ? this._renderReview(review) : sensors ? this._renderMatch(sensors) : this._renderText()}
+      ${
+        problems
+          ? html`<div class="ask problem" role="alert">
+              <p>To put right:</p>
+              <ul>${problems.map((each) => html`<li>${each}</li>`)}</ul>
+            </div>`
+          : nothing
+      }
+      ${
+        isStale
+          ? html`<div class="ask problem" role="alert">
+              <p>The installation was changed somewhere else meanwhile, so nothing was saved.</p>
+              <button type="button" @click=${() => this._back(true)}>Check the text again</button>
+            </div>`
+          : nothing
+      }
+      ${isSaved ? html`<p class="help" role="status">Imported.</p>` : nothing}
+      ${
+        isStale
+          ? nothing
+          : html`<div class="actions">
+              ${
+                review
+                  ? html`<button type="button" class="main" ?disabled=${this._isBusy} @click=${() => this._next({ save: review.clears })}>Save</button>`
+                  : html`<button type="button" class="main" ?disabled=${this._isBusy || !text.trim()} @click=${() => this._next()}>Continue</button>`
+              }
+              ${review || sensors ? html`<button type="button" ?disabled=${this._isBusy} @click=${() => this._back(!review)}>Back</button>` : nothing}
+              ${text ? html`<button type="button" ?disabled=${this._isBusy} @click=${() => (this._import = NEW)}>Discard</button>` : nothing}
+            </div>`
+      }
+    </details>`;
+  }
+
+  private _renderText() {
+    const { text, to } = this._import;
+    const change = (more: Partial<Import>) => (this._import = { ...NEW, text, to, ...more });
+    return html`
+      <p class="help">
+        Paste a description of your installation, or part of it. A list of circuit names is enough to start. You can
+        check the result before it is saved.
+      </p>
+      <label>Description
+        <textarea rows="8" spellcheck="false" .value=${text} @input=${(e: Event) => change({ text: (e.target as HTMLTextAreaElement).value })}></textarea>
+      </label>
+      <div class="fields">
+        <label>Or choose a file<input type="file" accept=".yaml,.yml,.txt,text/plain" @change=${this._readFile} /></label>
+        ${
+          this.data!.items.length > 0
+            ? html`<label>What to do with it
+                <select @change=${(e: Event) => change({ to: (e.target as HTMLSelectElement).value })}>
+                  <option value="" .selected=${!to}>Replace the whole installation</option>
+                  ${places(this.data!).map(([id, name]) => html`<option value=${id} .selected=${id === to}>Connect to ${name.trim()}</option>`)}
+                </select></label>`
+            : nothing
+        }
+      </div>
+    `;
+  }
+
+  private _renderMatch(sensors: Reference[]) {
+    const states = this.hass?.states ?? {};
+    const { uses } = this._import;
+    const set = (index: number, id: string) =>
+      (this._import = { ...this._import, problems: undefined, uses: uses.map((old, i) => (i === index ? id : old)) });
+    const fields = [...new Set(sensors.map(({ field }) => field))];
+    return html`
+      <p class="help">
+        The text names ${sensors.length} ${sensors.length === 1 ? "sensor" : "sensors"}, and
+        ${sensors.filter(({ exists }) => exists).length} of them exist here with the same name. Choose the matching
+        sensor for each. Any left empty is not imported, but its item is.
+      </p>
+      <div class="fields">
+        ${sensors.map(({ field, entity, items }, i) => html`<label>
+          <span><b>${items.slice(0, 3).join(", ")}${items.length > 3 ? ` and ${items.length - 3} more` : ""}</b>, ${FIELDS["sensors"]![field]!.label.toLowerCase()}</span>
+          <input type="text" list="match-${field}" placeholder="Leave out" .value=${uses[i] ?? ""}
+            @change=${(e: Event) => set(i, (e.target as HTMLInputElement).value.trim())} />
+          <small>In the text: ${entity}${uses[i] ? html`<br />${sensorNow(uses[i]!, states)}` : ""}</small>
+        </label>`)}
+      </div>
+      ${fields.map((field) => html`<datalist id="match-${field}">
+        ${sensorsFor(field, states).map(([id, name]) => html`<option value=${id}>${name}</option>`)}
+      </datalist>`)}
+    `;
+  }
+
+  private _renderReview(review: Review) {
+    const { added, changed, removed, clears, resumes, left_out: leftOut, check_sign: checkSign, fixes } = review;
+    const line = (title: string, names: string[]) =>
+      names.length > 0 ? html`<li><b>${title} (${names.length}):</b> ${names.join(", ")}</li>` : nothing;
+    return html`
+      <ul>
+        ${added.length + changed.length + removed.length === 0 ? html`<li>Nothing changes.</li>` : nothing}
+        ${line("Added", added)} ${line("Changed", changed)} ${line("Removed", removed)}
+        ${line("Sensors left out", leftOut)}
+      </ul>
+      ${
+        removed.length > 0 && added.length > 0
+          ? html`<p class="ask">
+              If something was only renamed or moved, change it on the diagram instead. Otherwise its sensors and history
+              are lost.
+            </p>`
+          : nothing
+      }
+      ${
+        clears.length > 0
+          ? html`<p class="ask">
+              Saving deletes the load steps collected so far for ${clears.join(", ")}, because they no longer apply. A
+              resistance is unknown until there are enough new ones.
+            </p>`
+          : nothing
+      }
+      ${
+        resumes.length > 0
+          ? html`<p class="ask">
+              Continues with earlier load steps: ${resumes.join(", ")}. If one was moved meanwhile, start its estimate
+              again afterwards.
+            </p>`
+          : nothing
+      }
+      ${
+        checkSign.length > 0
+          ? html`<p class="ask">
+              Check the direction of ${checkSign.join(", ")}. The text reverses the sign, but you chose another sensor.
+            </p>`
+          : nothing
+      }
+      ${fixes.length > 0 ? html`<h4>Put right while reading</h4><ul>${fixes.map((fix) => html`<li>${fix}</li>`)}</ul>` : nothing}
+      <h4>Result</h4>
+      ${this._renderOverview(review.overview)}
+    `;
+  }
+
+  private _renderExport() {
+    const { item, sensors, text, note } = this._export;
+    const current = item ?? this.data!.items[0]?.id;
+    return html`<details>
+      <summary>Export</summary>
+      <p class="help">Exports contain names, notes and test results.</p>
+      <div class="fields">
+        <label>From this item onwards
+          <select @change=${(e: Event) => (this._export = { sensors, item: (e.target as HTMLSelectElement).value })}>
+            ${tree(this.data!).map(([id, name]) => html`<option value=${id} .selected=${id === current}>${name}</option>`)}
+          </select></label>
+        <label class="yes">
+          <input type="checkbox" .checked=${sensors} @change=${(e: Event) => (this._export = { item, sensors: (e.target as HTMLInputElement).checked })} />
+          <span>Include sensor names</span>
+        </label>
+      </div>
+      ${text === undefined ? nothing : html`<textarea id="exported" rows="12" readonly aria-label="Exported text" .value=${text}></textarea>`}
+      <div class="actions">
+        ${
+          text === undefined
+            ? html`<button type="button" class="main" ?disabled=${this._isBusy} @click=${this._show}>Show the text</button>`
+            : html`<button type="button" class="main" @click=${this._copy}>Copy</button>
+                <button type="button" @click=${this._download}>Download</button>`
+        }
+      </div>
+      ${note ? html`<p class="help" role="status">${note}</p>` : nothing}
+    </details>`;
+  }
+
+  static styles = [
+    formStyles,
+    css`
+      :host {
+        display: block;
+        color: var(--primary-text-color, #212121);
+      }
+      details {
+        margin: 0 0 12px;
+        padding: 0 16px;
+        background: var(--card-background-color, #fff);
+        border: 1px solid var(--divider-color, #ddd);
+        border-radius: 12px;
+      }
+      details[open] {
+        padding-bottom: 16px;
+      }
+      summary {
+        font-size: 16px;
+      }
+      .help {
+        margin: 0 0 12px;
+      }
+      .fields {
+        margin-top: 12px;
+      }
+      .fields .yes {
+        align-self: center;
+      }
+      textarea {
+        font-family: monospace;
+        white-space: pre;
+      }
+      #exported {
+        margin-top: 12px;
+      }
+      .tree {
+        padding: 0;
+        list-style: none;
+      }
+      .tree li {
+        padding: 5px 0;
+        overflow-wrap: anywhere;
+      }
+      .tree button {
+        margin-left: 8px;
+        padding: 4px 12px;
+      }
+      .tree + .help {
+        margin-top: 12px;
+      }
+      .tree .ask button {
+        margin: 0 8px 4px 0;
+        padding: 8px 16px;
+      }
+      small {
+        overflow-wrap: anywhere;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 12px;
+      }
+    `,
+  ];
+}

@@ -234,15 +234,21 @@ Keep it in a module with no Home Assistant imports and test it on synthetic data
 
 Every result is an estimate and does not replace inspection and testing.
 
-**Commands for the [diagram editor](strategy.md#setting-up-circuits)** are in `editor.py`, and only for administrators:
+**Commands for the [page](strategy.md#setting-up-circuits)** are in `editor.py` and `files.py`, and only for administrators:
 
-- `circuit_impedance/edit`, with an optional `entry`, sends the card's config and every item with its place, the values of its form, the fields that apply, its guesses and discrepancies, and a `version`. It sends them again after each change.
+- `circuit_impedance/edit`, with an optional `entry`, sends the card's config and every item with its place, the values of its form, the fields that apply, its calculated Zs, guesses and discrepancies, an overview, and a `version`. It sends them again after each change.
 - `circuit_impedance/change` makes one change: `start`, `add`, `put`, `move` or `remove`. It needs the `version` that was being looked at. The answer is one of:
   - `saved`, with the `item` to show next
   - `problems`, a list of what to put right
   - `clears`, the estimates whose load steps would be deleted. Send the change again with `clear: true` to go ahead
   - `resumes`, the estimates that have earlier steps. Send it again with `steps: keep` or `steps: clear`
   - `stale`, because the installation is no longer the given `version`
+- `circuit_impedance/import` takes a `text` and the `version`. With `connected_to` it adds to that item, and otherwise it replaces the installation. Apart from `problems` and `stale`, the answers are, in this order:
+  - `sensors`, those named in the text and whether each exists here. Send the text again with `sensors`, each with the one to `use`
+  - `review`, what would change. Send all of it again with `save`, set to the review's `clears`, to go ahead
+  - `saved`
+- `circuit_impedance/export` gives the `text` of an `item` and everything connected through it, with `sensors: true` to include those.
+- `circuit_impedance/steps` lists the estimates that have load steps, and `circuit_impedance/restart` deletes those of one `item`. The supply is `null`.
 - Nothing is saved with any answer but `saved`.
 
 ## Step 4 specification: incomer only
@@ -485,7 +491,7 @@ As for the supply, power is preferred, lists are not used and `voltage_offset` i
 | What happens | Effect on the estimate |
 | --- | --- |
 | Another appliance in the same plug and socket | None. The result describes the wiring. With loads below 2 A it stops updating |
-| Moved to another socket on the same circuit | **The software cannot tell.** Old and new steps mix, and the result shifts as if the wiring had changed. Use **Start an estimate again** |
+| Moved to another socket on the same circuit | **The software cannot tell.** Old and new steps mix, and the result shifts as if the wiring had changed. Use **Start again** |
 | Moved to another circuit, and the installation updated | It asks, then clears the steps |
 | Moved to another circuit, and the installation not updated | If the old circuit has a meter, steps are rejected because the two disagree. If not, they mix as above |
 
@@ -532,7 +538,7 @@ The steps describe one stretch of wiring, seen by certain sensors. **Ask first, 
 | Removing its sensors, or turning the estimate off | Kept. They return if the same sensors do, as for the supply |
 | Timing, `min_step`, the meter used as a check, names, cable sizes or lengths, breakers, tests | Kept |
 
-**Start an estimate again** is a new choice in the menu, for the supply or any item. The software cannot see a plug moved to another socket on the same circuit, or a repaired connection, and both change the resistance. It asks for confirmation.
+**Start again** is a button beside each estimate on the page, for the supply or any item (in a menu until 2026-12-29). The software cannot see a plug moved to another socket on the same circuit, or a repaired connection, and both change the resistance. It asks for confirmation.
 
 ### Code
 
@@ -671,7 +677,7 @@ Owner, 2026-12-28:
 These are reflected in the [strategy](strategy.md) and `CLAUDE.md`:
 
 - **Setting up circuits:** circuit editing is in the integration. A card editor would only choose the installation and view, so the undocumented `ha-form` dependency may not be needed. YAML-only users have no visual circuit editor.
-- **Design decisions, "must have a visual editor":** met by the integration's setup dialogs.
+- **Design decisions, "must have a visual editor":** met by the diagram.
 - **Design decisions, "estimating from live sensors is out of scope":** still true for the card, in scope for the project.
 - **Drift monitoring:** the source of the values is settled (the integration). Thresholds and minimum load stay open.
 - **Inferred cable data, "never infer from live sensors":** unchanged.

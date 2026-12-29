@@ -1,3 +1,4 @@
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -44,6 +45,11 @@ class Fields(unittest.TestCase):
                     shown = source[start : source.index("\n  },", start)]
                     for name in names:
                         self.assertIn(f"\n    {name}: {{", shown, (kind, section))
+
+    def test_the_diagram_offers_every_size(self):
+        source = (ROOT / "src/edit.ts").read_text()
+        offered = re.search(r'unit: "mm²",\s+options: same\(\[(.*?)\]', source)[1]
+        self.assertEqual([float(size) for size in re.findall(r'"(.+?)"', offered)], list(installation.SIZES))
 
     def test_only_a_valid_place_and_kind(self):
         house = home(

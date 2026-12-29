@@ -1,9 +1,15 @@
 import { LitElement, css, html, nothing } from "lit";
+import { keyed } from "lit/directives/keyed.js";
+import type { Editable } from "./edit";
 import type { Hass } from "./installation";
 import { VIEWS, type InstallationConfig, type UserConfig, type View } from "./types";
 import { VIEW_NAMES } from "./base-card";
 
-export const FORMS_PATH = "/config/integrations/integration/circuit_impedance";
+/** Address of the page for an installation. None if the integration could not add it: see panel.py */
+const pageOf = (hass?: Hass, entry?: string): string | undefined => {
+  const page = Object.values(hass?.panels ?? {}).find((p) => p.config_panel_domain === "circuit_impedance");
+  return page && `/${page.url_path}${entry ? `?config_entry=${entry}` : ""}`;
+};
 
 interface Entry {
   entry_id: string;
@@ -62,6 +68,7 @@ export class CircuitImpedanceCardEditor extends LitElement {
     if (!this._config) return nothing;
     const { type, title, entry, default_view: view, stale_after: stale } = this._config;
     const entries = this._entries ?? [];
+    const page = pageOf(this.hass, entry);
     const text = (e: Event) => (e.target as HTMLInputElement | HTMLSelectElement).value;
     return html`
       <h3>Card</h3>
@@ -96,6 +103,11 @@ export class CircuitImpedanceCardEditor extends LitElement {
         These are saved as you go, not with the card. Cancelling this dialog does not undo them.
       </p>
       <circuit-impedance-diagram .hass=${this.hass} .entry=${entry}></circuit-impedance-diagram>
+      ${
+        page
+          ? html`<p><a href=${page} target="_blank">Overview, import and export</a> are on a page of their own.</p>`
+          : nothing
+      }
     `;
   }
 
@@ -109,6 +121,12 @@ export class CircuitImpedanceCardEditor extends LitElement {
       margin: 0;
       font-size: 13px;
       color: var(--secondary-text-color, #666);
+    }
+    a {
+      color: var(--primary-color, #03a9f4);
+    }
+    circuit-impedance-diagram + p {
+      margin-top: 8px;
     }
     .fields {
       display: grid;
@@ -145,20 +163,25 @@ export class CircuitImpedanceCardEditor extends LitElement {
   `;
 }
 
-/** The diagram on a page of its own, with room for a large installation */
+/**
+ * The page that the Configure button of the integration opens. Everything about
+ * an installation is here: the diagram, then the tools below it.
+ */
 export class CircuitImpedancePanel extends LitElement {
   static properties = {
     hass: { attribute: false },
     _entries: { state: true },
     _entry: { state: true },
+    _data: { state: true },
   };
   declare hass?: Hass;
   declare _entries?: Entry[];
   declare _entry?: string;
+  declare _data?: Editable;
 
   connectedCallback(): void {
     super.connectedCallback();
-    this._entry = new URLSearchParams(location.search).get("entry") ?? undefined;
+    this._entry = new URLSearchParams(location.search).get("config_entry") ?? undefined;
   }
 
   updated(): void {
@@ -175,7 +198,7 @@ export class CircuitImpedancePanel extends LitElement {
     return html`
       <header>
         <button type="button" aria-label="Back" @click=${() => history.back()}>←</button>
-        <h1>Edit circuits</h1>
+        <h1>Your installation</h1>
         ${
           entries.length > 1
             ? html`<select aria-label="Installation" @change=${(e: Event) => (this._entry = (e.target as HTMLSelectElement).value)}>
@@ -183,12 +206,18 @@ export class CircuitImpedancePanel extends LitElement {
               </select>`
             : nothing
         }
-        <a href=${FORMS_PATH}>Import, export and overview</a>
       </header>
       <main>
         ${
           this._entry || this._entries?.length === 0
-            ? html`<circuit-impedance-diagram .hass=${this.hass} .entry=${this._entry}></circuit-impedance-diagram>`
+            ? html`<circuit-impedance-diagram
+                  .hass=${this.hass}
+                  .entry=${this._entry}
+                  @installation=${(e: CustomEvent<Editable | undefined>) => (this._data = e.detail ?? undefined)}
+                ></circuit-impedance-diagram>
+                ${this._data
+                  ? keyed(this._data.entry, html`<circuit-impedance-tools .hass=${this.hass} .data=${this._data}></circuit-impedance-tools>`)
+                  : nothing}`
             : nothing
         }
       </main>
@@ -217,7 +246,6 @@ export class CircuitImpedancePanel extends LitElement {
       font-size: 20px;
       font-weight: 400;
     }
-    header a,
     header button {
       font: inherit;
       color: inherit;
@@ -236,6 +264,10 @@ export class CircuitImpedancePanel extends LitElement {
     main {
       max-width: 1400px;
       margin: 16px auto;
+    }
+    circuit-impedance-tools {
+      display: block;
+      margin: 16px;
     }
     circuit-impedance-diagram {
       margin: 0 16px;

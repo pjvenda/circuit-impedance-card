@@ -1,8 +1,8 @@
 """Gives browsers the card, and the page for editing circuits on a diagram.
 
 The card is loaded on every dashboard, so nobody has to add it as a resource.
-The page is not in the sidebar: the settings dialog links to it. It does not
-replace that dialog (`config_panel_domain`), which still has import and export.
+The page is not in the sidebar: the Configure button of the integration opens
+it (`config_panel_domain`), with the config entry in its address.
 """
 
 from __future__ import annotations
@@ -61,6 +61,7 @@ async def async_register(hass: HomeAssistant) -> None:
             webcomponent_name="circuit-impedance-panel",
             module_url=URL,
             require_admin=True,
+            config_panel_domain=DOMAIN,
         )
     except ValueError as error:
         # Such as a dashboard with the same address. Everything else still works
@@ -71,4 +72,4 @@ async def async_register(hass: HomeAssistant) -> None:
 
 def link(hass: HomeAssistant, entry_id: str) -> str | None:
     """Address of the page, if it is there."""
-    return f"/{PATH}?entry={entry_id}" if hass.data.get(HAS_PAGE) else None
+    return f"/{PATH}?config_entry={entry_id}" if hass.data.get(HAS_PAGE) else None

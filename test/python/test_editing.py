@@ -102,28 +102,49 @@ class Parts(unittest.TestCase):
             editing.remove(now, "main", with_connected=True)
 
 
+def words(house):
+    """Each item in words, by name."""
+    return {item["name"]: item["text"] for item in overview.overview(house)["items"]}
+
+
 class Words(unittest.TestCase):
     def test_guesses_are_marked(self):
-        text = overview.overview(read({"board": "Main", "connected": [
+        text = words(read({"board": "Main", "connected": [
             {"grid": "Grid", "ze": 0.8, "cable": "25/16, 3 m"},
             {"circuit": "Known", "cable": "radial 2.5/1.5, 25 m", "breaker": "B20"},
             {"circuit": "Unsaid", "cable": "2.5/1.5, 25 m"},
             {"circuit": "Partly", "cable": "radial 2.5 mm²", "r1_r2": 0.48775},
         ]}))
-        self.assertIn("**Known** · B20 · radial 2.5/1.5, 25 m · Zs 1.39 Ω", text)
-        self.assertIn("**Unsaid** · 2.5/1.5, 25 m · Zs ≈ 1.39 Ω", text)
-        self.assertIn("**Partly** · breaker unknown, perhaps ≈ 20 A · radial 2.5 mm² · ≈ 1.5 mm² earth · ≈ 25 m", text)
+        self.assertEqual(text["Known"], "B20 · radial 2.5/1.5, 25 m · Zs (L-E) 1.39 Ω")
+        self.assertEqual(text["Unsaid"], "2.5/1.5, 25 m · Zs (L-E) ≈ 1.39 Ω")
+        self.assertTrue(text["Partly"].startswith(
+            "breaker unknown, perhaps ≈ 20 A · radial 2.5 mm² · ≈ 1.5 mm² earth · ≈ 25 m"))
 
     def test_discrepancies_are_listed(self):
-        text = overview.overview(home({"circuit": "A", "cable": "radial 2.5/1.5", "breaker": "B32"}))
-        self.assertIn("**Discrepancies in what was entered**\n\n- **A:** The breaker is entered as 32 A", text)
+        found = overview.overview(home({"circuit": "A", "cable": "radial 2.5/1.5", "breaker": "B32"}))
+        (one,) = found["discrepancies"]
+        self.assertEqual(one["name"], "A")
+        self.assertTrue(one["text"].startswith("The breaker is entered as 32 A"))
 
     def test_sources_are_named(self):
-        text = overview.overview(home({"circuit": "A"}))
-        self.assertIn("which do not replace BS 7671", text)
         now = home({"circuit": "A", "cable": "ring 2.5 mm²"})
+        self.assertIn("which do not replace BS 7671", overview.overview(now)["source"])
         found = overview.infer(now)["a"]
-        self.assertIn("[NAPIT, 2006](https://", overview.details(now.item("a"), found))
+        self.assertIn("[NAPIT, 2006](https://", " ".join(overview.explain(found)))
+
+    def test_calculated_zs_says_what_it_rests_on(self):
+        now = read({"board": "Main", "connected": [
+            {"grid": "Grid", "ze": 0.8, "cable": "25/16, 3 m"},
+            {"circuit": "A", "cable": "2.5/1.5, 25 m"}, {"board": "B", "connected": [
+                {"circuit": "C", "cable": "radial 2.5/1.5, 25 m"}]},
+        ]})
+        found = overview.infer(now)
+        calculated, basis = overview.calculated(now.item("a"), found["a"])
+        self.assertEqual(calculated, "Calculated Zs (line-earth): ≈ 1.39 Ω")
+        self.assertTrue(basis.startswith("That rests on a guess: "))
+        (least,) = overview.calculated(now.item("c"), found["c"])
+        self.assertIn("at least 1.39 Ω. Cable not known for B", least)
+        self.assertEqual(overview.calculated(now.item("grid"), found["grid"]), [])
 
     def test_each_ze_guess_names_its_own_source(self):
         for earthing, source in (("TN-S", "IET, 2018"), ("TN-C-S", "NICEIC, 2026"), (None, "IET, 2018")):
@@ -132,21 +153,16 @@ class Words(unittest.TestCase):
             self.assertIn(f"Source: [{source}]", text)
 
     def test_missing_cables_give_a_least_value(self):
-        text = overview.overview(read({"board": "Main", "connected": [
+        text = words(read({"board": "Main", "connected": [
             {"grid": "Grid", "earthing": "TT"}, {"circuit": "A", "cable": "radial 2.5/1.5, 25 m"}]}))
-        self.assertIn("cables add at least 0.59 Ω", text)
+        self.assertIn("cables add at least 0.59 Ω", text["A"])
 
     def test_a_guess_is_never_called_the_least(self):
-        text = overview.overview(read({"board": "Main", "connected": [
+        text = words(read({"board": "Main", "connected": [
             {"grid": "Grid", "ze": 0.8}, {"circuit": "A", "cable": "2.5/1.5, 25 m"}, {"circuit": "B"},
         ]}))
-        self.assertIn("Zs ≈ 1.39 Ω plus unknown cables", text)
-        self.assertIn("**B** · cable resistance unknown", text)
-        self.assertNotIn("at least ≈", text)
-        self.assertNotIn("≈ at least", text)
-
-    def test_names_cannot_add_markup(self):
-        self.assertIn(r"\<img\>\[x\]", overview.overview(home({"circuit": "<img>[x](y)"})))
+        self.assertIn("Zs (L-E) ≈ 1.39 Ω plus unknown cables", text["A"])
+        self.assertEqual(text["B"], "cable resistance unknown")
 
 
 if __name__ == "__main__":

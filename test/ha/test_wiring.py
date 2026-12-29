@@ -1,9 +1,9 @@
 """Estimates for the wiring to appliances, plugs and boards, in a made-up house."""
 
 import pytest
-from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.util import dt as dt_util
+from page import Page
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
     async_fire_time_changed,
@@ -12,7 +12,7 @@ from pytest_homeassistant_custom_component.common import (
 from custom_components.circuit_impedance.const import DOMAIN
 from custom_components.circuit_impedance.diagnostics import async_get_config_entry_diagnostics
 from custom_components.circuit_impedance.installation import load_yaml, read
-from test_options import Dialog
+from custom_components.circuit_impedance.saving import version_of
 
 HOME = """
 board: Main
@@ -109,20 +109,12 @@ def with_ids(text):
 
 
 @pytest.fixture
-def dialog(hass, entry):
-    return Dialog(hass, entry)
+async def page(hass, entry, hass_ws_client):
+    return Page(hass, hass_ws_client, entry)
 
 
 def steps(entry):
     return {id: collector.estimate.steps for id, collector in entry.runtime_data.items()}
-
-
-async def edit(dialog, item, sensors=None, **changes):
-    await dialog.choose("edit")
-    await dialog.send({"item": item})
-    values = dialog.shown() | changes
-    values["sensors"] |= sensors or {}
-    return await dialog.send(values)
 
 
 async def test_finds_each_resistance(hass, house, entry):
@@ -173,12 +165,12 @@ async def test_entities_and_devices(hass, entry):
     assert "grid_disconnected" not in options
 
 
-async def test_steps_survive_a_reload_and_names_can_change(hass, house, entry, dialog):
+async def test_steps_survive_a_reload_and_names_can_change(hass, house, entry, page):
     await house.wait(50)
     await house.switch(3, "heater", "kettle", "garage")
     before = steps(entry)
     assert min(before.values()) >= 2
-    assert (await edit(dialog, "kettle", name="Tea"))["type"] is FlowResultType.MENU
+    assert (await page.edit("kettle", name="Tea"))["saved"]
     assert steps(entry) == before
     state = hass.states.get("sensor.home_kettle_line_neutral_resistance")
     assert state.attributes["to"] == "Tea"
@@ -187,10 +179,10 @@ async def test_steps_survive_a_reload_and_names_can_change(hass, house, entry, d
 
 
 @pytest.fixture
-async def collected(house, entry, dialog):
+async def collected(house, entry, page):
     await house.wait(50)
     await house.switch(3, "heater", "kettle", "garage")
-    return dialog
+    return page
 
 
 async def test_changes_that_keep_the_steps(hass, entry, collected):
@@ -200,7 +192,7 @@ async def test_changes_that_keep_the_steps(hass, entry, collected):
         ("kitchen", {"power": []}, {"breaker": {"type": "B", "rating": 20}}),
         ("water", {}, {"cable": {"shape": "radial", "live": "2.5", "length": 15}}),
     ):
-        assert (await edit(collected, item, sensors, **changes))["type"] is FlowResultType.MENU, item
+        assert (await collected.edit(item, sensors, **changes))["saved"], item
         assert steps(entry) == before
     assert entry.runtime_data["kettle"].source.check is None
 
@@ -217,14 +209,12 @@ async def test_changes_that_clear_the_steps_ask_first(
 ):
     before, options = steps(entry), dict(entry.options)
     if "connected_to" in changes:
-        assert (await edit(collected, "water", single_load=False))["type"] is FlowResultType.MENU
+        assert (await collected.edit("water", single_load=False))["saved"]
         options = dict(entry.options)
         before = steps(entry)
-    form = await edit(collected, item, sensors, **changes)
-    assert form["step_id"] == "confirm"
-    assert form["description_placeholders"]["names"] == lost
+    assert await collected.edit(item, sensors, **changes) == {"clears": lost.split(", ")}
     assert (steps(entry), entry.options) == (before, options)
-    assert (await collected.send({}))["type"] is FlowResultType.MENU
+    assert (await collected.edit(item, sensors, {"clear": True}, **changes))["saved"]
     after = steps(entry)
     for name in after:
         assert after[name] == (0 if name.capitalize() in lost else before[name])
@@ -233,24 +223,24 @@ async def test_changes_that_clear_the_steps_ask_first(
 async def test_turning_off_and_on_again(hass, entry, collected, hass_storage):
     count = steps(entry)["kettle"]
     for answer, expected in (("keep", count), ("clear", 0)):
-        assert (await edit(collected, "kettle", estimate=False))["type"] is FlowResultType.MENU
+        assert (await collected.edit("kettle", estimate=False))["saved"]
         assert "kettle" not in entry.runtime_data
         assert hass.states.get("sensor.home_kettle_line_neutral_resistance").state == "unavailable"
-        form = await edit(collected, "kettle", estimate=True)
-        assert form["step_id"] == "resume"
-        await collected.send({"steps": answer})
+        assert await collected.edit("kettle", estimate=True) == {"resumes": ["Kettle"]}
+        assert (await collected.edit("kettle", answers={"steps": answer}, estimate=True))["saved"]
         assert steps(entry)["kettle"] == expected
 
 
 async def test_start_an_estimate_again(hass, entry, collected):
     before = steps(entry)
-    form = await collected.choose("restart")
-    assert [o["value"] for o in form["data_schema"].schema["estimate"].config["options"]] == list(before)
-    form = await collected.send({"estimate": "garage"})
-    assert form["description_placeholders"]["name"] == "Garage"
+    assert await collected.call("steps") == {"items": list(before)}
+    version = version_of(entry)
+    assert await collected.call("restart", version="old", item="garage") == {"stale": True}
+    assert (await collected.call("restart", version=version, item="kitchen"))["problems"]
     assert steps(entry) == before
-    await collected.send({})
+    assert await collected.call("restart", version=version, item="garage") == {"saved": True}
     assert steps(entry) == before | {"garage": 0}
+    assert await collected.call("steps") == {"items": [id for id in before if id != "garage"]}
     # And it carries on collecting
     assert entry.runtime_data["garage"].status == "collecting"
 
@@ -259,11 +249,8 @@ async def test_removing_an_item_deletes_its_steps_and_entities(hass, entry, coll
     key = f"{DOMAIN}.{entry.entry_id}"
     await hass.config_entries.async_reload(entry.entry_id)
     assert f"{key}.kettle" in hass_storage
-    await collected.choose("remove")
-    await collected.send({"item": "kettle"})
-    form = await collected.send({})
-    assert (form["step_id"], form["description_placeholders"]["names"]) == ("confirm", "Kettle")
-    await collected.send({})
+    assert await collected.change("remove", item="kettle") == {"clears": ["Kettle"]}
+    assert (await collected.change("remove", item="kettle", clear=True))["saved"]
     assert f"{key}.kettle" not in hass_storage and f"{key}.heater" in hass_storage
     assert not [e for e in er.async_get(hass).entities if "kettle" in e and "sensor.home_" in e]
     # Without steps there is no question. Removing the entry deletes the rest
@@ -273,28 +260,19 @@ async def test_removing_an_item_deletes_its_steps_and_entities(hass, entry, coll
 
 
 async def test_removing_something_on_the_way_asks_too(hass, entry, collected):
-    await collected.choose("remove")
-    await collected.send({"item": "kitchen"})
-    form = await collected.send({"connected": "keep"})
-    assert (form["step_id"], form["description_placeholders"]["names"]) == ("confirm", "Kettle")
+    assert await collected.change("remove", item="kitchen") == {"clears": ["Kettle"]}
 
 
 async def test_import_names_what_it_clears(hass, entry, collected):
-    await collected.choose("import")
     text = with_ids(HOME).replace("sensor.garage_volts", "sensor.kettle_volts").replace("estimate: yes", "estimate: no")
-    await collected.send({"text": text})
-    review = await collected.send(collected.shown())
-    assert "collected so far for Garage,**" in review["description_placeholders"]["review"]
-    await collected.send({})
-    await collected.choose("import")
-    await collected.send({"text": with_ids(HOME)})
-    review = await collected.send(collected.shown())
-    assert "earlier load steps:** Kettle" in review["description_placeholders"]["review"]
+    review = await collected.import_text(text)
+    assert (review["clears"], review["resumes"]) == (["Garage"], [])
+    assert (await collected.import_text(with_ids(HOME)))["resumes"] == ["Kettle"]
 
 
-async def test_a_plug_that_is_really_an_appliance(hass, entry, dialog):
-    await edit(dialog, "kettle", estimate=False)
-    await edit(dialog, "kettle", kind="appliance")
+async def test_a_plug_that_is_really_an_appliance(hass, entry, page):
+    await page.edit("kettle", estimate=False)
+    await page.edit("kettle", kind="appliance")
     kettle = read(entry.options["installation"]).item("kettle")
     assert (kettle.kind, kettle.estimate) == ("appliance", False)  # As the form showed it
 
@@ -334,9 +312,9 @@ async def test_the_card_is_told_where_to_find_each_estimate(hass, entry, hass_ws
     assert (await nodes())[0]["kettle"]["disabled"] is True
 
 
-async def test_the_card_hears_of_an_estimate_that_is_turned_on(hass, entry, dialog, hass_ws_client):
-    await edit(dialog, "kettle", estimate=False)
-    await edit(dialog, "garage", estimate=False)
+async def test_the_card_hears_of_an_estimate_that_is_turned_on(hass, entry, page, hass_ws_client):
+    await page.edit("kettle", estimate=False)
+    await page.edit("garage", estimate=False)
     er.async_get(hass).async_remove("sensor.home_kettle_line_neutral_resistance")  # As if it had never been on
     client = await hass_ws_client(hass)
     await client.send_json_auto_id({"type": f"{DOMAIN}/subscribe"})
@@ -344,7 +322,7 @@ async def test_the_card_hears_of_an_estimate_that_is_turned_on(hass, entry, dial
     first = (await client.receive_json())["event"]["config"]["nodes"]
     assert "resistance" not in next(n for n in first if n["id"] == "kettle")
     assert next(n for n in first if n["id"] == "garage")["resistance"] == {"reason": "it is turned off"}
-    await edit(dialog, "kettle", estimate=True)
+    assert (await page.edit("kettle", estimate=True))["saved"]
     for _ in range(6):
         nodes = (await client.receive_json())["event"]["config"]["nodes"]
         if "resistance" in (kettle := next(n for n in nodes if n["id"] == "kettle")):

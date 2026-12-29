@@ -12,7 +12,7 @@ from homeassistant.helpers import config_validation as cv, device_registry as dr
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.typing import ConfigType
 
-from . import editor, panel, websocket
+from . import editor, files, panel, websocket
 from .collector import TICK, Collector, device_id, store
 from .const import CONF_INSTALLATION, DOMAIN
 from .estimates import Wiring, running
@@ -32,6 +32,7 @@ type CircuitImpedanceEntry = ConfigEntry[dict[str | None, Collector]]
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     websocket.async_register(hass)
     editor.async_register(hass)
+    files.async_register(hass)
     await panel.async_register(hass)
     return True
 
