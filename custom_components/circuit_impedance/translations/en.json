@@ -4,14 +4,14 @@
     "step": {
       "user": {
         "title": "Your installation",
-        "description": "Describes your boards, circuits and supplies for the card, and estimates the line-neutral resistance of your supply and wiring where there are sensors for it. Only a name is needed now. Next, press the settings button on the integration to describe the installation and choose its sensors.\n\nThis does not replace inspection and testing. Single-phase supplies only.",
+        "description": "Describes your boards, circuits and supplies for the card, and estimates the line-neutral resistance of your supply and wiring where there are sensors for it. Only a name is needed now. Next, press the Configure button (the cogwheel) on the integration to describe the installation and choose its sensors.\n\nThis does not replace inspection and testing. Single-phase supplies only.",
         "data": {
           "name": "Name"
         }
       }
     },
     "create_entry": {
-      "default": "Now press the settings button on the integration to describe the installation."
+      "default": "Now press the Configure button (the cogwheel) on the integration to describe the installation."
     }
   },
   "entity": {
@@ -43,249 +43,13 @@
   "options": {
     "step": {
       "init": {
-        "title": "Your installation",
-        "description": "Describe your boards, circuits and supplies. Enter only what you know. The card shows it.{diagram}",
-        "menu_options": {
-          "start": "Start with a consumer unit and grid",
-          "overview": "Overview",
-          "add": "Add an item",
-          "edit": "Change an item",
-          "remove": "Remove an item",
-          "import": "Import",
-          "export": "Export",
-          "restart": "Start an estimate again"
-        }
-      },
-      "overview": {
-        "title": "Overview",
-        "description": "{overview}\n\n≈ marks a guess. \"At least\" and \"plus unknown cables\" mean that a cable on the way is not known. Zs is estimated at operating temperature, and test results are as entered. These are estimates and do not replace inspection and testing."
-      },
-      "add": {
-        "title": "Add an item",
-        "description": "{problems}The details come next. They can be left empty, and the item is added when you submit them.\n\nAn islanding switch, or switching device for islanding (SDFI), separates the house from the grid so that it can run on its own sources in a power cut. It is often sold as a gateway. Leave it out if you do not have one. Batteries and solar are then taken to stop when the grid does.",
-        "data": {
-          "kind": "Kind",
-          "name": "Name",
-          "connected_to": "Connected to"
-        }
-      },
-      "edit": {
-        "title": "Change an item",
-        "data": {
-          "item": "Item"
-        }
-      },
-      "details": {
-        "title": "Details",
-        "description": "{problems}**{name}**: leave anything you do not know empty.\n\n{worked_out}",
-        "data": {
-          "name": "Name",
-          "kind": "Kind",
-          "connected_to": "Connected to",
-          "lighting": "Lighting circuit",
-          "notes": "Notes",
-          "single_load": "Feeds only one appliance",
-          "estimate": "Estimate the resistance of the wiring to here"
-        },
-        "sections": {
-          "cable": {
-            "name": "Cable",
-            "description": "From what it is connected to, up to its furthest point.",
-            "data": {
-              "shape": "Ring or radial",
-              "live": "Line size (mm²)",
-              "cpc": "Earth size (mm²)",
-              "length": "Length",
-              "neutral": "Neutral size, if different (mm²)",
-              "r1_r2": "R1+R2"
-            },
-            "data_description": {
-              "length": "An estimate is fine. For a ring, the whole loop.",
-              "r1_r2": "From a test at 20 °C. Used instead of the cable's size and length."
-            }
-          },
-          "breaker": {
-            "name": "Breaker",
-            "data": {
-              "type": "Type",
-              "rating": "Rating",
-              "device": "Device",
-              "rcd_ma": "RCD trip current",
-              "max_zs": "Maximum Zs"
-            },
-            "data_description": {
-              "max_zs": "Only for a fuse or anything else that is not type B, C or D."
-            }
-          },
-          "supply": {
-            "name": "Supply",
-            "data": {
-              "ze": "Ze",
-              "earthing": "Earthing",
-              "backup": "Keeps running without the grid",
-              "supply": "Can supply the house",
-              "load": "Can use power"
-            },
-            "data_description": {
-              "ze": "Impedance of the supply itself. For the grid, from a test or your network operator.",
-              "earthing": "If Ze is empty, this improves the guess, which is marked ≈. For TT it is not guessed."
-            }
-          },
-          "test": {
-            "name": "Latest test",
-            "description": "A new date adds a result. The same date replaces it.",
-            "data": {
-              "date": "Date",
-              "zs": "Measured Zs"
-            }
-          },
-          "sensors": {
-            "name": "Sensors",
-            "description": "Shown on the card. To estimate the resistance of the supply, it needs grid power or current, and a voltage sensor on the first item. For the wiring to an appliance, smart plug or board, choose its own sensors.",
-            "data": {
-              "power": "Power",
-              "current": "Current",
-              "invert": "Reverse the sign",
-              "voltage": "Voltage",
-              "grid_status": "Grid connected",
-              "update_interval": "Slowest sensor",
-              "min_step": "Smallest load change"
-            },
-            "data_description": {
-              "power": "For something that supplies the house, such as the grid, positive when supplying. Otherwise positive when using power. For a resistance estimate, choose one sensor. On the grid, it must also show exports. Power is better than current if you have both.",
-              "current": "Signed in the same way as power.",
-              "invert": "For a sensor with the opposite sign.",
-              "voltage": "Measured at this item. On the grid, only needed for a sensor at the meter when the first item has a different one. A plug on a circuit is not suitable for the supply, because it adds that circuit's wiring. A meter at the breaker measures the board's voltage, not the circuit's.",
-              "grid_status": "On while the grid is connected.",
-              "update_interval": "How long the slowest sensor used for the estimate takes to show a change, including the voltage sensor of the board and any meter on the circuit. 30 seconds if left empty. Too short makes the resistance read low.",
-              "min_step": "Smaller changes in current are ignored. If left empty, 4 A for the grid and 2 A for anything else."
-            }
-          }
-        },
-        "data_description": {
-          "single_load": "Only for a circuit with nothing else on it. Its meter can then be used for an appliance that measures only voltage. Anything else on the circuit makes that result wrong.",
-          "estimate": "Line and neutral only, from voltage changes when a load of about 460 W or more switches. It needs a voltage sensor here and on a board it is fed from. For a smart plug, turn this on only if it stays in its socket. After moving it, choose \"Start an estimate again\", because a move looks the same as a change in the wiring."
-        }
-      },
-      "confirm": {
-        "title": "Clear the collected steps?",
-        "description": "Your change means that the load steps collected for these no longer apply: **{names}**. They will be deleted, and a resistance is unknown until there are enough new ones.\n\nSubmit to save and delete them, or close to discard your change."
-      },
-      "resume": {
-        "title": "Keep the earlier steps?",
-        "description": "There are load steps from before for: **{names}**. Keep them only if it is still in the same place and the wiring has not been changed.",
-        "data": {
-          "steps": "Earlier steps"
-        }
-      },
-      "restart": {
-        "title": "Start an estimate again",
-        "description": "For a plug or appliance that was moved, or wiring that was repaired or changed.",
-        "data": {
-          "estimate": "Resistance of"
-        }
-      },
-      "restart_confirm": {
-        "title": "Delete the collected steps?",
-        "description": "The load steps collected for **{name}** will be deleted, and its resistance is unknown until there are enough new ones. The history in Home Assistant stays.\n\nSubmit to delete them, or close to keep them."
-      },
-      "remove": {
-        "title": "Remove an item",
-        "data": {
-          "item": "Item"
-        }
-      },
-      "remove_confirm": {
-        "title": "Remove this item?",
-        "description": "{problems}**{name}** will be removed. {connected}",
-        "data": {
-          "connected": "What is connected to it"
-        }
-      },
-      "import": {
-        "title": "Import",
-        "description": "{problems}Paste a description of your installation, or part of it. A list of circuit names is enough to start. You can check the result before it is saved.",
-        "data": {
-          "text": "Description",
-          "connected_to": "What to do with it"
-        }
-      },
-      "match": {
-        "title": "Match the sensors",
-        "description": "{problems}The file names {total} sensors, and {found} of them exist here with the same name. Choose the matching sensor for each. Any left empty is not imported, but its item is."
-      },
-      "review": {
-        "title": "Check before saving",
-        "description": "{review}\n\n≈ marks a guess. Submit to save, or close to discard."
-      },
-      "export": {
-        "title": "Export",
-        "description": "Exports contain names, notes and test results.",
-        "data": {
-          "item": "From this item onwards",
-          "sensors": "Include sensor names"
-        }
-      },
-      "export_text": {
-        "title": "Export",
-        "description": "Copy this text. Changes made here are not saved.",
-        "data": {
-          "text": "Description"
-        }
+        "title": "Your installation"
       }
     },
-    "error": {
-      "invalid": "Some details need putting right. See above."
-    }
-  },
-  "selector": {
-    "kind": {
-      "options": {
-        "board": "Board",
-        "islanding_switch": "Islanding switch (SDFI), such as a gateway",
-        "junction": "Junction",
-        "circuit": "Circuit",
-        "spur": "Spur",
-        "plug": "Smart plug",
-        "appliance": "Hard-wired appliance",
-        "grid": "Grid",
-        "battery": "Battery",
-        "solar": "Solar",
-        "generator": "Generator"
-      }
-    },
-    "shape": {
-      "options": {
-        "unknown": "Not known",
-        "radial": "Radial",
-        "ring": "Ring"
-      }
-    },
-    "yes_no": {
-      "options": {
-        "usual": "As usual for its kind",
-        "yes": "Yes",
-        "no": "No"
-      }
-    },
-    "device": {
-      "options": {
-        "mcb": "MCB",
-        "rcbo": "RCBO",
-        "fuse": "Fuse"
-      }
-    },
-    "connected": {
-      "options": {
-        "keep": "Keep it, connected one level up",
-        "remove": "Remove it too"
-      }
-    },
-    "steps": {
-      "options": {
-        "keep": "Keep them",
-        "clear": "Delete them and start again"
-      }
+    "abort": {
+      "open_page": "Your installation is described [on its own page]({page}).",
+      "no_card": "The page for describing your installation is missing from this copy of the integration. Install a release, for example through HACS, then restart Home Assistant. What you entered is kept.",
+      "no_page": "The page for describing your installation could not be opened at {path}. The Home Assistant log says why. The usual reason is a dashboard with the same address: give that dashboard another address, then restart Home Assistant. Until then, you can edit a Circuit Impedance card on a dashboard to change your circuits. What you entered is kept."
     }
   }
 }

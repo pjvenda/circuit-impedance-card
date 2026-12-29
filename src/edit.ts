@@ -12,6 +12,8 @@ export interface EditItem {
   /** The fields that apply, by section. Those in no section are under "". */
   fields: Record<string, string[]>;
   values: Values;
+  /** The Zs worked out for it, and what that rests on */
+  calculated: string[];
   /** What is guessed or not known. May contain links. */
   notes: string[];
   discrepancies: string[];
@@ -34,7 +36,50 @@ export interface Editable {
   config: Omit<CardConfig, "type"> | null;
   kinds: Record<string, KindInfo>;
   items: EditItem[];
+  overview: Overview | null;
   removed?: boolean;
+}
+
+/** An installation in words */
+export interface Overview {
+  items: { name: string; depth: number; text: string }[];
+  /** Texts may contain links */
+  discrepancies: { name: string; text: string }[];
+  /** The supply has no id */
+  estimates: { id: string | null; name: string; text: string }[];
+  source: string;
+}
+
+/** A sensor named in an import */
+export interface Reference {
+  field: string;
+  entity: string;
+  /** Names of the items that use it */
+  items: string[];
+  exists: boolean;
+}
+
+/** What an import would do */
+export interface Review {
+  added: string[];
+  changed: string[];
+  removed: string[];
+  clears: string[];
+  resumes: string[];
+  left_out: string[];
+  check_sign: string[];
+  /** Mistakes that were put right while reading */
+  fixes: string[];
+  overview: Overview;
+}
+
+/** What an import needs next. Exactly one of these. */
+export interface ImportAnswer {
+  sensors?: Reference[];
+  review?: Review;
+  problems?: string[];
+  saved?: boolean;
+  stale?: boolean;
 }
 
 /** What the integration says about a change. Exactly one of these. */
@@ -58,7 +103,7 @@ export const KIND_NAMES: Record<string, { name: string; short: string; help: str
   appliance: { name: "Hard-wired appliance", short: "appliance", help: "Something wired in that has its own sensors, such as a car charger." },
   board: { name: "Board", short: "board", help: "A consumer unit or distribution board." },
   junction: { name: "Junction", short: "junction", help: "A joint or split, such as meter tails feeding two boards." },
-  islanding_switch: { name: "Islanding switch, such as a gateway", short: "switch", help: "Separates the house from the grid so that it can run on its own sources in a power cut. Leave it out if you do not have one." },
+  islanding_switch: { name: "Islanding switch, such as a gateway", short: "switch", help: "A switching device for islanding (SDFI), often sold as a gateway. It separates the house from the grid so that it can run on its own sources in a power cut. Leave it out if you do not have one. Batteries and solar are then taken to stop when the grid does." },
   grid: { name: "Grid", short: "grid", help: "The grid connection." },
   battery: { name: "Battery", short: "battery", help: "A battery and its inverter." },
   solar: { name: "Solar", short: "solar", help: "Panels and their inverter." },
@@ -69,7 +114,7 @@ type Option = [value: string, label: string];
 
 export interface Field {
   label: string;
-  type: "text" | "long" | "number" | "choice" | "yes" | "date" | "entity" | "entities";
+  type: "text" | "long" | "number" | "choice" | "suggest" | "yes" | "date" | "entity" | "entities";
   unit?: string;
   options?: Option[];
   help?: string;
@@ -91,11 +136,11 @@ export const FIELDS: Record<string, Record<string, Field>> = {
     lighting: { label: "Lighting circuit", type: "yes" },
     single_load: {
       label: "Feeds only one appliance", type: "yes",
-      help: "Only for a circuit with nothing else on it. Its meter can then be used for an appliance that measures only voltage.",
+      help: "Only for a circuit with nothing else on it. Its meter can then be used for an appliance that measures only voltage. Anything else on the circuit makes that result wrong.",
     },
     estimate: {
       label: "Estimate the resistance of the wiring to here", type: "yes",
-      help: "Line and neutral only. For a smart plug, turn this on only if it stays in its socket.",
+      help: "Line and neutral only, from voltage changes when a load of about 460 W or more switches. It needs a voltage sensor here and on a board it is fed from. For a smart plug, turn this on only if it stays in its socket. After moving it, start its estimate again.",
     },
     notes: { label: "Notes", type: "long" },
   },
@@ -110,28 +155,28 @@ export const FIELDS: Record<string, Record<string, Field>> = {
   breaker: {
     type: { label: "Type", type: "choice", options: same(["B", "C", "D"]) },
     rating: { label: "Rating", type: "number", unit: "A" },
-    device: { label: "Device", type: "choice", options: [["mcb", "MCB"], ["rcbo", "RCBO"], ["fuse", "Fuse"]] },
+    device: { label: "Device", type: "suggest", options: [["mcb", "MCB"], ["rcbo", "RCBO"], ["fuse", "Fuse"]], help: "Choose one, or enter something else." },
     rcd_ma: { label: "RCD trip current", type: "number", unit: "mA" },
     max_zs: { label: "Maximum Zs (L-E)", type: "number", unit: "Ω", help: "Only for a fuse or anything else that is not type B, C or D." },
   },
   supply: {
     ze: { label: "Ze (L-E)", type: "number", unit: "Ω", help: "Impedance of the supply itself. For the grid, from a test or your network operator." },
-    earthing: { label: "Earthing", type: "choice", options: same(["TN-S", "TN-C-S", "TT"]) },
+    earthing: { label: "Earthing", type: "choice", options: same(["TN-S", "TN-C-S", "TT"]), help: "If Ze is empty, this improves the guess, which is marked ≈. For TT it is not guessed." },
     backup: { label: "Keeps running without the grid", type: "choice", options: USUAL },
     supply: { label: "Can supply the house", type: "choice", options: USUAL },
     load: { label: "Can use power", type: "choice", options: USUAL },
   },
   test: {
     date: { label: "Date", type: "date" },
-    zs: { label: "Measured Zs (L-E)", type: "number", unit: "Ω", help: "A new date adds a result. The same date replaces it." },
+    zs: { label: "Measured Zs (L-E)", type: "number", unit: "Ω", help: "Leave empty if it was not tested." },
   },
   sensors: {
-    power: { label: "Power", type: "entities", help: "Positive when using power, or when supplying for something that supplies the house, such as the grid." },
+    power: { label: "Power", type: "entities", help: "Positive when using power, or when supplying for something that supplies the house, such as the grid. For a resistance estimate, choose one sensor. On the grid, it must also show exports. Power is better than current if you have both." },
     current: { label: "Current", type: "entities", help: "Signed in the same way as power." },
-    invert: { label: "Reverse the sign", type: "yes" },
-    voltage: { label: "Voltage", type: "entities", help: "Measured at this item. A meter at the breaker measures the board's voltage, not the circuit's." },
+    invert: { label: "Reverse the sign", type: "yes", help: "For a sensor with the opposite sign." },
+    voltage: { label: "Voltage", type: "entities", help: "Measured at this item. On the grid, only needed for a sensor at the meter when the first item has a different one. A plug on a circuit is not suitable for the supply, because it adds that circuit's wiring. A meter at the breaker measures the board's voltage, not the circuit's." },
     grid_status: { label: "Grid connected", type: "entity", help: "On while the grid is connected." },
-    update_interval: { label: "Slowest sensor", type: "number", unit: "s", help: "How long the slowest sensor used for the resistance estimate takes to show a change. 30 seconds if left empty." },
+    update_interval: { label: "Slowest sensor", type: "number", unit: "s", help: "How long the slowest sensor used for the resistance estimate takes to show a change, including the voltage sensor of the board and any meter on the circuit. 30 seconds if left empty. Too short makes the resistance read low." },
     min_step: { label: "Smallest load change", type: "number", unit: "A", help: "Smaller changes are ignored by the resistance estimate. If empty, 4 A for the grid and 2 A for anything else." },
   },
 };
@@ -142,6 +187,13 @@ export const SECTION_NAMES: Record<string, string> = {
   supply: "Supply",
   test: "Latest test",
   sensors: "Sensors",
+};
+
+/** Shown under the name of a section */
+export const SECTION_HELP: Record<string, string> = {
+  cable: "From what it is connected to, up to its furthest point.",
+  test: "A new date adds a result. The same date replaces it.",
+  sensors: "Shown on the cards. To estimate the resistance of the supply, it needs grid power or current, and a voltage sensor on the first item. For the wiring to an appliance, smart plug or board, choose its own sensors.",
 };
 
 const isEmpty = (value: unknown): boolean =>
@@ -186,20 +238,24 @@ export function newValues(kind: string, parent: string, name = ""): Values {
 export const usualKind = (parent?: EditItem): string =>
   parent && ["circuit", "spur"].includes(parent.kind) ? "spur" : "circuit";
 
-/** Items something can be connected to, indented by how far they are along */
-export function places(data: Editable, moving?: string): Option[] {
+/** Every item, indented by how far it is along */
+export function tree(data: Editable): Option[] {
   const depth = new Map<string | null, number>([[null, -1]]);
-  const left = new Set<string>(moving === undefined ? [] : [moving]);
-  const found: Option[] = [];
-  for (const { id, name, kind, parent } of data.items) {
+  return data.items.map(({ id, name, parent }) => {
     depth.set(id, depth.get(parent)! + 1);
+    return [id, `${"\u2003".repeat(depth.get(id)!)}${name}`];
+  });
+}
+
+/** The same, but only those that something can be connected to */
+export function places(data: Editable, moving?: string): Option[] {
+  const left = new Set<string>(moving === undefined ? [] : [moving]);
+  for (const { id, parent } of data.items) {
     // Nothing can be connected to itself, or to what is behind it
     if (parent !== null && left.has(parent)) left.add(id);
-    if (!left.has(id) && data.kinds[kind]?.connects) {
-      found.push([id, `${"\u2003".repeat(depth.get(id)!)}${name}`]);
-    }
   }
-  return found;
+  const kinds = new Map(data.items.map(({ id, kind }) => [id, kind]));
+  return tree(data).filter(([id]) => !left.has(id) && data.kinds[kinds.get(id)!]?.connects);
 }
 
 /** Everything connected through an item, by name */

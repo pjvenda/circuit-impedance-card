@@ -56,7 +56,7 @@ class Sensors(unittest.TestCase):
         ):
             with self.subTest(reason):
                 self.assertIn(reason, supply.supply(house))
-        self.assertIn("not estimated, because there is no grid", overview.overview(home(None, volts)))
+        self.assertIn("Not estimated, because there is no grid", said(home(None, volts))["Supply"])
 
     def test_grid_status_words(self):
         card = re.search(r"GRID_OFF = \[(.*?)\]", (ROOT / "src/live.ts").read_text(), re.S)[1]
@@ -68,6 +68,11 @@ class Sensors(unittest.TestCase):
         for field, value in (("update_interval", 4), ("update_interval", 61), ("min_step", 1), ("min_step", 21)):
             with self.assertRaisesRegex(installation.InvalidInstallation, "must be from"):
                 home({"power": "sensor.p", field: value})
+
+
+def said(house):
+    """What is said about each estimate, by name."""
+    return {each["name"]: each["text"] for each in overview.overview(house)["estimates"]}
 
 
 VOLTS = {"voltage": "sensor.v"}
@@ -97,9 +102,9 @@ class Wiring(unittest.TestCase):
         self.assertEqual(found["toaster_plug"], supply.TURNED_OFF)
         self.assertEqual(set(supply.running(house)),
                          {None, "immersion_heater", "car_charger", "kettle_plug", "garage"})
-        text = overview.overview(house).replace("\\", "")
-        self.assertIn("**Toaster plug:** not estimated, because it is turned off", text)
-        self.assertIn("compared with sensor.board_voltage at Consumer unit. Checked against sensor.kitchen_power", text)
+        text = said(house)
+        self.assertEqual(text["Toaster plug"], "Not estimated, because it is turned off.")
+        self.assertIn("compared with sensor.board_voltage at Consumer unit. Checked against sensor.kitchen_power", text["Kettle plug"])
 
     def test_what_is_on_by_default(self):
         found = wired({"plug": "A", "sensors": METERS}, {"appliance": "B", "sensors": METERS},

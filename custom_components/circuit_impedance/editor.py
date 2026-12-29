@@ -1,14 +1,12 @@
 """Commands for the diagram on which administrators change an installation.
 
-They apply the same checks as the settings dialogs, and ask the same questions
-before load steps are lost. The format is in docs/sensors.md.
+They check every change, and ask before load steps are lost. files.py has those
+for import and export. The format is in docs/sensors.md.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
-from hashlib import sha256
-import json
 from typing import Any
 
 import probatio
@@ -18,13 +16,13 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 
 from . import editing
-from .collector import async_clear, async_would_clear, async_would_resume
-from .const import CONF_INSTALLATION, DOMAIN
+from .collector import async_clear, async_with_steps, async_would_clear, async_would_resume
+from .const import DOMAIN
 from .forms import changed, check_place, form_fields, other_kinds, shown_values
 from .inference import infer
 from .installation import KINDS, Installation, InvalidInstallation, Item
-from .overview import explain
-from .saving import refuse_shared_voltage, save, stored
+from .overview import calculated, explain, overview
+from .saving import refuse_shared_voltage, save, stored, version_of
 from .websocket import card_message, find_entry, follow
 
 
@@ -32,12 +30,8 @@ from .websocket import card_message, find_entry, follow
 def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, edit)
     websocket_api.async_register_command(hass, change)
-
-
-def _version(entry: ConfigEntry) -> str:
-    """Changes with the installation, so that nobody overwrites what they have not seen."""
-    text = json.dumps(entry.options.get(CONF_INSTALLATION), sort_keys=True, default=str)
-    return sha256(text.encode()).hexdigest()[:16]
+    websocket_api.async_register_command(hass, steps)
+    websocket_api.async_register_command(hass, restart)
 
 
 def _edit_message(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
@@ -46,7 +40,7 @@ def _edit_message(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
     return {
         **card_message(hass, entry),
         "title": entry.title,
-        "version": _version(entry),
+        "version": version_of(entry),
         # What the form of a new item has. Its place decides nothing but the root's.
         "kinds": {
             kind: {
@@ -56,6 +50,7 @@ def _edit_message(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
             }
             for kind in KINDS
         },
+        "overview": overview(home) if home else None,
         "items": [
             {
                 "id": item.id,
@@ -64,6 +59,7 @@ def _edit_message(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
                 "parent": item.parent,
                 "fields": form_fields(item),
                 "values": shown_values(item),
+                "calculated": calculated(item, found[item.id]),
                 "notes": explain(found[item.id]),
                 "discrepancies": found[item.id].discrepancies,
                 "up": editing.can_move(home, item.id, -1),
@@ -168,7 +164,7 @@ async def change(
         return
 
     def is_stale() -> bool:
-        return _version(entry) != msg["version"]
+        return version_of(entry) != msg["version"]
 
     def reply(**result: Any) -> None:
         connection.send_result(msg["id"], result)
@@ -209,3 +205,46 @@ async def change(
             return
     save(hass, entry, new)
     reply(saved=True, item=item)
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required("type"): f"{DOMAIN}/steps",
+        probatio.Optional("entry"): str,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def steps(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Which estimates have load steps, and so can be started again. Null is the supply."""
+    if (entry := find_entry(hass, connection, msg)) is not None:
+        found = await async_with_steps(hass, entry, stored(entry))
+        connection.send_result(msg["id"], {"items": list(found)})
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required("type"): f"{DOMAIN}/restart",
+        probatio.Optional("entry"): str,
+        probatio.Required("version"): str,
+        probatio.Required("item"): probatio.Any(str, None),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def restart(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Deletes the load steps of one estimate, such as after a plug was moved."""
+    if (entry := find_entry(hass, connection, msg)) is None:
+        return
+    if version_of(entry) != msg["version"]:
+        connection.send_result(msg["id"], {"stale": True})
+        return
+    if msg["item"] not in await async_with_steps(hass, entry, stored(entry)):
+        connection.send_result(msg["id"], {"problems": ["It has no load steps"]})
+        return
+    await async_clear(hass, entry, msg["item"])
+    connection.send_result(msg["id"], {"saved": True})

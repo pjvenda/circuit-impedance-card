@@ -1,18 +1,16 @@
-"""Describes an installation in words, with every guess marked ≈."""
+"""Describes an installation in words, with every guess marked ≈.
+
+The page shows these as plain text. Only links are written as Markdown.
+"""
 
 from __future__ import annotations
 
-import re
+from typing import Any
 
 from .estimates import Source, Wiring, estimates
 from .inference import MOST_ZE, QUOTED_ZE, Findings, Value, infer
 from .installation import KINDS, Installation, Item, _write_breaker, _write_cable
 from .reference import LIST_URL, cite
-
-
-def escape(text: str) -> str:
-    """Keeps names from being read as Markdown or HTML."""
-    return re.sub(r"([\\`*_\[\]<>#|~&])", r"\\\1", text)
 
 
 def _ohms(value: Value, incomplete: bool) -> str:
@@ -23,8 +21,8 @@ def _ohms(value: Value, incomplete: bool) -> str:
 
 
 def summary(item: Item, findings: Findings) -> str:
-    """One line for an item."""
-    parts = [f"**{escape(item.name)}**"]
+    """One line for an item, without its name."""
+    parts = []
     if item.breaker:
         breaker = _write_breaker(item.breaker)
         if isinstance(breaker, dict):
@@ -34,7 +32,7 @@ def summary(item: Item, findings: Findings) -> str:
                 if key in breaker
             )
         if breaker:
-            parts.append(escape(breaker))
+            parts.append(breaker)
     elif breaker := findings.inferred.get("breaker"):
         parts.append(f"breaker unknown, perhaps ≈ {breaker.value:g} A")
     if item.cable:
@@ -53,51 +51,55 @@ def summary(item: Item, findings: Findings) -> str:
         parts.append(f"≈ {length.value:.0f} m")
     if item.kind == "grid":
         if item.ze is not None:
-            parts.append(f"Ze {item.ze:g} Ω")
+            parts.append(f"Ze (L-E) {item.ze:g} Ω")
         elif ze := findings.inferred.get("ze"):
-            parts.append(f"Ze ≈ {ze.value:g} Ω")
+            parts.append(f"Ze (L-E) ≈ {ze.value:g} Ω")
     if item.parent and KINDS[item.kind].has_cable and findings.r1_r2 is None:
         parts.append("cable resistance unknown")
     elif findings.zs and item.kind != "grid":
-        parts.append(f"Zs {_ohms(findings.zs, bool(findings.missing))}")
+        parts.append(f"Zs (L-E) {_ohms(findings.zs, bool(findings.missing))}")
     elif findings.added and item.parent and item.kind != "grid" and KINDS[item.kind].has_cable:
         parts.append(f"cables add {_ohms(findings.added, bool(findings.missing))}")
     if findings.tested:
-        parts.append(f"tested {findings.tested.value:.2f} Ω")
+        parts.append(f"tested Zs (L-E) {findings.tested.value:.2f} Ω")
     return " · ".join(parts)
 
 
-def overview(installation: Installation) -> str:
-    """The whole tree, then any discrepancies in what was entered."""
+def overview(installation: Installation) -> dict[str, Any]:
+    """The whole tree, the discrepancies in what was entered, and the estimates."""
     found = infer(installation)
     depth: dict[str | None, int] = {None: -1}
-    lines, discrepancies = [], []
+    items, discrepancies = [], []
     for item in installation.items:
         depth[item.id] = depth[item.parent] + 1
-        lines.append(f"{'  ' * depth[item.id]}- {summary(item, found[item.id])}")
-        discrepancies += [f"- **{escape(item.name)}:** {d}" for d in found[item.id].discrepancies]
-    if discrepancies:
-        lines += ["", "**Discrepancies in what was entered**", "", *discrepancies]
-    supply, *wiring = estimates(installation).items()
-    lines += ["", f"**Supply resistance:** {_estimate(supply[1])}", ""]
-    if wiring:
-        lines += ["**Resistance of the wiring, line and neutral**", ""]
-        lines += [f"- **{escape(installation.item(id).name)}:** {_estimate(found)}" for id, found in wiring]
-        lines.append("")
-    lines += [
-        f"The figures behind this come from [published sources]({LIST_URL}), which do not replace BS 7671.",
-    ]
-    return "\n".join(lines)
+        items.append(
+            {"name": item.name, "depth": depth[item.id], "text": summary(item, found[item.id])}
+        )
+        discrepancies += [{"name": item.name, "text": d} for d in found[item.id].discrepancies]
+    return {
+        "items": items,
+        "discrepancies": discrepancies,
+        "estimates": [
+            {
+                "id": id,
+                "name": installation.item(id).name if id else "Supply",
+                "text": _estimate(estimate),
+            }
+            for id, estimate in estimates(installation).items()
+        ],
+        "source": f"The figures behind this come from [published sources]({LIST_URL}), "
+        "which do not replace BS 7671.",
+    }
 
 
 def _estimate(found: Source | str) -> str:
     if isinstance(found, str):
-        return f"not estimated, because {escape(found)}."
-    text = f"estimated from {escape(found.voltage)} and {escape(found.flow)}"
+        return f"Not estimated, because {found}."
+    text = f"Estimated from {found.voltage} and {found.flow}"
     if isinstance(found, Wiring):
-        text += f", compared with {escape(found.upstream)} at {escape(found.upstream_name)}"
+        text += f", compared with {found.upstream} at {found.upstream_name}"
         if found.check:
-            text += f". Checked against {escape(found.check.entity)}"
+            text += f". Checked against {found.check.entity}"
     return f"{text}."
 
 
@@ -128,15 +130,11 @@ def explain(findings: Findings) -> list[str]:
     ] + findings.notes
 
 
-def details(item: Item, findings: Findings) -> str:
-    """Everything worked out about one item, and why."""
-    lines = [f"- {text}" for text in explain(findings)]
-    if findings.zs and item.kind != "grid":
-        line = f"- Calculated Zs (line-earth): {_ohms(findings.zs, bool(findings.missing))}"
-        if findings.missing:
-            line += f". Cable not known for {escape(', '.join(findings.missing))}"
-        lines.append(line)
-        if findings.zs.guess:
-            lines.append(f"- That rests on a guess: {escape(findings.zs.basis)}")
-    lines += [f"- {text}" for text in findings.discrepancies]
-    return "\n".join(lines)
+def calculated(item: Item, findings: Findings) -> list[str]:
+    """What the calculated Zs of an item is, and what it leaves out or rests on."""
+    if not findings.zs or item.kind == "grid":
+        return []
+    text = f"Calculated Zs (line-earth): {_ohms(findings.zs, bool(findings.missing))}"
+    if findings.missing:
+        text += f". Cable not known for {', '.join(findings.missing)}"
+    return [text, *([f"That rests on a guess: {findings.zs.basis}"] if findings.zs.guess else [])]

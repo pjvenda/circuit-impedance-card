@@ -13,6 +13,7 @@ import {
 } from "./base-card";
 import { BOARD_TYPE, CircuitImpedanceBoardCard } from "./circuit-impedance-board-card";
 import { CircuitImpedanceDiagram } from "./circuit-impedance-diagram";
+import { CircuitImpedanceTools } from "./circuit-impedance-tools";
 import { RADIUS, linkWidth, routePath, type PlacedNode } from "./layout";
 import { CircuitImpedanceCardEditor, CircuitImpedancePanel } from "./settings";
 import type { View } from "./types";
@@ -426,6 +427,7 @@ const define = (name: string, element: CustomElementConstructor): boolean => {
 };
 
 define("circuit-impedance-diagram", CircuitImpedanceDiagram);
+define("circuit-impedance-tools", CircuitImpedanceTools);
 define("circuit-impedance-card-editor", CircuitImpedanceCardEditor);
 define("circuit-impedance-panel", CircuitImpedancePanel);
 

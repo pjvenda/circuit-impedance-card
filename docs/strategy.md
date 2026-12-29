@@ -39,8 +39,8 @@ Every calculated value is an estimate. None of this replaces inspection and test
 | Multiple sources, two-way flow, configurable backup | **Built** (not released) |
 | Board card | **Built** (not released) |
 | Installation format, with import and export | **Built** in the integration (not released), and shown by the card. See [Installation format](schema.md) |
-| Setting up circuits visually | **Built** in the integration's setup dialogs and on the diagram (not released) |
-| Editing on the diagram | **Built** (not released): in the card's settings and on a page of its own. See [Setting up circuits](#setting-up-circuits) |
+| Setting up circuits visually | **Built** on the diagram (not released), which replaced the integration's setup dialogs |
+| Editing on the diagram | **Built** (not released): in the card's settings and on the integration's page. See [Setting up circuits](#setting-up-circuits) |
 | Matching sensors when importing | **Built** in the integration (not released). See [Installation format](schema.md#matching-sensors) |
 | Inferred cable length and size | **Built** in the integration (not released). The card shows the results, marked as guesses |
 | Finding and describing spurs on ring circuits | Requested (owner, 2026-12-28), noted for [later](sensors.md#later) |
@@ -186,22 +186,23 @@ Reviewed on 2026-12-29, when the owner asked for circuits to be easier to add, r
 - Every change went through a menu, then a list of names, then a long form, with no picture of where the item is.
 - Nothing showed which circuits still had something missing. Their order could only be changed by importing.
 
-What was built is one diagram editor, opened from three places. The [mockup](mockups/README.md#editing-on-the-diagram) shows the idea.
+What was built is one diagram editor, opened from two places. The [mockup](mockups/README.md#editing-on-the-diagram) shows the idea.
 
 - **Where the card is set up:** editing either card on a dashboard shows its few options, with the diagram below. The preview beside it follows each change. Circuits are saved as they are changed, not with the card, and the dialog says so.
-- **On a page of its own,** with room for a large installation, linked from the integration's settings dialog. It is for administrators only and is not in the sidebar.
-- **In the settings dialog,** the forms, overview, import and export stay as they were.
+- **On the integration's page,** opened by its Configure button. The whole setup is on this one screen: the diagram, then the overview, resistance estimates, import and export. It is for administrators only and is not in the sidebar.
+- **The dialogs are gone** (owner, 2026-12-29). The menu, the forms to add, change and remove an item, and the import and export steps were removed once the diagram and page could do everything they did.
 
 How it works:
 
 - Selecting a circle or cable opens its form below the diagram. **+** on an item connects something new to it, and suggests the likeliest kind. **Add, then another** is for entering a whole board.
 - An item can be moved up or down among those beside it, moved elsewhere with "Connected to", or removed with or without what is connected to it.
 - A "?" marks an item with something missing or guessed, and "!" one whose values do not usually go together. This diagram describes the installation, so the rule that keeps "?" out of the Load and Voltage views does not apply to it.
-- It uses the same layout code as the card. The integration decides which fields apply, checks every change with the same rules as the forms, and asks the same questions before load steps are lost.
+- It uses the same layout code as the card. The integration decides which fields apply, checks every change, and asks before load steps are lost.
 - If somebody else changed the installation meanwhile, nothing is saved and the person is told. Unsaved changes are never dropped without asking.
 - The fields are plain HTML inputs, not Home Assistant's `ha-form`, which is not a documented API for custom elements.
-- **Not `config_panel_domain`,** as first proposed. Checked in 2026.12: it makes the settings button open the page instead of the dialog, which would hide import, export and the overview. It could be used once the page has these too.
-- The page uses the card that is packaged in the integration. If another dashboard already has its address, the page is left out and everything else works.
+- **`config_panel_domain`** makes the Configure button of each installation open the page, with the config entry in the address. Checked in 2026.12, also with two installations.
+- The page uses the card that is packaged in the integration. If another dashboard already has its address, or the card is missing, the page is left out and everything else works. The Configure button then opens a dialog that says what to do. It cannot edit anything, so that nothing has to be kept in step twice. Until the page is back, the diagram in a card's settings still works, unless the card itself is missing.
+- An import is worked out again from its text at each step, so nothing is kept in Home Assistant until it is saved.
 - Dragging items to move them is not planned: "Connected to" is a list. There is no undo.
 - **YAML-only users** have no visual circuit editor. A card that lists its own circuits opens as YAML, with a message that says why.
 
@@ -235,6 +236,7 @@ Open: baseline period, alert thresholds, minimum load, and whether the trend app
 As of 2026-12-29. Update this when it changes.
 
 - **Last built** (2026-12-29): the [Board card](#board-card), and [editing on the diagram](#setting-up-circuits). The editor was checked in a separate Home Assistant 2026.12: adding, changing, moving and removing items, a change made in two windows at once, the card's settings, the page, a dark theme and a phone width.
+- **One page for setup** (owner, 2026-12-29): the [page](#setting-up-circuits) replaced the setup dialogs. Checked in a separate Home Assistant 2026.12 with two installations: importing with mistakes, matching sensors, the review, export, a change made in two windows at once, starting an estimate again, and the page's address being taken.
 - **Packaging** (owner, 2026-12-29): the card is inside the integration, which loads it on every dashboard. Checked by unpacking the release zip into a clean Home Assistant 2026.12 without a card resource.
 - **Before that:** stage 1 of [circuit resistance](sensors.md#specification-circuit-resistance), confirmed by the owner on 2026-12-28. It estimates the wiring to hard-wired appliances and sub-boards, and to smart plugs if turned on. Checked in a separate Home Assistant with 5 steps each on the simulator: 0.273 Ω and 0.276 Ω for a true 0.267 Ω, and 0.334 Ω for 0.326 Ω. The full 20 steps, and hours of silence before a step, are covered by the tests only.
 - **Also built:** the card shows those results in the details panel, in all three views. See the [specification](sensors.md#specification-resistance-on-the-card). Zs and Ze are labelled line-earth (L-E) wherever they show (owner, 2026-12-28).
@@ -250,7 +252,7 @@ As of 2026-12-29. Update this when it changes.
 2. **Live data.** Built: the simulator, sources, live sensors, the selector and the Load and Voltage views.
 3. **Resistance estimator:** Python with tests and no Home Assistant code. Built, with a command to run it on exported history. The first trial on real meters gave a steady result for the incomer. No circuit has had enough large steps yet. See [Trial on exported history](sensors.md#trial-on-exported-history).
 4. **Integration,** starting with the incomer only. Built to its [specification](sensors.md#step-4-specification-incomer-only). Next, run it on real meters for at least 4 weeks before choosing thresholds. Step 5 can go ahead meanwhile.
-5. **Circuit setup** in the integration. Built: the forms, import and export, and the card shows the installation from the integration.
+5. **Circuit setup** in the integration. Built: the page with the diagram, import and export, and the card shows the installation from the integration.
 6. **Per-circuit resistance, baseline, drift and alerts,** with thresholds chosen from the real spread. The first part is built: the supply estimate uses [the installation's own sensors](sensors.md#specification-use-the-installations-sensors), so none are entered twice. So is the wiring to appliances, plugs and sub-boards: [circuit resistance](sensors.md#specification-circuit-resistance). The card shows the results. Next, general circuits.
 7. **Inferred cable data.** Built in the integration, ahead of step 6. See [the rules](schema.md#working-out-what-is-missing).
 8. ~~**Board card.**~~ Built.

@@ -7,6 +7,8 @@ export interface Hass {
   connection?: Connection;
   callWS?<T>(request: { type: string; [key: string]: unknown }): Promise<T>;
   config?: { components: string[] };
+  /** Pages of this Home Assistant, by address */
+  panels?: Record<string, { url_path: string; config_panel_domain?: string | null }>;
 }
 
 export interface Connection {
@@ -85,7 +87,7 @@ export function subscribe(
     ({ config, removed }) => {
       if (removed) receive({ message: REMOVED });
       else if (config) receive({ config });
-      else receive({ message: `No circuits have been entered yet. Edit this card to add some, or go to ${WHERE} and press the settings button.` });
+      else receive({ message: `No circuits have been entered yet. Edit this card to add some, or go to ${WHERE} and press the Configure button.` });
     },
     (message) => receive({ message }),
   );

@@ -1,7 +1,7 @@
 """Between an item and the values of its form.
 
-Shared by the settings dialogs and the diagram, so that both follow the same
-rules. No Home Assistant code belongs here.
+The diagram shows these forms, and leaves the rules to this file. No Home
+Assistant code belongs here.
 """
 
 from __future__ import annotations
@@ -193,7 +193,7 @@ def _tidy(value: Any) -> float | None:
 def check_place(home: Installation, item: Item, form: dict[str, Any]) -> None:
     """Refuses a kind or place that the form does not offer.
 
-    The dialogs only offer valid ones, but the diagram sends its own.
+    The diagram only offers valid ones, but the command accepts anything.
     """
     problems = []
     if form.get("kind", item.kind) not in other_kinds(item.kind):

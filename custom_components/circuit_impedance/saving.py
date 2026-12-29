@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from hashlib import sha256
+import json
+
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 
@@ -13,6 +16,12 @@ from .installation import Installation, InvalidInstallation, read, write
 def stored(entry: ConfigEntry) -> Installation | None:
     found = entry.options.get(CONF_INSTALLATION)
     return read(found) if found else None
+
+
+def version_of(entry: ConfigEntry) -> str:
+    """Changes with the installation, so that nobody overwrites what they have not seen."""
+    text = json.dumps(entry.options.get(CONF_INSTALLATION), sort_keys=True, default=str)
+    return sha256(text.encode()).hexdigest()[:16]
 
 
 @callback

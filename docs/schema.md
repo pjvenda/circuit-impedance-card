@@ -1,8 +1,8 @@
 # Installation format
 
-How an electrical installation is described: what is connected to what, the cables and breakers, and which Home Assistant sensors belong where. The same description is written by hand, edited in forms, imported and exported.
+How an electrical installation is described: what is connected to what, the cables and breakers, and which Home Assistant sensors belong where. The same description is written by hand, edited on a diagram, imported and exported.
 
-**Status: proposal, discussed with the owner on 2026-12-28.** The integration can read, check, import, export and edit it in forms, and works out what is missing. The card shows the result, including the sensors entered in it. The card's own YAML options are separate: see the [README](../README.md). All examples are made up.
+**Status: proposal, discussed with the owner on 2026-12-28.** The integration can read, check, import, export and edit it, and works out what is missing. The card shows the result, including the sensors entered in it. The card's own YAML options are separate: see the [README](../README.md). All examples are made up.
 
 Agreed with the owner so far:
 
@@ -269,7 +269,7 @@ Every published figure is in `custom_components/circuit_impedance/reference.json
 - The software creates an `id` from the name when an item is first saved. It never changes, so renaming or moving an item keeps its sensors and results.
 - Exports include ids. People writing by hand leave them out.
 - Importing an item without an id matches it only if its kind, name and place are all the same, and nothing else there shares them. Otherwise it is a new item, because a wrong match would join one circuit's history to another. The review before saving lists what would be added and removed.
-- Replacing a cable or moving a plug keeps the id but makes the resistance baseline out of date. What happens to the collected steps is in [Impedance sensors](sensors.md#changes-that-clear-the-steps). **Start an estimate again** in the settings menu clears them by hand.
+- Replacing a cable or moving a plug keeps the id but makes the resistance baseline out of date. What happens to the collected steps is in [Impedance sensors](sensors.md#changes-that-clear-the-steps). **Start again**, under **Resistance estimates** on the integration's page, clears them by hand.
 
 ## Import and export
 
@@ -323,7 +323,7 @@ One item is one form. Its sections match the layers, so a form never mixes desig
 
 - Only the sections that apply to the kind are shown.
 - `voltage_offset`, and the timing (`update_interval`, `min_step`) of anything without a resistance estimate, are not on the forms yet. Importing them works, and the forms keep them. Choosing another voltage sensor removes the offset.
-- The settings dialogs use Home Assistant's own forms, with import and export for larger changes. The [diagram editor](strategy.md#setting-up-circuits) has the same fields. `form_fields` in `forms.py` says which apply, and a test keeps the two the same.
+- The forms are on the [diagram](strategy.md#setting-up-circuits), with import and export below it for larger changes. `form_fields` in `forms.py` says which fields apply, and a test checks that the diagram has them all.
 
 ## Storage in Home Assistant
 
@@ -335,10 +335,10 @@ One item is one form. Its sections match the layers, so a form never mixes desig
 | Importing 150 items | 150 reloads, about 4 s | 1 reload, under 0.1 s |
 | Deleting a board | Home Assistant does not ask the integration, so its circuits are left connected to nothing | The form can ask what to do with them |
 | An import that fails part way | Can leave half an installation | Nothing changes |
-| What the user sees | A flat list in alphabetical order | A list indented to show what is connected to what |
-| Opening one item | Directly from the integration page | Two steps more: open the settings, then choose the item |
+| What the user sees | A flat list in alphabetical order | A diagram that shows what is connected to what |
+| Opening one item | Directly from the integration page | One step more: open the page, then select the item |
 
-- The settings button opens a menu: change an item, add an item, import, export.
+- The Configure button opens the page with the diagram, import and export.
 - Design and sensors are saved together but in separate parts, so an export can leave sensors out.
 - A reload loses any load step in progress, so changes that do not affect sensors should not cause one.
 
