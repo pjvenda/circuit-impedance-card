@@ -236,7 +236,7 @@ Proposed, to be confirmed when it is built:
 - 4 weeks is the default in every build. A release is the same code as the build it is named after, so the period must not depend on the kind of build.
 - The shorter period is chosen for one installation, on the integration's page. A test checks the default, so a period for testing cannot end up in a release.
 - Wherever the baseline or drift is shown, a shortened period is pointed out, because the setting stays after updating to a release.
-- The 20 load steps needed for an estimate are separate, and still apply.
+- The load steps needed for an estimate are separate. They are configurable already, on the integration's page: 20 unless changed.
 
 Open: alert thresholds, minimum load, and whether the trend appears in the details panel or as a fourth view.
 

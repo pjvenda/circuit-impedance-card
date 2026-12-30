@@ -72,7 +72,7 @@ With the [integration](#circuit-impedance-integration-early-version), select the
 
 - It names both ends of the wiring measured, and shows the status, the load steps used and when the last one was. Select the value for its history.
 - **±** covers scatter only, not the accuracy of the sensors or temperature.
-- There is no value until there are 20 load steps, or while the status says it cannot be relied on. If an appliance or board has no estimate, the reason is shown.
+- There is no value until there are 20 load steps, unless you [chose fewer](#your-installation) for a trial, or while the status says it cannot be relied on. If an appliance or board has no estimate, the reason is shown.
 
 ### Load view
 
@@ -264,7 +264,7 @@ The **Configure** button of the integration opens one page with everything about
 
 - **The diagram,** to add, change, move and remove circuits. It is also below the options of either card when you edit it on a dashboard.
 - **Overview:** every item in words, with calculated Zs (L-E) and what does not usually go together.
-- **Resistance estimates:** what each one uses, or why there is none. **Start again** deletes the load steps of one estimate.
+- **Resistance estimates:** what each one uses, or why there is none. **Start again** deletes the load steps of one estimate. **Load steps needed for a result** is normally 20. Choose fewer, down to 5, to see results sooner while trying it out. They are less reliable, and the card points that out.
 - **Import** and **Export** the installation, or part of it, as text. An import shows what it changes before you save it. Exports say which version of the format they use, so that later versions can still read them: see [Format versions](docs/schema.md#format-versions).
 
 If the page cannot open, the button says why and what to do. What you entered is kept.
@@ -291,7 +291,7 @@ Each change is saved as you make it, for every card that shows the installation.
 | **Board** fed from another board | Voltage at that board, and the power or current through its cable | On |
 | **Smart plug** | Voltage, and power or current | Off. Turn on **Estimate the resistance of the wiring to here** if it stays in its socket |
 
-- Only loads that switch by about 460 W or more count, and 20 are needed.
+- Only loads that switch by about 460 W or more count, and 20 are needed unless you chose another number.
 - **If you move a smart plug to another socket,** choose **Start again** under **Resistance estimates**. The integration cannot tell, and the result would shift as if the wiring had changed. A different appliance in the same plug and socket does not matter.
 - A meter on the circuit, if there is one, is used to leave out moments when something else on the circuit switched too.
 

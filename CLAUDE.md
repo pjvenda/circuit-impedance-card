@@ -16,6 +16,7 @@ This repo is public. `README.md` documents the options and calculations; keep it
 - `npm test` runs the card's calculation and link route tests, then the Python tests in `test/python` (Python 3.11 or later, with PyYAML). `npm run build` type-checks and bundles.
 - `test/ha` tests the integration in a test Home Assistant. It needs Python 3.14 and a virtual environment outside the repo: `pip install -r test/ha/requirements.txt`, then `python -m pytest test/ha --asyncio-mode=auto -n auto`. CI runs it, with `hassfest`.
 - The integration is mounted read-only into the container. Restart Home Assistant after changing it.
+- After an update, and here after every rebuild, the new card runs with the old integration until Home Assistant restarts. So the card must cope without anything newly added to the integration's messages.
 - `npm run build` fails while `npm run dev` is running, because Vite allows one build at a time. Do not stop the watcher. Check with `npx tsc --noEmit && npx vite build --bypass-lock --outDir <folder outside the repo>`.
 
 ### Rebuilding the container

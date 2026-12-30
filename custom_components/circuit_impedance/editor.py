@@ -17,12 +17,19 @@ from homeassistant.core import HomeAssistant, callback
 
 from . import editing
 from .collector import async_clear, async_with_steps, async_would_clear, async_would_resume
-from .const import DOMAIN
+from .const import DEFAULT_STEPS_NEEDED, DOMAIN, STEPS_NEEDED_LIMITS
 from .forms import changed, check_place, form_fields, other_kinds, shown_values
 from .inference import infer
 from .installation import KINDS, Installation, InvalidInstallation, Item
 from .overview import calculated, explain, overview
-from .saving import refuse_shared_voltage, save, stored, version_of
+from .saving import (
+    refuse_shared_voltage,
+    save,
+    save_steps_needed,
+    steps_needed,
+    stored,
+    version_of,
+)
 from .websocket import card_message, find_entry, follow
 
 
@@ -32,6 +39,7 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, change)
     websocket_api.async_register_command(hass, steps)
     websocket_api.async_register_command(hass, restart)
+    websocket_api.async_register_command(hass, settings)
 
 
 def _edit_message(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
@@ -41,6 +49,11 @@ def _edit_message(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
         **card_message(hass, entry),
         "title": entry.title,
         "version": version_of(entry),
+        "steps_needed": {
+            "value": steps_needed(entry),
+            "default": DEFAULT_STEPS_NEEDED,
+            "limits": STEPS_NEEDED_LIMITS,
+        },
         # What the form of a new item has. Its place decides nothing but the root's.
         "kinds": {
             kind: {
@@ -248,3 +261,23 @@ async def restart(
         return
     await async_clear(hass, entry, msg["item"])
     connection.send_result(msg["id"], {"saved": True})
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required("type"): f"{DOMAIN}/settings",
+        probatio.Optional("entry"): str,
+        probatio.Required("steps_needed"): probatio.All(
+            int, probatio.Range(*STEPS_NEEDED_LIMITS)
+        ),
+    }
+)
+@websocket_api.require_admin
+@callback
+def settings(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """How the estimates work, apart from what describes the installation."""
+    if (entry := find_entry(hass, connection, msg)) is not None:
+        save_steps_needed(hass, entry, msg["steps_needed"])
+        connection.send_result(msg["id"], {"saved": True})

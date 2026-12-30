@@ -245,6 +245,32 @@ async def test_start_an_estimate_again(hass, entry, collected):
     assert entry.runtime_data["garage"].status == "collecting"
 
 
+async def test_fewer_steps_for_a_trial(hass, house, entry, page):
+    await house.wait(50)
+    await house.switch(8, "heater", "kettle", "garage")
+
+    def shown():
+        state = hass.states.get("sensor.home_kettle_resistance_status")
+        return state.state, state.attributes["steps_needed"]
+
+    before, options = steps(entry), dict(entry.options)
+    assert 5 <= before["kettle"] < 20 and shown() == ("collecting", 20)
+    for wrong in (4, 51, 7.5, "7"):
+        assert (await page.call("settings", steps_needed=wrong))["code"] == "invalid_format"
+    assert await page.call("settings", steps_needed=5) == {"saved": True}
+    assert (await page.load())["steps_needed"] == {"value": 5, "default": 20, "limits": [5, 50]}
+    # The steps so far count, and changing the installation keeps the setting
+    assert steps(entry) == before
+    assert shown() == ("ok", 5)
+    assert (await page.edit("kettle", name="Kettle plug"))["saved"]
+    assert entry.options["steps_needed"] == 5
+    assert "steps_needed" not in (await page.call("export", item=page.home.root.id, sensors=True))["text"]
+    # The usual number is not stored, so that it follows the default
+    assert await page.call("settings", steps_needed=20) == {"saved": True}
+    assert entry.options.keys() == options.keys()
+    assert steps(entry) == before and shown() == ("collecting", 20)
+
+
 async def test_removing_an_item_deletes_its_steps_and_entities(hass, entry, collected, hass_storage):
     key = f"{DOMAIN}.{entry.entry_id}"
     await hass.config_entries.async_reload(entry.entry_id)

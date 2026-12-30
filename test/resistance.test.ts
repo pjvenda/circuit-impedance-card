@@ -32,6 +32,12 @@ describe("estimated resistance", () => {
     expect(show("ok", "0.3342", { standard_error: 0.0001 }).value).toBe("0.334 Ω ± 0.001");
   });
 
+  it("points out a result from fewer steps than usual", () => {
+    const rows = (count: number) => show("ok", "0.3342", { collected_steps: count, used_steps: count, steps_needed: 5 }).rows;
+    expect(rows(6)[1]).toEqual(["Load steps", "6 used, 6 collected. Trial only: 20 are normally needed"]);
+    expect(rows(20)[1]).toEqual(["Load steps", "20 used, 20 collected"]);
+  });
+
   it("shows progress before there is a value", () => {
     const text = show("collecting", "unknown", { collected_steps: 12, last_step: null });
     expect(text.value).toBeUndefined();

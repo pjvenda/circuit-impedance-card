@@ -249,6 +249,7 @@ Every result is an estimate and does not replace inspection and testing.
   - `saved`
 - `circuit_impedance/export` gives the `text` of an `item` and everything connected through it, with `sensors: true` to include those.
 - `circuit_impedance/steps` lists the estimates that have load steps, and `circuit_impedance/restart` deletes those of one `item`. The supply is `null`.
+- `circuit_impedance/settings` saves `steps_needed`, the load steps before a resistance is shown. It is kept beside the installation in the entry's options, so exports leave it out.
 - Nothing is saved with any answer but `saved`.
 
 ## Step 4 specification: incomer only
@@ -303,7 +304,7 @@ Status, first match wins:
 | --- | --- |
 | `sensor_unavailable` | A voltage, current or `grid_status` reading is missing, or a voltage or current sensor has gone silent |
 | `grid_disconnected` | `grid_status` is off. The last resistance stays, and no steps are collected |
-| `collecting` | Fewer than 20 steps |
+| `collecting` | Fewer steps than needed: 20, or the number chosen on the page |
 | `wrong_direction` | Voltage rises when import rises. The sign is probably reversed. No resistance is shown |
 | `too_coarse` | Voltage changes are smaller than the meter can show, or lost in noise. No resistance is shown |
 | `inconsistent` | Small and large steps disagree. The resistance is shown, but should not be trusted |
@@ -510,6 +511,8 @@ The estimator already handles two voltages and a breaker meter, and has tests fo
 - **Timing:** `update_interval` on the item covers its own sensors, the voltage at the other end, and any meter used on the circuit. 5 to 60 s, default 30.
 - **Smallest load change:** `min_step` on the item. 2 to 20 A, default 2 instead of the supply's 4, because loads on circuits are smaller.
 - 20 steps are needed before a result is shown, and the latest 50 are used, as for the supply.
+- The 20 can be changed on the integration's page, from 5 to 50, for the whole installation (owner asked for fewer while testing, 2026-12-30). The default is the same in every build. With fewer than 15, small and large steps cannot be compared, so `inconsistent` is not noticed. The card marks a result from fewer than 20.
+- There is no minimum time. Only the timing around each step is fixed by the sensors: see `update_interval`. It is not relaxed for testing, because steps would then be measured before the sensors have settled.
 
 ### Entities
 

@@ -30,6 +30,8 @@ const STATUS_TEXT: Record<string, string> = {
   inconsistent: "Small and large loads disagree, so do not rely on this",
   ok: "OK",
 };
+/** The integration's default. Its users can choose fewer for a trial. */
+const USUAL_STEPS = 20;
 const HAS_VALUE = ["ok", "inconsistent", "grid_disconnected"];
 
 function ago(milliseconds: number): string {
@@ -49,11 +51,12 @@ export function resistanceText(info: ResistanceInfo, states: States, now: number
     standard_error: error } = status?.attributes ?? {};
   const rows: [string, string][] = [];
   if (status?.state === "collecting") {
-    rows.push(["Status", `Collecting: ${collected ?? 0} of ${needed ?? 20} load steps`]);
+    rows.push(["Status", `Collecting: ${collected ?? 0} of ${needed ?? USUAL_STEPS} load steps`]);
   } else {
     rows.push(["Status", STATUS_TEXT[status?.state ?? ""] ?? "No result at the moment"]);
     if (typeof collected === "number" && collected > 0) {
-      rows.push(["Load steps", `${used} used, ${collected} collected`]);
+      const few = collected < USUAL_STEPS ? `. Trial only: ${USUAL_STEPS} are normally needed` : "";
+      rows.push(["Load steps", `${used} used, ${collected} collected${few}`]);
     }
   }
   const time = Date.parse(String(last ?? ""));

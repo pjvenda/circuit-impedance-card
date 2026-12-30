@@ -36,7 +36,7 @@ from homeassistant.util.unit_conversion import (
     PowerConverter,
 )
 
-from .const import CONF_CURRENT, CONF_POWER, CONF_VOLTAGE, DOMAIN
+from .const import CONF_CURRENT, CONF_POWER, CONF_VOLTAGE, DEFAULT_STEPS_NEEDED, DOMAIN
 from .estimates import TURNED_OFF, Source, Wiring, estimates, grid_connected
 from .estimator import (
     BREAKER,
@@ -153,9 +153,10 @@ async def async_clear(hass: HomeAssistant, entry: ConfigEntry, item: str | None)
         await store(hass, entry.entry_id, item).async_remove()
 
 
-def settings_for(source: Source) -> Settings:
+def settings_for(source: Source, steps_needed: int = DEFAULT_STEPS_NEEDED) -> Settings:
     """Timing from the time the slowest sensor takes to show a change."""
     return Settings(
+        min_steps=steps_needed,
         min_step=source.min_step,
         guard=source.update_interval,
         window=max(30.0, source.update_interval + 10),
@@ -195,12 +196,17 @@ class Collector:
     """Follows one estimate: the supply, or the wiring to an item."""
 
     def __init__(
-        self, hass: HomeAssistant, entry_id: str, item: str | None, source: Source
+        self,
+        hass: HomeAssistant,
+        entry_id: str,
+        item: str | None,
+        source: Source,
+        steps_needed: int = DEFAULT_STEPS_NEEDED,
     ) -> None:
         self._hass = hass
         self.source = source
         self._store = store(hass, entry_id, item)
-        self._settings = settings_for(source)
+        self._settings = settings_for(source, steps_needed)
         self._inputs = _inputs(source)
         self.estimator = self._new_estimator()
         self._latest = 0.0

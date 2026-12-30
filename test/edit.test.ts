@@ -9,7 +9,7 @@ const item = (id: string, kind: string, parent: string | null): EditItem => ({
 });
 const connects = ["board", "circuit", "spur"];
 const data: Editable = {
-  entry: "e", title: "Home", version: "1", config: null, overview: null,
+  entry: "e", title: "Home", version: "1", steps_needed: { value: 20, default: 20, limits: [5, 50] }, config: null, overview: null,
   kinds: Object.fromEntries(
     Object.keys(KIND_NAMES).map((k) => [k, { connects: connects.includes(k), becomes: [k], fields: {} }]),
   ),

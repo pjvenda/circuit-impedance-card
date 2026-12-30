@@ -119,6 +119,16 @@ export class CircuitImpedanceTools extends LitElement {
     await this._loadSteps();
   }
 
+  private async _setStepsNeeded(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    this._error = undefined;
+    if (input.reportValidity() && input.value) {
+      await this._run<Answer>("settings", { steps_needed: input.valueAsNumber }, (reason) => (this._error = reason));
+    }
+    // What is saved, if this was not
+    input.value = String(this.data!.steps_needed!.value);
+  }
+
   // Import
 
   private async _next(more: Record<string, unknown> = {}): Promise<void> {
@@ -262,8 +272,31 @@ export class CircuitImpedanceTools extends LitElement {
             : nothing}
         </li>`)}
       </ul>
+      ${this._renderStepsNeeded()}
       ${this._error ? html`<p class="ask problem" role="alert">${this._error}</p>` : nothing}
     </details>`;
+  }
+
+  private _renderStepsNeeded() {
+    if (!this.data?.steps_needed) return nothing;
+    const { value, default: usual, limits } = this.data.steps_needed;
+    return html`
+      <div class="fields">
+        <label>Load steps needed for a result
+          <input type="number" required step="1" min=${limits[0]} max=${limits[1]} .value=${String(value)}
+            ?disabled=${this._isBusy} @change=${this._setStepsNeeded} />
+          <small>From ${limits[0]} to ${limits[1]}, normally ${usual}. Steps already collected are kept.</small>
+        </label>
+      </div>
+      ${
+        value < usual
+          ? html`<p class="ask">
+              Fewer than ${usual} is for trying it out. Results come sooner, but can be further out than the ± shows, and
+              some problems with a sensor are not noticed.
+            </p>`
+          : nothing
+      }
+    `;
   }
 
   private _renderImport(isFirst: boolean) {

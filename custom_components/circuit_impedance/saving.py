@@ -8,7 +8,7 @@ import json
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 
-from .const import CONF_INSTALLATION, DOMAIN
+from .const import CONF_INSTALLATION, CONF_STEPS_NEEDED, DEFAULT_STEPS_NEEDED, DOMAIN
 from .estimates import supply
 from .installation import Installation, InvalidInstallation, read, write
 
@@ -16,6 +16,19 @@ from .installation import Installation, InvalidInstallation, read, write
 def stored(entry: ConfigEntry) -> Installation | None:
     found = entry.options.get(CONF_INSTALLATION)
     return read(found) if found else None
+
+
+def steps_needed(entry: ConfigEntry) -> int:
+    """Load steps before a resistance is shown."""
+    return entry.options.get(CONF_STEPS_NEEDED, DEFAULT_STEPS_NEEDED)
+
+
+@callback
+def save_steps_needed(hass: HomeAssistant, entry: ConfigEntry, count: int) -> None:
+    options = {key: value for key, value in entry.options.items() if key != CONF_STEPS_NEEDED}
+    if count != DEFAULT_STEPS_NEEDED:
+        options[CONF_STEPS_NEEDED] = count
+    hass.config_entries.async_update_entry(entry, options=options)
 
 
 def version_of(entry: ConfigEntry) -> str:
