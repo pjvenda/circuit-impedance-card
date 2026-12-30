@@ -14,6 +14,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # With the tags, to compare with released versions
+      - run: python3 dev/version.py check
       - uses: actions/setup-node@v4
         with:
           node-version: lts/*

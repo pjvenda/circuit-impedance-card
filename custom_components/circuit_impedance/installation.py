@@ -11,14 +11,19 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from copy import deepcopy
 from dataclasses import dataclass, field, fields
 from datetime import date
 from difflib import get_close_matches
 from math import isfinite
 from typing import Any
 
+# The version of the format, apart from that of the integration. When to raise it
+# is in docs/schema.md, under "Format versions".
 FORMAT = 1
+# From each older format to the next one. Each changes the data it is given
+UPGRADES: dict[int, Callable[[dict[str, Any]], None]] = {}
 MAX_DEPTH = 20
 MAX_ITEMS = 1000
 
@@ -255,6 +260,9 @@ _FIELDS = (
     "connected",
 )
 _FLOWS = ("power", "current")
+_SENSOR_LISTS = (*_FLOWS, "voltage")
+_SENSOR_NUMBERS = ("voltage_offset", "update_interval", "min_step")
+_SENSORS = (*_SENSOR_LISTS, *_SENSOR_NUMBERS, "invert", "grid_status")
 
 
 def load_yaml(text: str) -> Any:
@@ -281,6 +289,28 @@ def load_yaml(text: str) -> Any:
         where = f"Line {mark.line + 1}: " if mark else ""
         reason = getattr(error, "problem", None) or "it could not be read"
         raise InvalidInstallation([f"{where}this is not valid YAML: {reason}"]) from None
+
+
+def up_to_date(data: dict[str, Any]) -> dict[str, Any]:
+    """The same description in the current format. Leaves the original as it was."""
+    # Without a number it is format 1 for good, so that a newer version of the
+    # software never gives an old file another meaning
+    version = data.get("format", 1)
+    if type(version) is not int or version < 1:
+        raise InvalidInstallation(["format must be a whole number, such as 1"])
+    if version > FORMAT:
+        raise InvalidInstallation(
+            [
+                f"This file uses format {version}, but only {FORMAT} is known. "
+                "Update the integration first"
+            ]
+        )
+    if version < FORMAT:
+        data = deepcopy(data)
+        for older in range(version, FORMAT):
+            UPGRADES[older](data)
+        data["format"] = FORMAT
+    return data
 
 
 def read(data: Any, fixes: list[str] | None = None) -> Installation:
@@ -311,13 +341,7 @@ class _Reader:
             data = {"board": "Consumer unit", "connected": data}
         if not isinstance(data, dict):
             raise InvalidInstallation(["Start with a board, islanding_switch or junction"])
-        version = data.get("format", FORMAT)
-        if type(version) is not int or version < 1:
-            raise InvalidInstallation(["format must be a whole number, such as 1"])
-        if version > FORMAT:
-            raise InvalidInstallation(
-                [f"This file uses format {version}, but only {FORMAT} is known. Update first"]
-            )
+        data = up_to_date(data)
         whole = {
             key: self._number(data[key], key) for key in _TOP[1:] if data.get(key) is not None
         }
@@ -620,9 +644,7 @@ class _Reader:
         if not isinstance(value, dict):
             self.problems.append(f"{label} must have a name and entity on each line")
             return None
-        lists = ("power", "current", "voltage")
-        numbers = ("voltage_offset", "update_interval", "min_step")
-        parts = self._parts(value, label, (*lists, *numbers, "invert", "grid_status"))
+        parts = self._parts(value, label, _SENSORS)
         read: dict[str, Any] = {}
         for key, part in parts.items():
             if key == "invert":
@@ -631,14 +653,14 @@ class _Reader:
                 if isinstance(part, bool) or not isinstance(part, (int, float)) or not isfinite(part):
                     self.problems.append(f"{label}.voltage_offset must be a number of volts")
                 read[key] = part
-            elif key in numbers:
+            elif key in _SENSOR_NUMBERS:
                 number = self._number(part, f"{label}.{key}")
                 low, high = SENSOR_LIMITS[key]
                 if number is not None and not low <= number <= high:
                     self.problems.append(f"{label}.{key} must be from {low} to {high}")
                 read[key] = number
             else:
-                entities = part if isinstance(part, list) and key in lists else [part]
+                entities = part if isinstance(part, list) and key in _SENSOR_LISTS else [part]
                 if not entities or not all(isinstance(e, str) and _ENTITY.fullmatch(e) for e in entities):
                     self.problems.append(f"{label}.{key} must be an entity, such as sensor.kitchen_{key}")
                 read[key] = part

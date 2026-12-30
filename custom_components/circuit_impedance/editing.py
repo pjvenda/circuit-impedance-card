@@ -10,7 +10,7 @@ from copy import deepcopy
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from .installation import FORMAT, KINDS, Installation, InvalidInstallation, Item, check, read, write
+from .installation import KINDS, Installation, InvalidInstallation, Item, check, read, up_to_date, write
 
 _TOP = ("format", "voltage", "temperature_factor")
 
@@ -82,7 +82,10 @@ def insert(
 ) -> Installation:
     """Connects part of an installation, in the nested form, to an item."""
     whole = write(current, sensors=True)
-    parts = deepcopy(data if isinstance(data, list) else [data])
+    parts = [
+        up_to_date(part) if isinstance(part, dict) else part
+        for part in deepcopy(data if isinstance(data, list) else [data])
+    ]
     used = {item.id for item in current.items}
     seen: set[int] = set()
 
@@ -100,9 +103,6 @@ def insert(
     for part in parts:
         without_used_ids(part)
         if isinstance(part, dict):
-            version = part.get("format", FORMAT)
-            if type(version) is not int or not 1 <= version <= FORMAT:
-                raise InvalidInstallation([f"This file uses format {version}, but only {FORMAT} is known"])
             for key in _TOP:
                 part.pop(key, None)
 

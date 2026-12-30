@@ -1,6 +1,6 @@
 {
   "name": "circuit-impedance-card",
-  "version": "0.1.0",
+  "version": "0.1.0-beta.1",
   "description": "Home Assistant card that maps earth fault loop impedance across a tree of electrical circuits",
   "license": "MIT",
   "private": true,

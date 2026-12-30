@@ -54,8 +54,10 @@ This repo is public. `README.md` documents the options and calculations; keep it
 - `custom_components/circuit_impedance/forms.py`: which fields an item has, and between an item and its form. No Home Assistant imports. The diagram shows them, so add a field there and in `src/edit.ts`. Tests compare them.
 - `custom_components/circuit_impedance/editor.py`: the commands behind the diagram. `files.py` has those for import and export. `panel.py` gives browsers the card on every dashboard, and registers the page that the Configure button opens. Neither may ever stop the integration from starting. `saving.py` reads and saves an installation.
 - `custom_components/circuit_impedance/options_flow.py`: only says what to do when the page cannot open. Sensors are entered on the page, never when the integration is added (owner, 2026-12-28). `migration.py` moves those of older entries.
+- `test/formats/`: one example of each version of the installation format. Never change one that has been released. For any change to the format, follow [Format versions](docs/schema.md#format-versions).
 - `test/installations/`: made-up examples of different homes, with the results every reader must give. Never add a real one. After changing one, or `card.py` or `inference.py`, run `python3 dev/card_examples.py` to update `card.json`, which keeps the card and the integration in agreement.
 - `dev/package.py`: packs the integration with the built card inside, as HACS installs it. `npm run package` builds first.
+- `dev/version.py`: sets the version everywhere, and checks that none is used for two different things. CI runs the check.
 - `dev/trial.py`: runs the estimator on exported history. Never put exports in the repo.
 - Lit with TypeScript, bundled by Vite. Reactive properties use `static properties` with `declare`, not decorators.
 - Invalid config throws from `setConfig`, so Home Assistant shows the message in an error card.
@@ -115,7 +117,7 @@ Monitoring resistance over time and alerting when it drifts is a core purpose, b
 
 ## Status
 
-v0.1.0, not yet released. The Impedance, Load and Voltage views and the Board card are built, with sources and live sensors. The integration describes the installation, which the card shows. It also estimates the resistance of the supply and of the wiring to appliances, sub-boards and chosen plugs, which the card shows in its details panel. Circuits can be edited on a diagram. Releases contain the card inside the integration.
+0.1.0-beta.1, not yet released. The Impedance, Load and Voltage views and the Board card are built, with sources and live sensors. The integration describes the installation, which the card shows. It also estimates the resistance of the supply and of the wiring to appliances, sub-boards and chosen plugs, which the card shows in its details panel. Circuits can be edited on a diagram. Releases contain the card inside the integration.
 
 ## Next
 
@@ -124,7 +126,8 @@ See [Where things stand](docs/strategy.md#where-things-stand), then "Order of wo
 ## Publishing
 
 - The HACS type is Integration. The release has the built card inside it, as a zip (`hacs.json`), and the default branch is hidden in HACS because it has no built card.
-- The version is in both `package.json` and `manifest.json`. A test and the release workflow check that they agree.
+- Different code never has the same version (owner, 2026-12-30). Set it with `dev/version.py`, never by hand. The scheme and steps are under Releasing in `README.md`. After a release, the first change also sets the next version.
+- The first releases are betas for the owner's own testing, not for the public or the HACS list (owner, 2026-12-30).
 - Brand images are in the integration's `brand/`: `icon.png` (256 px) and `icon@2x.png` (512 px), drawn from `docs/brand/icon.svg`. Accepted by the owner for now (2026-12-29). After changing the SVG, export both again with a transparent background.
 - HACS needs a public repo with a description, topics and a published GitHub release. The `hacs` CI job is switched off with `if: false` until then (owner decision, 2026-12-26).
 - Publishing a release triggers `.github/workflows/release.yml`, which attaches the zip and the built JS. `dist/` output is not committed.

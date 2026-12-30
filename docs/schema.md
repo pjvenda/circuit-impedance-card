@@ -128,7 +128,7 @@ These go beside the root item and describe the whole installation:
 
 | Field | Default | Meaning |
 | --- | --- | --- |
-| `format` | `1` | Version of this format. Always written by exports |
+| `format` | `1` | Version of this format, always written by exports. See [Format versions](#format-versions) |
 | `voltage` | `230` | Nominal voltage to earth |
 | `temperature_factor` | `1.2` | Conductor resistance multiplier from 20 °C to operating temperature |
 
@@ -290,6 +290,23 @@ If a file has sensor references, the import has a step to match them to the sens
 - One that is not matched is left out, and the item is imported without it. The review lists these.
 - Items without sensors in the file keep the ones they have here.
 - A `voltage_offset` corrects one particular sensor, so it is dropped if a different one is chosen. `invert` is kept and pointed out, because another meter may have the opposite sign.
+
+## Format versions
+
+`format` is the version of this format. It is a whole number, apart from the version of the integration, and goes up only when the format changes. It is `1` now.
+
+- **Exports** always start with it. The installation stored in Home Assistant has it too.
+- **An older format** is converted step by step to the current one when it is read, whether it is a file, part of an installation or what is stored. Exports and saves always use the current one.
+- **A newer format** is refused, with a message to update the integration first.
+- **Without a number,** as in most files written by hand, it is read as format 1. That stays so when there are newer formats, so a file never changes its meaning. A file that uses a newer format has to say so.
+
+Raise the number for any change after which an older version would refuse a new file or misread it. That includes a new field, kind or permitted value, because unknown ones are refused. Changes between two releases can share one new number. To raise it:
+
+1. Raise `FORMAT` in `installation.py`, and add the step from the previous format to `UPGRADES`.
+2. Add `test/formats/<number>.yaml`, an example with every field. Leave the older examples as they are. `dev/version.py check`, which CI runs, refuses changes to one that is in a release.
+3. Describe the change here.
+
+Two other stored things have versions of their own, which Home Assistant keeps: the config entry (`VERSION` in `config_flow.py`, now 2) and the collected load steps (`store` in `collector.py`, now 1). Exports contain neither.
 
 ## Checks
 

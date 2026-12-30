@@ -8,13 +8,15 @@ A Home Assistant dashboard card that maps earth fault loop impedance (Zs) across
 
 The cards come inside the [Circuit Impedance integration](#circuit-impedance-integration-early-version), which needs Home Assistant 2026.10 or later.
 
-There is no release yet, so HACS cannot install it. Once there is one:
+There is no release yet, so HACS cannot install it. The first ones will be pre-releases for testing, such as `0.1.0-beta.1`. Once there is a release:
 
 1. Add this repository to HACS as a custom repository with the type **Integration**, install **Circuit Impedance**, then restart Home Assistant.
 2. Go to **Settings > Devices & services > Add integration** and choose **Circuit Impedance**. Only a name is needed.
 3. Reload the browser page. Both cards are now in the list when you add a card to a dashboard.
 
 Until then, run `npm run package` and unpack `dist/circuit_impedance.zip` into `custom_components/circuit_impedance` in your Home Assistant configuration, then continue from the restart.
+
+Before updating, export your installation with its sensors, and make a Home Assistant backup. An older version may be unable to read an installation that a newer one has saved.
 
 If you added `circuit-impedance-card.js` under **Settings > Dashboards > Resources** before, remove it there. Otherwise an old copy could be used instead.
 
@@ -263,7 +265,7 @@ The **Configure** button of the integration opens one page with everything about
 - **The diagram,** to add, change, move and remove circuits. It is also below the options of either card when you edit it on a dashboard.
 - **Overview:** every item in words, with calculated Zs (L-E) and what does not usually go together.
 - **Resistance estimates:** what each one uses, or why there is none. **Start again** deletes the load steps of one estimate.
-- **Import** and **Export** the installation, or part of it, as text. An import shows what it changes before you save it.
+- **Import** and **Export** the installation, or part of it, as text. An import shows what it changes before you save it. Exports say which version of the format they use, so that later versions can still read them: see [Format versions](docs/schema.md#format-versions).
 
 If the page cannot open, the button says why and what to do. What you entered is kept.
 
@@ -322,6 +324,20 @@ The resistance estimator can also be tried on history exported from Home Assista
 
 ## Releasing
 
-Set the same version in `package.json` and `custom_components/circuit_impedance/manifest.json`, then publish a GitHub release with that version as its tag, such as `v0.1.0`. The workflow stops if they differ. It attaches `circuit_impedance.zip`, which HACS installs, and `circuit-impedance-card.js` for use without the integration.
+The card and the integration share one version. Different code never has the same one.
 
-`npm run package` makes the same zip in `dist/`. While `npm run dev` is running, use `python3 dev/package.py` instead, which packs its latest build.
+| Version | Use |
+| --- | --- |
+| `0.1.0-beta.1`, `0.1.0-beta.2` | For testing, published as a GitHub pre-release |
+| `0.1.0` | For everybody |
+| `0.1.1` | Only fixes |
+| `0.2.0` | New functions, or a change to the installation format |
+| `0.1.0-beta.1+g1a2b3c4` | A test build that is not a release, with its commit. `.changed` at the end means it has changes that are not committed |
+
+1. Publish a GitHub release with the current version as its tag, such as `v0.1.0-beta.1`. Tick **Set as a pre-release** for a version with a hyphen. The workflow stops if the version, the tag or the tick do not agree. It attaches `circuit_impedance.zip`, which HACS installs, and `circuit-impedance-card.js` for use without the integration.
+2. With the first change after it, set the next version: `python3 dev/version.py 0.1.0-beta.2`. This sets it in `package.json`, `package-lock.json` and `manifest.json`. Until then, CI fails if the code differs from the release with the same version.
+3. Never move a tag or replace a release. Publish the next version instead.
+
+The installation format has [its own version](docs/schema.md#format-versions).
+
+`npm run package` makes a test build in `dist/`. While `npm run dev` is running, use `python3 dev/package.py` instead, which packs its latest build.
