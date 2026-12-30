@@ -8,7 +8,7 @@ A Home Assistant dashboard card that maps earth fault loop impedance (Zs) across
 
 The cards come inside the [Circuit Impedance integration](#circuit-impedance-integration-early-version), which needs Home Assistant 2026.10 or later.
 
-There is no release yet, so HACS cannot install it. The first ones will be pre-releases for testing, such as `0.1.0-beta.1`. Once there is a release:
+There is no release yet, so HACS cannot install it. The first ones will be pre-releases for testing, such as `0.0.1-fa45a0c`. Once there is a release:
 
 1. Add this repository to HACS as a custom repository with the type **Integration**, install **Circuit Impedance**, then restart Home Assistant.
 2. Go to **Settings > Devices & services > Add integration** and choose **Circuit Impedance**. Only a name is needed.
@@ -324,20 +324,23 @@ The resistance estimator can also be tried on history exported from Home Assista
 
 ## Releasing
 
-The card and the integration share one version. Different code never has the same one.
+The card and the integration share one number, such as `0.1.0`. Every build adds its commit, so different code never has the same full version. A release is a simpler name for one of those builds.
 
 | Version | Use |
 | --- | --- |
-| `0.1.0-beta.1`, `0.1.0-beta.2` | For testing, published as a GitHub pre-release |
-| `0.1.0` | For everybody |
-| `0.1.1` | Only fixes |
-| `0.2.0` | New functions, or a change to the installation format |
-| `0.1.0-beta.1+g1a2b3c4` | A test build that is not a release, with its commit. `.changed` at the end means it has changes that are not committed |
+| `0.0.1-fa45a0c`, `0.0.9-4ab10c2`, `0.1.0-0ab32c1` | Builds for testing |
+| `0.1.0` | A release: the same code as `0.1.0-0ab32c1` |
+| `0.1.0-0ab32c1.changed-5d2e8f1` | A build with changes that are not committed, named after its content. Cannot be published |
 
-1. Publish a GitHub release with the current version as its tag, such as `v0.1.0-beta.1`. Tick **Set as a pre-release** for a version with a hyphen. The workflow stops if the version, the tag or the tick do not agree. It attaches `circuit_impedance.zip`, which HACS installs, and `circuit-impedance-card.js` for use without the integration.
-2. With the first change after it, set the next version: `python3 dev/version.py 0.1.0-beta.2`. This sets it in `package.json`, `package-lock.json` and `manifest.json`. Until then, CI fails if the code differs from the release with the same version.
-3. Never move a tag or replace a release. Publish the next version instead.
+Raise the last part of the number for fixes and test builds, and the middle one for new functions or a change to the installation format. The hash does not say which build is newer, so only the number does.
+
+1. `python3 dev/version.py` shows the full version. To publish a build for testing, use it as the tag of a GitHub release, such as `v0.0.1-fa45a0c`, and tick **Set as a pre-release**.
+2. To release a build to everybody, publish another GitHub release on the same commit with the number alone as its tag, such as `v0.1.0`.
+3. With the first change after publishing either, set the next number: `python3 dev/version.py 0.0.2`. This sets it in `package.json`, `package-lock.json` and `manifest.json`. Until then, CI fails, because the code differs from what was published with that number.
+4. Never move a tag or replace a release. Publish the next number instead.
+
+The workflow stops if the tag, the code or the tick do not agree. It attaches `circuit_impedance.zip`, which HACS installs, and `circuit-impedance-card.js` for use without the integration. The full version of a release is still in its diagnostics, as `build`.
 
 The installation format has [its own version](docs/schema.md#format-versions).
 
-`npm run package` makes a test build in `dist/`. While `npm run dev` is running, use `python3 dev/package.py` instead, which packs its latest build.
+`npm run package` makes a build for testing in `dist/`. While `npm run dev` is running, use `python3 dev/package.py` instead, which packs its latest build.

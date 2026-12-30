@@ -229,13 +229,22 @@ The method, accuracy, estimator and architecture are in [Impedance sensors](sens
 - How far to trust it: number of accepted readings, and why others were rejected.
 - An alert only for a sustained rise beyond what temperature explains, sent through an ordinary Home Assistant automation.
 
-Open: baseline period, alert thresholds, minimum load, and whether the trend appears in the details panel or as a fourth view.
+**Learning period** (owner, 2026-12-30), not built yet: how long readings are collected before a baseline can be set and drift judged. It is configurable, so that it can be about 2 days while testing. Releases use 4 weeks, or whatever the real spread shows to be suitable.
+
+Proposed, to be confirmed when it is built:
+
+- 4 weeks is the default in every build. A release is the same code as the build it is named after, so the period must not depend on the kind of build.
+- The shorter period is chosen for one installation, on the integration's page. A test checks the default, so a period for testing cannot end up in a release.
+- Wherever the baseline or drift is shown, a shortened period is pointed out, because the setting stays after updating to a release.
+- The 20 load steps needed for an estimate are separate, and still apply.
+
+Open: alert thresholds, minimum load, and whether the trend appears in the details panel or as a fourth view.
 
 ## Where things stand
 
 As of 2026-12-30. Update this when it changes.
 
-- **Versions** (owner, 2026-12-30): different code never has the same version, and the first releases are betas for the owner's testing. See [Releasing](../README.md#releasing). The installation format has [its own version](schema.md#format-versions), and older ones are converted. The next release is 0.1.0-beta.1.
+- **Versions** (owner, 2026-12-30): every build has its commit in its version, such as `0.1.0-0ab32c1`, and a release is its alias, `0.1.0`. The first ones, from 0.0.1, are for the owner's testing. See [Releasing](../README.md#releasing). The installation format has [its own version](schema.md#format-versions), and older ones are converted.
 - **Last built** (2026-12-29): the [Board card](#board-card), and [editing on the diagram](#setting-up-circuits). The editor was checked in a separate Home Assistant 2026.12: adding, changing, moving and removing items, a change made in two windows at once, the card's settings, the page, a dark theme and a phone width.
 - **One page for setup** (owner, 2026-12-29): the [page](#setting-up-circuits) replaced the setup dialogs. Checked in a separate Home Assistant 2026.12 with two installations: importing with mistakes, matching sensors, the review, export, a change made in two windows at once, starting an estimate again, and the page's address being taken.
 - **Packaging** (owner, 2026-12-29): the card is inside the integration, which loads it on every dashboard. Checked by unpacking the release zip into a clean Home Assistant 2026.12 without a card resource.
@@ -244,7 +253,7 @@ As of 2026-12-30. Update this when it changes.
 - **Simulator:** it now has a gateway between the supplies and the consumer unit. A separate Home Assistant with 5 load steps each gave 0.107 Ω for the supply (0.10 Ω true), 0.0054 Ω for the cable to the consumer unit (0.0052 Ω) and 0.267 Ω for the kettle plug (0.267 Ω).
 - **Guess marks** (owner, 2026-12-28): built. The "?" on a circle belongs to impedance, so only the Impedance view shows it. In the Load and Voltage views, the details panel names the items whose guessed cable a cable loss, voltage or drop rests on.
 - **Proposed next, for the owner to choose:** [general circuits](sensors.md#stage-2-general-circuits), or a first release. The icon for HACS is accepted for now (owner, 2026-12-29).
-- **Needs time, not work:** alert limits depend on at least 4 weeks of readings from real meters. The integration has not been installed on the owner's own system yet.
+- **Needs time, not work:** the alert limits for releases depend on at least 4 weeks of readings from real meters. The feature can be built and tried before that, with a shorter [learning period](#resistance-monitoring-and-alerts). The integration has not been installed on the owner's own system yet.
 - An older version of the integration may be unable to read an installation once a newer one has saved it. Export it before updating.
 
 ## Order of work

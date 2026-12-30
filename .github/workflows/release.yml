@@ -18,7 +18,7 @@ jobs:
       # HACS offers anything else to everybody
       - if: contains(github.event.release.tag_name, '-') && !github.event.release.prerelease
         run: |
-          echo "A version for testing must be published as a pre-release"
+          echo "A version with a commit is for testing, so it must be published as a pre-release"
           exit 1
       - uses: actions/setup-node@v4
         with:

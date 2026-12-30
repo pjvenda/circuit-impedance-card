@@ -1,8 +1,11 @@
 """The version of the card and the integration, and checks that none is used twice.
 
-Usage: python3 dev/version.py          shows it
-       python3 dev/version.py 0.2.0    sets it everywhere
-       python3 dev/version.py check    compares the files with the released versions
+The files have a number, such as 0.1.0. Every build adds its commit to it, such as
+0.1.0-0ab32c1. A release is another name for one build: its number alone.
+
+Usage: python3 dev/version.py          shows the full version of these files
+       python3 dev/version.py 0.2.0    sets the number everywhere
+       python3 dev/version.py check    compares the files with the published versions
 
 The rules are in README.md, under "Releasing".
 """
@@ -11,6 +14,7 @@ import json
 import re
 import subprocess
 import sys
+from hashlib import sha256
 from pathlib import Path
 
 ROOT = Path(__file__).parents[1]
@@ -19,19 +23,18 @@ FILES = ("package.json", "package-lock.json", "custom_components/circuit_impedan
 SHIPPED = ("custom_components", "src", "package-lock.json", "vite.config.mjs")
 # An example of each version of the installation format
 FORMATS = "test/formats"
-_VERSION = re.compile(r"(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta|rc)\.(\d+))?")
+_NUMBER = re.compile(r"(\d+)\.(\d+)\.(\d+)")
+_TAG = re.compile(r"v(\d+\.\d+\.\d+)(?:-[0-9a-f]{7,40})?")
 
 
-def order(version: str) -> tuple:
-    """Sorts versions. Those for testing come before the release they lead to."""
-    if not (match := _VERSION.fullmatch(version)):
-        raise SystemExit(f"{version} is not a version such as 0.2.0 or 0.2.0-beta.1")
-    *numbers, stage, count = match.groups()
-    return (*map(int, numbers), stage or "stable", int(count or 0))
+def order(number: str) -> tuple[int, ...]:
+    if not (match := _NUMBER.fullmatch(number)):
+        raise SystemExit(f"{number} is not a number such as 0.2.0")
+    return tuple(map(int, match.groups()))
 
 
 def current(root: Path = ROOT) -> str:
-    """The one version of both parts."""
+    """The one number of both parts, without the commit."""
     found = {}
     for name in FILES:
         data = json.loads((root / name).read_text())
@@ -63,18 +66,19 @@ def git(*args: str, root: Path = ROOT) -> str:
 
 def problems(root: Path = ROOT) -> list[str]:
     """Why these files cannot have this version."""
-    version, found = current(root), []
-    order(version)
-    tags = [tag for tag in git("tag", "--list", "v*", root=root).split() if _VERSION.fullmatch(tag[1:])]
-    if f"v{version}" in tags:
-        changed = git("diff", "--name-only", f"v{version}", "--", *SHIPPED, root=root)
+    number, found = current(root), []
+    order(number)
+    tags = {tag: m[1] for tag in git("tag", "--list", "v*", root=root).split() if (m := _TAG.fullmatch(tag))}
+    if tags and order(number) < order(newest := max(tags.values(), key=order)):
+        found.append(f"{number} is older than {newest}, which is already published")
+    # A build and the release named after it have the same number and the same code
+    for tag in (tag for tag, used in tags.items() if used == number):
+        changed = git("diff", "--name-only", tag, "--", *SHIPPED, root=root)
         if changed:
             found.append(
-                f"{version} is already released, but these files changed since. "
-                f"Set the next version with dev/version.py: {', '.join(changed.split())}"
+                f"{number} is already published as {tag}, but these files changed since. "
+                f"Set the next number with dev/version.py: {', '.join(changed.split())}"
             )
-    elif tags and order(version) < order(newest := max((t[1:] for t in tags), key=order)):
-        found.append(f"{version} is older than {newest}, which is already released")
     for tag in tags:
         changed = git("diff", "--name-only", "--diff-filter=a", tag, "--", FORMATS, root=root)
         for name in changed.split():
@@ -86,26 +90,42 @@ def problems(root: Path = ROOT) -> list[str]:
 
 
 def build(root: Path = ROOT) -> str:
-    """The version for a package made outside a release, which names its commit."""
-    version = current(root)
-    try:
-        commit = git("rev-parse", "--short=7", "HEAD", root=root)
-        changed = git("status", "--porcelain", "--", *SHIPPED, root=root)
-    except (OSError, subprocess.CalledProcessError):
-        return f"{version}+local"
-    return f"{version}+g{commit}" + (".changed" if changed else "")
+    """The full version, which no other code has."""
+    commit, length = git("rev-parse", "HEAD", root=root), 7
+    # Home Assistant would read digits alone as a number
+    while commit[:length].isdigit():
+        length += 1
+    full = f"{current(root)}-{commit[:length]}"
+    if not git("status", "--porcelain", "--", *SHIPPED, root=root):
+        return full
+    # Not in any commit, so named after the content
+    content = sha256()
+    for name in git("ls-files", "-co", "--exclude-standard", "--", *SHIPPED, root=root).splitlines():
+        path = root / name
+        content.update(f"{name}\0".encode() + (path.read_bytes() if path.is_file() else b"") + b"\0")
+    return f"{full}.changed-{content.hexdigest()[:7]}"
+
+
+def release(tag: str, root: Path = ROOT) -> str:
+    """The version to publish under a tag: the full one, or its number alone."""
+    wanted, full = tag.removeprefix("v"), build(root)
+    if ".changed-" in full:
+        raise SystemExit(f"Commit the changes first. This is {full}")
+    if wanted not in (full, current(root)):
+        raise SystemExit(f"The tag is {tag}, but this is {full}")
+    return wanted
 
 
 if __name__ == "__main__":
     match sys.argv[1:]:
         case []:
-            print(current())
+            print(build())
         case ["check"]:
             if found := problems():
                 raise SystemExit("\n".join(found))
-            print(f"{current()} can be used")
+            print(f"{build()} can be used")
         case [new]:
             change(new)
-            print(f"The version is now {new}")
+            print(f"The number is now {new}")
         case _:
             raise SystemExit(__doc__)

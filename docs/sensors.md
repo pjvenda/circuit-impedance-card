@@ -227,7 +227,7 @@ The command is `circuit_impedance/subscribe`, with an optional `entry`. It is in
 2. Pair voltage and current from just before and just after. If either voltage reading is missing or dead, discard the step and report the resistance as unknown, not the last value. Reject the pair if the readings are stale or not aligned.
 3. Reject negative or implausible results. Count rejected steps by reason: "no steps large enough" and "readings not aligned" need different fixes.
 4. Record the current level and time of each accepted step, so results can be compared at similar load and temperature. Report the median of recent accepted steps, and unknown until there are enough.
-5. Set the baseline only when the user confirms it. Allow a reset after electrical work.
+5. Set the baseline only when the user confirms it, after the [learning period](strategy.md#resistance-monitoring-and-alerts). Allow a reset after electrical work.
 6. Alert only on a sustained rise beyond the temperature allowance.
 
 Keep it in a module with no Home Assistant imports and test it on synthetic data: noise, coarse resolution, delayed samples, a neighbour's step, a load elsewhere on the circuit, two loads switching together, a battery that responds part way through a step, export, and a slow rise.
