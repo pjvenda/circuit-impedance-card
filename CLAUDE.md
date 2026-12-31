@@ -118,7 +118,7 @@ Monitoring resistance over time and alerting when it drifts is a core purpose, b
 
 ## Status
 
-0.0.1, not yet released. The Impedance, Load and Voltage views and the Board card are built, with sources and live sensors. The integration describes the installation, which the card shows. It also estimates the resistance of the supply and of the wiring to appliances, sub-boards and chosen plugs, which the card shows in its details panel. Circuits can be edited on a diagram. Releases contain the card inside the integration.
+0.0.1 is published as a pre-release for testing (2026-12-30). There is no full release yet. The Impedance, Load and Voltage views and the Board card are built, with sources and live sensors. The integration describes the installation, which the card shows. It also estimates the resistance of the supply and of the wiring to appliances, sub-boards and chosen plugs, which the card shows in its details panel. Circuits can be edited on a diagram. Releases contain the card inside the integration.
 
 ## Next
 
@@ -132,4 +132,5 @@ See [Where things stand](docs/strategy.md#where-things-stand), then "Order of wo
 - Brand images are in the integration's `brand/`: `icon.png` (256 px) and `icon@2x.png` (512 px), drawn from `docs/brand/icon.svg`. Accepted by the owner for now (2026-12-29). After changing the SVG, export both again with a transparent background.
 - HACS needs a public repo with a description, topics and a published GitHub release. The `hacs` CI job is switched off with `if: false` until then (owner decision, 2026-12-26).
 - Publishing a release triggers `.github/workflows/release.yml`, which attaches the zip and the built JS. `dist/` output is not committed.
+- While there are only pre-releases, HACS offers the latest commit on `main` by default, in spite of `hide_default_branch`. That has no built card. The owner installed 0.0.1 by choosing it under other versions (2026-12-31).
 - Test the release as a HACS custom repository before submitting it to `hacs/default`.

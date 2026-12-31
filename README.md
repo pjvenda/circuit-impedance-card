@@ -8,13 +8,13 @@ A Home Assistant dashboard card that maps earth fault loop impedance (Zs) across
 
 The cards come inside the [Circuit Impedance integration](#circuit-impedance-integration-early-version), which needs Home Assistant 2026.10 or later.
 
-There is no release yet, so HACS cannot install it. The first ones will be pre-releases for testing, such as `0.0.1-fa45a0c`. Once there is a release:
+There are only pre-releases so far, such as `0.0.1`. They are incomplete and for testing, not for general use.
 
-1. Add this repository to HACS as a custom repository with the type **Integration**, install **Circuit Impedance**, then restart Home Assistant.
+1. Add this repository to HACS as a custom repository with the type **Integration** and open **Circuit Impedance**. While there are only pre-releases, HACS offers a commit such as `e788804` by default. Do not install that, because it has no built card. Choose the option for another version in the **⋮** menu at the top right, then the newest number, such as `v0.0.1`. Restart Home Assistant afterwards.
 2. Go to **Settings > Devices & services > Add integration** and choose **Circuit Impedance**. Only a name is needed.
 3. Reload the browser page. Both cards are now in the list when you add a card to a dashboard.
 
-Until then, run `npm run package` and unpack `dist/circuit_impedance.zip` into `custom_components/circuit_impedance` in your Home Assistant configuration, then continue from the restart.
+To install without HACS, download `circuit_impedance.zip` from the release, or make it with `npm run package`. Unpack it into `custom_components/circuit_impedance` in your Home Assistant configuration, then continue from the restart.
 
 Before updating, export your installation with its sensors, and make a Home Assistant backup. An older version may be unable to read an installation that a newer one has saved.
 
