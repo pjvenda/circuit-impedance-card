@@ -7,8 +7,11 @@ on:
 permissions:
   contents: write
 
+# GitHub runs this only if it is on main too, so keep both copies the same
 jobs:
   attach:
+    # The placeholder on main has nothing to build
+    if: github.event.release.tag_name != 'v0.0.0'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

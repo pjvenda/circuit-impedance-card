@@ -1,7 +1,4 @@
 {
   "name": "Circuit Impedance",
-  "filename": "circuit_impedance.zip",
-  "zip_release": true,
-  "hide_default_branch": true,
   "homeassistant": "2026.10.0"
 }

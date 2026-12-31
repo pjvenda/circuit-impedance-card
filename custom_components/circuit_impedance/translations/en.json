@@ -1,55 +1,8 @@
 {
-  "title": "Circuit Impedance",
   "config": {
-    "step": {
-      "user": {
-        "title": "Your installation",
-        "description": "Describes your boards, circuits and supplies for the card, and estimates the line-neutral resistance of your supply and wiring where there are sensors for it. Only a name is needed now. Next, press the Configure button (the cogwheel) on the integration to describe the installation and choose its sensors.\n\nThis does not replace inspection and testing. Single-phase supplies only.",
-        "data": {
-          "name": "Name"
-        }
-      }
-    },
-    "create_entry": {
-      "default": "Now press the Configure button (the cogwheel) on the integration to describe the installation."
-    }
-  },
-  "entity": {
-    "sensor": {
-      "loop_resistance": {
-        "name": "Line-neutral resistance"
-      },
-      "resistance_status": {
-        "name": "Resistance status",
-        "state": {
-          "sensor_unavailable": "Sensor unavailable",
-          "grid_disconnected": "Grid disconnected",
-          "collecting": "Collecting",
-          "wrong_direction": "Wrong direction",
-          "too_coarse": "Voltage changes too small",
-          "inconsistent": "Inconsistent",
-          "ok": "OK"
-        }
-      },
-      "accepted_steps": {
-        "name": "Accepted steps",
-        "unit_of_measurement": "steps"
-      },
-      "last_accepted_step": {
-        "name": "Last accepted step"
-      }
-    }
-  },
-  "options": {
-    "step": {
-      "init": {
-        "title": "Your installation"
-      }
-    },
+    "step": {},
     "abort": {
-      "open_page": "Your installation is described [on its own page]({page}).",
-      "no_card": "The page for describing your installation is missing from this copy of the integration. Install a release, for example through HACS, then restart Home Assistant. What you entered is kept.",
-      "no_page": "The page for describing your installation could not be opened at {path}. The Home Assistant log says why. The usual reason is a dashboard with the same address: give that dashboard another address, then restart Home Assistant. Until then, you can edit a Circuit Impedance card on a dashboard to change your circuits. What you entered is kept."
+      "placeholder": "This version is an empty placeholder. In the Marketplace, open Circuit Impedance and its menu, select Include pre-releases, then Install another version."
     }
   }
 }
