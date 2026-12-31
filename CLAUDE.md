@@ -1,8 +1,8 @@
 # circuit-impedance-card
 
-Home Assistant dashboard card with a companion integration, to be published through HACS. The card maps earth fault loop impedance (Zs) across a tree of household circuits. The intended look combines a Zigbee network map (nodes and links) with power-flow-card-plus (round nodes, animated links).
+Home Assistant dashboard card with a companion integration, to be published through the Home Assistant Marketplace, which was HACS before 2026.11. The card maps earth fault loop impedance (Zs) across a tree of household circuits. The intended look combines a Zigbee network map (nodes and links) with power-flow-card-plus (round nodes, animated links).
 
-This repo is public. `README.md` documents the options and calculations; keep it in step with the code.
+This repo is public. `README.md` is a short introduction (owner, 2026-12-31): keep details out of it. `docs/card.md` documents the options and calculations, `docs/integration.md` the integration, and `docs/development.md` development and releasing. Keep them in step with the code.
 
 ## Environment
 
@@ -126,11 +126,12 @@ See [Where things stand](docs/strategy.md#where-things-stand), then "Order of wo
 
 ## Publishing
 
-- The HACS type is Integration. The release has the built card inside it, as a zip (`hacs.json`), and the default branch is hidden in HACS because it has no built card.
-- Every build is `number-commit`, such as `0.1.0-0ab32c1`, and a release is its alias, `0.1.0` (owner, 2026-12-30). Set the number with `dev/version.py`, never by hand. The scheme and steps are under Releasing in `README.md`. After publishing, the first change also sets the next number.
+- HACS is built into Home Assistant as the Marketplace since 2026.11. It reads the same `hacs.json`, and `hacs/default` is still the catalogue. Check its [documentation](https://www.home-assistant.io/integrations/marketplace/) before describing its interface.
+- The type is Integration. The release has the built card inside it, as a zip (`hacs.json`). The `main` branch has no built card, so it is not usable.
+- Every build is `number-commit`, such as `0.1.0-0ab32c1`, and a release is its alias, `0.1.0` (owner, 2026-12-30). Set the number with `dev/version.py`, never by hand. The scheme and steps are under Releasing in `docs/development.md`. After publishing, the first change also sets the next number.
 - The first ones published are builds for the owner's own testing, not for the public or the HACS list (owner, 2026-12-30).
 - Brand images are in the integration's `brand/`: `icon.png` (256 px) and `icon@2x.png` (512 px), drawn from `docs/brand/icon.svg`. Accepted by the owner for now (2026-12-29). After changing the SVG, export both again with a transparent background.
 - HACS needs a public repo with a description, topics and a published GitHub release. The `hacs` CI job is switched off with `if: false` until then (owner decision, 2026-12-26).
 - Publishing a release triggers `.github/workflows/release.yml`, which attaches the zip and the built JS. `dist/` output is not committed.
-- While there are only pre-releases, HACS offers the latest commit on `main` by default, in spite of `hide_default_branch`. That has no built card. The owner installed 0.0.1 by choosing it under other versions (2026-12-31).
-- Test the release as a HACS custom repository before submitting it to `hacs/default`.
+- While there are only pre-releases, the Marketplace offers the latest commit on `main`. Its panel does not use `hide_default_branch`, which only HACS before 2026.11 did. The owner installed 0.0.1 with **Install another version** (2026-12-31). A full release should end this.
+- Test the release as a custom repository before submitting it to `hacs/default`.

@@ -48,7 +48,7 @@ Example with made-up figures: a 0.37 Ω circuit at 5 A loses 1.85 V. If the down
 
 **Suggesting a calibration** (requested by the owner, 2026-12-26; not built)
 
-The correction itself is built: `voltage_offset` is set by hand, following the steps in the [README](../README.md).
+The correction itself is built: `voltage_offset` is set by hand, following [these steps](card.md#correcting-voltage-sensors).
 
 **Idle readings are enough to calibrate** (owner, 2026-12-26). With no current in the segment there is no drop, so the difference between the probes is the offset, and no resistance is needed. At mains voltage this also takes in nearly all of a scale error, because the voltage only varies by a few percent. It needs near-zero current through the whole segment, readings taken close together, and several of them.
 

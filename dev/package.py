@@ -1,6 +1,6 @@
-"""Packs the integration with the built card inside, as HACS installs it.
+"""Packs the integration with the built card inside, as the Marketplace installs it.
 
-HACS unpacks the file into custom_components/circuit_impedance, so the files are
+The Marketplace unpacks the file into custom_components/circuit_impedance, so the files are
 at its top level. Usage: python3 dev/package.py [tag of the release]
 
 The version in the package is the full one, such as 0.1.0-0ab32c1, or 0.1.0 for a

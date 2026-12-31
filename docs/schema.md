@@ -2,7 +2,7 @@
 
 How an electrical installation is described: what is connected to what, the cables and breakers, and which Home Assistant sensors belong where. The same description is written by hand, edited on a diagram, imported and exported.
 
-**Status: proposal, discussed with the owner on 2026-12-28.** The integration can read, check, import, export and edit it, and works out what is missing. The card shows the result, including the sensors entered in it. The card's own YAML options are separate: see the [README](../README.md). All examples are made up.
+**Status: proposal, discussed with the owner on 2026-12-28.** The integration can read, check, import, export and edit it, and works out what is missing. The card shows the result, including the sensors entered in it. The card's own YAML options are separate: see [The cards](card.md#options). All examples are made up.
 
 Agreed with the owner so far:
 

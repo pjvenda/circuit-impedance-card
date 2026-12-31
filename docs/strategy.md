@@ -1,6 +1,6 @@
 # Strategy and planned functionality
 
-What this project is for, what will be built, and in what order. Nothing here is available until its status says **Built**. For what the card does today, see the [README](../README.md).
+What this project is for, what will be built, and in what order. Nothing here is available until its status says **Built**. For what is available today, see [The cards](card.md) and [The integration](integration.md).
 
 Related documents:
 
@@ -244,7 +244,7 @@ Open: alert thresholds, minimum load, and whether the trend appears in the detai
 
 As of 2026-12-31. Update this when it changes.
 
-- **Versions** (owner, 2026-12-30): every build has its commit in its version, such as `0.1.0-0ab32c1`, and a release is its alias, `0.1.0`. The first ones, from 0.0.1, are for the owner's testing. See [Releasing](../README.md#releasing). The installation format has [its own version](schema.md#format-versions), and older ones are converted.
+- **Versions** (owner, 2026-12-30): every build has its commit in its version, such as `0.1.0-0ab32c1`, and a release is its alias, `0.1.0`. The first ones, from 0.0.1, are for the owner's testing. See [Releasing](development.md#releasing). The installation format has [its own version](schema.md#format-versions), and older ones are converted.
 - **Last built** (2026-12-29): the [Board card](#board-card), and [editing on the diagram](#setting-up-circuits). The editor was checked in a separate Home Assistant 2026.12: adding, changing, moving and removing items, a change made in two windows at once, the card's settings, the page, a dark theme and a phone width.
 - **One page for setup** (owner, 2026-12-29): the [page](#setting-up-circuits) replaced the setup dialogs. Checked in a separate Home Assistant 2026.12 with two installations: importing with mistakes, matching sensors, the review, export, a change made in two windows at once, starting an estimate again, and the page's address being taken.
 - **Packaging** (owner, 2026-12-29): the card is inside the integration, which loads it on every dashboard. Checked by unpacking the release zip into a clean Home Assistant 2026.12 without a card resource.
@@ -253,7 +253,7 @@ As of 2026-12-31. Update this when it changes.
 - **Simulator:** it now has a gateway between the supplies and the consumer unit. A separate Home Assistant with 5 load steps each gave 0.107 Ω for the supply (0.10 Ω true), 0.0054 Ω for the cable to the consumer unit (0.0052 Ω) and 0.267 Ω for the kettle plug (0.267 Ω).
 - **Guess marks** (owner, 2026-12-28): built. The "?" on a circle belongs to impedance, so only the Impedance view shows it. In the Load and Voltage views, the details panel names the items whose guessed cable a cable loss, voltage or drop rests on.
 - **Proposed next, for the owner to choose:** [general circuits](sensors.md#stage-2-general-circuits). The first full release comes after testing. The icon for HACS is accepted for now (owner, 2026-12-29).
-- **Needs time, not work:** the alert limits for releases depend on at least 4 weeks of readings from real meters. The feature can be built and tried before that, with a shorter [learning period](#resistance-monitoring-and-alerts). 0.0.1 has been running on the owner's own system, installed through HACS, since 2026-12-31.
+- **Needs time, not work:** the alert limits for releases depend on at least 4 weeks of readings from real meters. The feature can be built and tried before that, with a shorter [learning period](#resistance-monitoring-and-alerts). 0.0.1 has been running on the owner's own system, installed through the Marketplace, since 2026-12-31.
 - An older version of the integration may be unable to read an installation once a newer one has saved it. Export it before updating.
 
 ## Order of work

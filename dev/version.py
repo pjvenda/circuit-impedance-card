@@ -7,7 +7,7 @@ Usage: python3 dev/version.py          shows the full version of these files
        python3 dev/version.py 0.2.0    sets the number everywhere
        python3 dev/version.py check    compares the files with the published versions
 
-The rules are in README.md, under "Releasing".
+The rules are in docs/development.md, under "Releasing".
 """
 
 import json

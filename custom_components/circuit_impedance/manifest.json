@@ -19,5 +19,5 @@
   "iot_class": "calculated",
   "issue_tracker": "https://github.com/pjvenda/circuit-impedance-card/issues",
   "requirements": [],
-  "version": "0.0.1"
+  "version": "0.0.2"
 }

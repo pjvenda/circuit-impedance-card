@@ -15,7 +15,7 @@ jobs:
         with:
           fetch-depth: 0  # With the tags, to compare with released versions
       - run: python3 dev/version.py check
-      # HACS offers anything else to everybody
+      # The Marketplace offers anything else to everybody
       - if: contains(github.event.release.tag_name, '-') && !github.event.release.prerelease
         run: |
           echo "A version with a commit is for testing, so it must be published as a pre-release"
@@ -27,7 +27,7 @@ jobs:
       - run: sudo apt-get install -y python3-yaml
       - run: npm test
       - run: npm run build
-      # The zip is what HACS installs. The card alone is for use without the integration.
+      # The zip is what the Marketplace installs. The card alone is for use without the integration.
       - run: |
           python3 dev/package.py "$TAG"
           gh release upload "$TAG" dist/circuit_impedance.zip dist/circuit-impedance-card.js --clobber
