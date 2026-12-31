@@ -33,7 +33,7 @@ Raise the last part of the number for fixes and test builds, and the middle one 
 
 1. `python3 dev/version.py` shows the full version. To publish a build for testing, use it as the tag of a GitHub release, such as `v0.0.1-fa45a0c`, and tick **Set as a pre-release**.
 2. To release a build to everybody, publish another GitHub release on the same commit with the number alone as its tag, such as `v0.1.0`.
-3. With the first change after publishing either, set the next number: `python3 dev/version.py 0.0.2`. This sets it in `package.json`, `package-lock.json` and `manifest.json`. Until then, CI fails, because the code differs from what was published with that number.
+3. With the first change to the shipped code after publishing either, set the next number: `python3 dev/version.py 0.0.2`. This sets it in `package.json`, `package-lock.json` and `manifest.json`. Until then, CI fails, because the code differs from what was published with that number.
 4. Never move a tag or replace a release. Publish the next number instead.
 
 The workflow stops if the tag, the code or the tick do not agree. It attaches `circuit_impedance.zip`, which the Marketplace installs, and `circuit-impedance-card.js` for use without the integration. The full version of a release is still in its diagnostics, as `build`.

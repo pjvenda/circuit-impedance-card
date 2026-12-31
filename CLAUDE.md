@@ -118,7 +118,7 @@ Monitoring resistance over time and alerting when it drifts is a core purpose, b
 
 ## Status
 
-0.0.1 is published as a pre-release for testing (2026-12-30). There is no full release yet. The Impedance, Load and Voltage views and the Board card are built, with sources and live sensors. The integration describes the installation, which the card shows. It also estimates the resistance of the supply and of the wiring to appliances, sub-boards and chosen plugs, which the card shows in its details panel. Circuits can be edited on a diagram. Releases contain the card inside the integration.
+0.0.1 is published as an incomplete test build (2026-12-30). There is no release for general use yet. The Impedance, Load and Voltage views and the Board card are built, with sources and live sensors. The integration describes the installation, which the card shows. It also estimates the resistance of the supply and of the wiring to appliances, sub-boards and chosen plugs, which the card shows in its details panel. Circuits can be edited on a diagram. Releases contain the card inside the integration.
 
 ## Next
 
@@ -128,10 +128,10 @@ See [Where things stand](docs/strategy.md#where-things-stand), then "Order of wo
 
 - HACS is built into Home Assistant as the Marketplace since 2026.11. It reads the same `hacs.json`, and `hacs/default` is still the catalogue. Check its [documentation](https://www.home-assistant.io/integrations/marketplace/) before describing its interface.
 - The type is Integration. The release has the built card inside it, as a zip (`hacs.json`). The `main` branch has no built card, so it is not usable.
-- Every build is `number-commit`, such as `0.1.0-0ab32c1`, and a release is its alias, `0.1.0` (owner, 2026-12-30). Set the number with `dev/version.py`, never by hand. The scheme and steps are under Releasing in `docs/development.md`. After publishing, the first change also sets the next number.
+- Every build is `number-commit`, such as `0.1.0-0ab32c1`, and a release is its alias, `0.1.0` (owner, 2026-12-30). Set the number with `dev/version.py`, never by hand. The scheme and steps are under Releasing in `docs/development.md`. After publishing, the first change to the shipped code also sets the next number, not changes to documentation (owner, 2026-12-31).
 - The first ones published are builds for the owner's own testing, not for the public or the HACS list (owner, 2026-12-30).
 - Brand images are in the integration's `brand/`: `icon.png` (256 px) and `icon@2x.png` (512 px), drawn from `docs/brand/icon.svg`. Accepted by the owner for now (2026-12-29). After changing the SVG, export both again with a transparent background.
 - HACS needs a public repo with a description, topics and a published GitHub release. The `hacs` CI job is switched off with `if: false` until then (owner decision, 2026-12-26).
 - Publishing a release triggers `.github/workflows/release.yml`, which attaches the zip and the built JS. `dist/` output is not committed.
-- While there are only pre-releases, the Marketplace offers the latest commit on `main`. Its panel does not use `hide_default_branch`, which only HACS before 2026.11 did. The owner installed 0.0.1 with **Install another version** (2026-12-31). It also offers that commit as an update to 0.0.1, until **Include pre-releases** is on for the repository or there is a full release (`display_available_version` in core's `marketplace/repositories/base.py`).
+- Keep at least one release that is not marked as a pre-release. Without one, the Marketplace offers the latest commit on `main` to install, and as an update (`display_available_version` in core's `marketplace/repositories/base.py`). It ignores `hide_default_branch`. So 0.0.1 is no longer marked as one, though its title and notes say that it is an incomplete test build (owner, 2026-12-31).
 - Test the release as a custom repository before submitting it to `hacs/default`.

@@ -46,7 +46,7 @@ Every calculated value is an estimate. None of this replaces inspection and test
 | Finding and describing spurs on ring circuits | Requested (owner, 2026-12-28), noted for [later](sensors.md#later) |
 | Resistance estimator | **Built** (not released, tried on one incomer) |
 | Resistance monitoring in this repo | Decided |
-| Companion integration | Supply resistance, describing circuits, and the wiring to appliances, plugs and sub-boards **built** (pre-release only). General circuits, baseline and alerts not built |
+| Companion integration | Supply resistance, describing circuits, and the wiring to appliances, plugs and sub-boards **built** (test builds only). General circuits, baseline and alerts not built |
 | Correcting a voltage probe by hand (`voltage_offset`) | **Built** (not released) |
 | Suggested calibration of voltage probes | Requested. Needs a probe marked as reliable; idle readings are enough to start with |
 | Drift alerts | Required; design open |
@@ -252,8 +252,9 @@ As of 2026-12-31. Update this when it changes.
 - **Also built:** the card shows those results in the details panel, in all three views. See the [specification](sensors.md#specification-resistance-on-the-card). Zs and Ze are labelled line-earth (L-E) wherever they show (owner, 2026-12-28).
 - **Simulator:** it now has a gateway between the supplies and the consumer unit. A separate Home Assistant with 5 load steps each gave 0.107 Ω for the supply (0.10 Ω true), 0.0054 Ω for the cable to the consumer unit (0.0052 Ω) and 0.267 Ω for the kettle plug (0.267 Ω).
 - **Guess marks** (owner, 2026-12-28): built. The "?" on a circle belongs to impedance, so only the Impedance view shows it. In the Load and Voltage views, the details panel names the items whose guessed cable a cable loss, voltage or drop rests on.
-- **Proposed next, for the owner to choose:** [general circuits](sensors.md#stage-2-general-circuits). The first full release comes after testing. The icon for HACS is accepted for now (owner, 2026-12-29).
+- **Proposed next, for the owner to choose:** [general circuits](sensors.md#stage-2-general-circuits). The first release for general use comes after testing. The icon for HACS is accepted for now (owner, 2026-12-29).
 - **Needs time, not work:** the alert limits for releases depend on at least 4 weeks of readings from real meters. The feature can be built and tried before that, with a shorter [learning period](#resistance-monitoring-and-alerts). 0.0.1 has been running on the owner's own system, installed through the Marketplace, since 2026-12-31.
+- **With the next code change:** in `translations/en.json`, `no_card` still says HACS instead of the Marketplace. It waits, because it needs a new version number.
 - An older version of the integration may be unable to read an installation once a newer one has saved it. Export it before updating.
 
 ## Order of work
