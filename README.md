@@ -18,14 +18,14 @@ You need Home Assistant 2026.10 or later. From 2026.11, HACS is built in as the 
 1. Go to **Settings > Marketplace** and select **Add from link**. Enter `pjvenda/circuit-impedance-card`. You are asked to connect a GitHub account if you have not done so.
 2. Open **Circuit Impedance** in the list. **Do not select Install:** until there is a full release, that offers a commit from `main`, such as `e788804`, which does not contain the cards.
 3. Instead, open the **⋮** menu in the upper-right corner, select **Install another version** and choose the highest number.
-4. Restart Home Assistant if a repair asks for it. Then add **Circuit Impedance** under **Settings > Devices & services**, and reload the browser page.
+4. In the same **⋮** menu, select **Include pre-releases**. Otherwise you are offered an "update" to a commit from `main`. Do not install it.
+5. Restart Home Assistant if a repair asks for it. Then add **Circuit Impedance** under **Settings > Devices & services**, and reload the browser page.
 
 On Home Assistant 2026.10, add the repository to HACS as a custom repository of the type **Integration**, and choose the version in the same way.
 
 <details>
 <summary>Updates, and installing by hand</summary>
 
-- **Updates:** ignore an update to a commit. To be offered new test versions, select **Include pre-releases** in the same **⋮** menu.
 - **Before updating,** export your installation with its sensors, and make a Home Assistant backup. An older version may be unable to read what a newer one has saved.
 - **By hand:** unpack `circuit_impedance.zip` from a [release](https://github.com/pjvenda/circuit-impedance-card/releases) into `custom_components/circuit_impedance` in your configuration folder, then restart Home Assistant.
 - **Old copies:** if you added `circuit-impedance-card.js` under **Settings > Dashboards > Resources** before, remove it there.
