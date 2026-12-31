@@ -47,6 +47,12 @@ class Library(unittest.TestCase):
         drop = {use: 100 * share for use, share in card("DROP_LIMIT").items()}
         self.assertEqual(drop, reference.values("voltage_drop"))
 
+    def test_the_editor_offers_the_same_twin_and_earth(self):
+        editor = (ROOT / "src/edit.ts").read_text()
+        text = re.search(r"const TWIN_AND_EARTH\b[^=]*= \{(.*?)\}", editor, re.S)[1]
+        offered = {live: float(cpc) for live, cpc in re.findall(r'"([\d.]+)": "([\d.]+)"', text)}
+        self.assertEqual(offered, reference.values("twin_and_earth"))
+
     def test_the_integration_uses_the_same_figures(self):
         self.assertEqual(set(inference.COPPER), set(installation.SIZES))
         self.assertEqual(inference.COMMON_BREAKER, {(2.5, False): 20, (2.5, True): 32, (4, False): 32})

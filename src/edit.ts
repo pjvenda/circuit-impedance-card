@@ -198,6 +198,42 @@ export const SECTION_HELP: Record<string, string> = {
   sensors: "Shown on the cards. To estimate the resistance of the supply, it needs grid power or current, and a voltage sensor on the first item. For the wiring to an appliance, smart plug or board, choose its own sensors.",
 };
 
+/**
+ * Earth size in flat twin and earth cable, by line size in mm². From
+ * twin_and_earth in reference.json, and a test keeps them the same.
+ */
+export const TWIN_AND_EARTH: Record<string, string> = {
+  "1": "1", "1.5": "1", "2.5": "1.5", "4": "1.5", "6": "2.5", "10": "4", "16": "6",
+};
+const OTHER = "other";
+/** Shown one by one only for other sizes */
+export const SIZE_FIELDS = ["live", "cpc", "neutral"];
+
+/** The choices for the sizes of a cable: the usual pairs, or each one separately */
+export const CABLE_SIZES: Option[] = [
+  ["", ""],
+  ...Object.entries(TWIN_AND_EARTH)
+    .sort(([a], [b]) => Number(a) - Number(b))
+    .map(([live, cpc]): Option => [`${live}/${cpc}`, `${live} mm² with ${cpc} mm² earth`]),
+  [OTHER, "Other sizes"],
+];
+
+/** Which of the choices a cable is */
+export function cableSize(cable: Values): string {
+  const [live, cpc, neutral] = SIZE_FIELDS.map((name) => (isEmpty(cable[name]) ? undefined : String(cable[name])));
+  if (cable["size"] === OTHER) return OTHER;
+  if (!live && !cpc && !neutral) return "";
+  return live && !neutral && TWIN_AND_EARTH[live] === cpc ? `${live}/${cpc}` : OTHER;
+}
+
+/** The cable after making a choice. Its shape and length stay. */
+export function withCableSize(cable: Values, size: string): Values {
+  // "size" is only for the form. It is not a field, so it is never sent
+  if (size === OTHER) return { ...cable, size };
+  const [live, cpc] = size ? size.split("/") : [];
+  return { ...cable, size: undefined, live, cpc, neutral: undefined };
+}
+
 const isEmpty = (value: unknown): boolean =>
   value === undefined || value === null || value === "" ||
   (typeof value === "number" && !Number.isFinite(value)) ||

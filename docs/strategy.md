@@ -49,7 +49,7 @@ Every calculated value is an estimate. None of this replaces inspection and test
 | Companion integration | Supply resistance, describing circuits, and the wiring to appliances, plugs and sub-boards **built** (test builds only). General circuits, baseline and alerts not built |
 | Correcting a voltage probe by hand (`voltage_offset`) | **Built** (not released) |
 | Suggested calibration of voltage probes | Requested. Needs a probe marked as reliable; idle readings are enough to start with |
-| Drift alerts | Required; design open |
+| Baseline and drift warnings | Required. [Specification](sensors.md#specification-baseline-and-drift) proposed, not built |
 | Pan and zoom | Only if real trees prove too large to read |
 
 ### Views
@@ -231,14 +231,7 @@ The method, accuracy, estimator and architecture are in [Impedance sensors](sens
 
 **Learning period** (owner, 2026-12-30), not built yet: how long readings are collected before a baseline can be set and drift judged. It is configurable, so that it can be about 2 days while testing. Releases use 4 weeks, or whatever the real spread shows to be suitable.
 
-Proposed, to be confirmed when it is built:
-
-- 4 weeks is the default in every build. A release is the same code as the build it is named after, so the period must not depend on the kind of build.
-- The shorter period is chosen for one installation, on the integration's page. A test checks the default, so a period for testing cannot end up in a release.
-- Wherever the baseline or drift is shown, a shortened period is pointed out, because the setting stays after updating to a release.
-- The load steps needed for an estimate are separate. They are configurable already, on the integration's page: 20 unless changed.
-
-Open: alert thresholds, minimum load, and whether the trend appears in the details panel or as a fourth view.
+The proposal for all of this, for the owner to confirm, is in [Specification: baseline and drift](sensors.md#specification-baseline-and-drift).
 
 ## Where things stand
 
@@ -253,9 +246,9 @@ As of 2026-12-31. Update this when it changes.
 - **Also built:** the card shows those results in the details panel, in all three views. See the [specification](sensors.md#specification-resistance-on-the-card). Zs and Ze are labelled line-earth (L-E) wherever they show (owner, 2026-12-28).
 - **Simulator:** it now has a gateway between the supplies and the consumer unit. A separate Home Assistant with 5 load steps each gave 0.107 Ω for the supply (0.10 Ω true), 0.0054 Ω for the cable to the consumer unit (0.0052 Ω) and 0.267 Ω for the kettle plug (0.267 Ω).
 - **Guess marks** (owner, 2026-12-28): built. The "?" on a circle belongs to impedance, so only the Impedance view shows it. In the Load and Voltage views, the details panel names the items whose guessed cable a cable loss, voltage or drop rests on.
-- **Proposed next, for the owner to choose:** [general circuits](sensors.md#stage-2-general-circuits). The first release for general use comes after testing. The icon for HACS is accepted for now (owner, 2026-12-29).
+- **Next** (owner, 2026-12-31): [baseline and drift](sensors.md#specification-baseline-and-drift), once the owner confirms the specification. Then [general circuits](sensors.md#stage-2-general-circuits). The first release for general use comes after testing. The icon is accepted for now (owner, 2026-12-29).
+- **Cable sizes** (owner, 2026-12-31): the editor offers the usual pairs of flat twin and earth, such as 2.5 mm² with 1.5 mm² earth, and separate sizes for anything else.
 - **Needs time, not work:** the alert limits for releases depend on at least 4 weeks of readings from real meters. The feature can be built and tried before that, with a shorter [learning period](#resistance-monitoring-and-alerts). 0.0.1 has been running on the owner's own system, installed through the Marketplace, since 2026-12-31.
-- **With the next code change:** in `translations/en.json`, `no_card` still says HACS instead of the Marketplace. It waits, because it needs a new version number.
 - An older version of the integration may be unable to read an installation once a newer one has saved it. Export it before updating.
 
 ## Order of work
@@ -265,7 +258,7 @@ As of 2026-12-31. Update this when it changes.
 3. **Resistance estimator:** Python with tests and no Home Assistant code. Built, with a command to run it on exported history. The first trial on real meters gave a steady result for the incomer. No circuit has had enough large steps yet. See [Trial on exported history](sensors.md#trial-on-exported-history).
 4. **Integration,** starting with the incomer only. Built to its [specification](sensors.md#step-4-specification-incomer-only). Next, run it on real meters for at least 4 weeks before choosing thresholds. Step 5 can go ahead meanwhile.
 5. **Circuit setup** in the integration. Built: the page with the diagram, import and export, and the card shows the installation from the integration.
-6. **Per-circuit resistance, baseline, drift and alerts,** with thresholds chosen from the real spread. The first part is built: the supply estimate uses [the installation's own sensors](sensors.md#specification-use-the-installations-sensors), so none are entered twice. So is the wiring to appliances, plugs and sub-boards: [circuit resistance](sensors.md#specification-circuit-resistance). The card shows the results. Next, general circuits.
+6. **Per-circuit resistance, baseline, drift and alerts,** with thresholds chosen from the real spread. The first part is built: the supply estimate uses [the installation's own sensors](sensors.md#specification-use-the-installations-sensors), so none are entered twice. So is the wiring to appliances, plugs and sub-boards: [circuit resistance](sensors.md#specification-circuit-resistance). The card shows the results. Next, baseline and drift, then general circuits (owner, 2026-12-31).
 7. **Inferred cable data.** Built in the integration, ahead of step 6. See [the rules](schema.md#working-out-what-is-missing).
 8. ~~**Board card.**~~ Built.
 

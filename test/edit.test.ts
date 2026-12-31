@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  KIND_NAMES, behind, formFrom, newValues, places, sensorsFor, tree, usualKind,
+  CABLE_SIZES, KIND_NAMES, behind, cableSize, formFrom, newValues, places, sensorsFor, tree, usualKind, withCableSize,
   type EditItem, type Editable,
 } from "../src/edit";
 
@@ -37,6 +37,34 @@ describe("formFrom", () => {
     expect(formFrom({ name: "A", sensors: { power: [] } }, fields)).toEqual({
       name: "A", cable: {}, sensors: {},
     });
+  });
+});
+
+describe("cable sizes", () => {
+  it("offers the usual pairs, smallest first, and anything else separately", () => {
+    expect(CABLE_SIZES.map(([value]) => value)).toEqual(["", "1/1", "1.5/1", "2.5/1.5", "4/1.5", "6/2.5", "10/4", "16/6", "other"]);
+  });
+
+  it("recognises what is entered", () => {
+    expect(cableSize({ shape: "ring", length: 60 })).toBe("");
+    expect(cableSize({ live: "2.5", cpc: "1.5" })).toBe("2.5/1.5");
+    // Never filled in, because the earth of older cable can differ
+    for (const cable of [{ live: "2.5" }, { live: "2.5", cpc: "1" }, { live: "25", cpc: "16" }, { cpc: "4" }, { live: "10", cpc: "4", neutral: "6" }]) {
+      expect(cableSize(cable)).toBe("other");
+    }
+  });
+
+  it("sets both sizes, and keeps the rest", () => {
+    const fields = { "": [], cable: ["shape", "live", "cpc", "length", "neutral"] };
+    const sent = (cable: Record<string, unknown>) => formFrom({ cable }, fields)["cable"];
+    const cable = { shape: "ring", live: "25", cpc: "16", neutral: "16", length: 60 };
+    const chosen = withCableSize(cable, "1.5/1");
+    expect(sent(chosen)).toEqual({ shape: "ring", live: "1.5", cpc: "1", length: 60 });
+    const other = withCableSize(chosen, "other");
+    expect(cableSize(other)).toBe("other");
+    expect(sent(other)).toEqual(sent(chosen));
+    expect(cableSize(withCableSize(other, "2.5/1.5"))).toBe("2.5/1.5");
+    expect(sent(withCableSize(other, ""))).toEqual({ shape: "ring", length: 60 });
   });
 });
 

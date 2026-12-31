@@ -54,7 +54,7 @@ If the page cannot open, the button says why and what to do. What you entered is
 
 On the diagram:
 
-- Select a circle or cable to change its name, cable, breaker, sensors, tests or notes. Leave anything you do not know empty.
+- Select a circle or cable to change its name, cable, breaker, sensors, tests or notes. Leave anything you do not know empty. The cable sizes are the usual pairs of flat twin and earth, such as 2.5 mm² with 1.5 mm² earth. Choose **Other sizes** for any other cable, or older cable with a different earth.
 - **+** connects something new to an item. **Add, then another** is the quickest way to enter a whole consumer unit.
 - **Move up** and **Move down** change the order, which the cards follow. To move something to another board or circuit, change **Connected to**.
 - **Remove** asks what to do with anything connected to it.

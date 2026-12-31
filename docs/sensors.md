@@ -675,6 +675,127 @@ Owner, 2026-12-28:
 2. **No comparison with cable data yet.** The estimate also includes joints and terminals, the cable's temperature is not known, and the place of an appliance or plug along its circuit is not known. A difference could look like a fault when it is not one. For a sub-board, where the cable is fully described, it could be added later.
 3. **Say which impedance is meant.** Wherever the card or overview shows Zs or Ze, it is labelled line-earth (L-E), so it cannot be confused with this line-neutral (L-N) resistance.
 
+## Specification: baseline and drift
+
+Status: **proposed 2026-12-31, for the owner to confirm. Not built.** It comes before general circuits (owner, 2026-12-31). Last part of step 6 in the [strategy](strategy.md#order-of-work). Points marked "owner" are decided. The rest is a recommendation.
+
+**Goal:** notice when the line-neutral resistance of a stretch of wiring rises and stays higher, because that can mean a deteriorating connection. It works for every estimate there is: the supply, boards, appliances and chosen plugs.
+
+**In two parts:**
+
+- **Part A, baseline and change:** the learning period, confirming a baseline, and showing the change.
+- **Part B, the warning:** an entity for automations that turns on when a rise lasts. Its limits are provisional until there are at least 4 weeks of real readings.
+
+**Not in either part:** general circuits, calibration of voltage probes, a view of its own, sending notifications, and measuring cable temperature.
+
+### Baseline
+
+The baseline is what later results are compared with. It says what was normal at the time, **not that the wiring was sound.** A connection that was already poor is part of it. The page says so where the baseline is confirmed.
+
+1. **Learning.** The learning period starts at the oldest load step kept since the estimate last started again. Steps collected before this feature existed count. It is 28 days by default (owner: 4 weeks), and can be set from 1 to 90 days on the integration's page, such as 2 for testing (owner).
+2. **Ready.** A baseline is offered when all of these are true:
+   - the learning period has passed
+   - there are at least 50 steps from the period
+   - the status is `ok`
+   - the first and second half of the steps differ by no more than 6% plus three standard errors
+3. **Confirming.** An administrator confirms it on the page (owner), which shows the value, its ±, and the dates and number of steps it comes from. Nothing is confirmed automatically.
+4. **After that it does not move.** A baseline that followed the readings would also follow a slow deterioration, and hide it.
+
+What is stored: the median and standard error of the steps in the period, the number of steps, the first and last date, the learning period used, and the timing settings used. It is stored with the steps of that estimate. Exports of the installation leave it out, and Home Assistant's backups include it.
+
+**When it is cleared or replaced**
+
+| Change | Baseline |
+| --- | --- |
+| Anything that [clears the steps](#changes-that-clear-the-steps), or **Start again** | Cleared with the steps |
+| **Set a new baseline,** such as after a repair or in another season | Learning starts again from that moment. The earlier steps are kept, but not used for the new baseline. The old one stays in use until the new one is confirmed |
+| `update_interval` or `min_step` | Kept, but the page says that it was made with other settings, because both can shift the result |
+| Learning period | Kept. It applies to the next baseline |
+| Names, cable sizes and lengths, breakers and tests | Kept |
+
+### Change
+
+- **Recent result:** the estimate as shown today, the median of the latest 50 steps.
+- **Change** = (recent - baseline) ÷ baseline, in %.
+- **Margin** = three times the combined standard error of both, √(e₁² + e₂²). A change within the margin is shown as "no clear change".
+- There is no change without a baseline and a recent result. It is then unknown, never 0%.
+- **Old readings:** if fewer than 20 of the latest 50 steps are newer than 28 days, the change is unknown. An appliance that is rarely used must not look checked.
+
+### Warning
+
+It turns on when the recent result is higher than the baseline by **more than 12% plus the margin,** and stays so for a tenth of the learning period (just under 3 days for 28, about 5 hours for 2), with at least 20 new steps in that time. It turns off after the result has been back below 12% for as long.
+
+**Why 12%:** copper gains 0.4% per °C, the [figure the IET gives](reference.md) for BS 7671, so 12% is a cable 30 °C warmer than during the learning period. The cable's temperature is not known. The allowance is a choice of ours, not a published limit, and the page and docs say so.
+
+**What a simulation gave.** 80 runs per case, 8 steps a day, a 28-day learning period. The cable varies by ±10 °C over the year, with 3 °C of daily scatter and up to 10 °C of its own warming. Voltage noise is 0.5 V at the supply and 0.2 V on a circuit, with readings perfectly paired. Rises start on day 60.
+
+| Case | Voltage resolution | False warnings in a year: no allowance | 6% | 12% | Rise found within 30 days, at 12% |
+| --- | --- | --- | --- | --- | --- |
+| Supply 0.10 Ω, 10–40 A steps | 0.1 V | 25% | 1% | 0% | 0.02 Ω: 50%. 0.05 Ω: 100%, after about 5 days |
+| Supply 0.10 Ω, 4–15 A steps | 1 V | 20% | 2% | 0% | 0.02 Ω: 5%. 0.05 Ω: 84%, after about 8 days |
+| Circuit 0.37 Ω, 2–13 A steps | 0.1 V | 64% | 4% | 0% | 0.05 Ω: 35%. 0.10 Ω: 100%, after about 6 days |
+| Circuit 0.37 Ω, 2–13 A steps | 1 V | 34% | 0% | 0% | 0.05 Ω: 11%. 0.10 Ω: 95%, after about 7 days |
+
+- "0%" means none in 80 runs, not that it cannot happen. Real meters will do worse, mainly because readings are not perfectly paired.
+- It finds clear rises within about a week. **It misses small ones,** such as 0.05 Ω on a 0.37 Ω circuit, which is about 14%.
+- It is **not a safety device.** It cannot see a fault that develops within hours, a loose earth, or anything while no load switches. Say so wherever the warning is described.
+
+**Wording.** The software cannot tell why a resistance rose, so it lists what could explain it and recommends nothing:
+
+> The line-neutral resistance from Consumer unit to Garage has been higher than its baseline for 3 days: 0.41 Ω, 24% above 0.33 Ω. Possible reasons include a connection that has changed, a warmer cable, or a change in the sensors or in how loads are used. This is an estimate and says nothing about the earth.
+
+Advice on what to do next is added only with an official source, which has not been looked for yet.
+
+A clear fall is shown as a change, but gives no warning. It may mean that the baseline no longer applies.
+
+### Entities
+
+Each estimate gets two more, on the same device:
+
+| Entity | Shows |
+| --- | --- |
+| `sensor.<name>_resistance_change` | Change from the baseline in %, with 1 decimal. Unknown without one. Attributes: baseline, margin, and when it was set |
+| `binary_sensor.<name>_resistance_high` | Device class `problem`. **Unknown,** not off, when there is no baseline or no recent result, so that "off" always means it was checked |
+
+- The integration sends no notifications. Automations use the binary sensor (as planned in the [strategy](strategy.md#resistance-monitoring-and-alerts)).
+- The trend is the history of the resistance sensor, which already has long-term statistics.
+
+### On the page and the cards
+
+- **Page, under Resistance estimates:** each estimate shows "Learning: day 5 of 28, 34 of 50 steps", "Ready to confirm" with a button, or its baseline and change with **Set a new baseline**. The learning period is set beside **Load steps needed for a result**.
+- **Cards:** the details panel adds the baseline and the change, such as "+4%, no clear change" or "+24%, higher for 3 days". An estimate with a warning is marked in the views as well as in its details, using **!** and the amber already used for "close to the limit", with its own text. Red stays for a limit that is exceeded, and this is not one.
+- **A short learning period is pointed out** in both places: "Baseline from 2 days, for testing. 28 are normal." The setting stays after an update.
+- As elsewhere, everything is labelled line-neutral (L-N) and an estimate.
+
+### Code
+
+- `drift.py`: the baseline, change and warning. No Home Assistant imports, so it can be tested alone, and `dev/trial.py` can run it on exported history.
+- `collector.py` keeps the baseline with the steps and calls it. The stored file gets a new minor version. Files from 0.0.1 can be read without converting them.
+- 1000 steps are kept for each estimate. At more than about 35 a day, the first ones would be gone before 28 days have passed. While a baseline is being learned, the limit then applies to each day (1000 ÷ learning period) instead of to all of them.
+- Commands: `circuit_impedance/baseline` with `confirm` or `renew` for one item, and `learning_days` in `circuit_impedance/settings`. For administrators only.
+- The defaults are constants, the same in every build. A test checks that the learning period is 28 days, so a period for testing cannot end up in a release.
+
+### Done when
+
+**Part A**
+
+1. In tests, steps from a made-up house give a baseline after 28 days and not before, and not with too few steps, a poor status, or halves that disagree.
+2. The baseline survives a restart, an update from 0.0.1 and a change of the learning period, and is cleared with the steps.
+3. The change is unknown, never 0%, without a baseline or recent steps.
+4. The simulator gives a baseline with a short learning period, in a separate Home Assistant.
+
+**Part B**
+
+5. In tests, a year of seasons with no fault gives no warning, and a rise of 0.10 Ω on a 0.37 Ω circuit gives one within two weeks.
+6. The warning is unknown in the cases above, and does not flicker around the limit.
+7. On the owner's system, at least 4 weeks of readings give no false warning. The limits are then reviewed against the real spread between days.
+
+### Questions for the owner
+
+1. **Is 12% right to start with?** Recommended: yes. 6% finds smaller rises, but had false warnings in up to 4% of the simulated years.
+2. **Should the supply give a warning too?** Recommended: yes. The rise may be on the network operator's side, and the text then says "up to the voltage sensor".
+3. **Should part A be published for testing before part B is built?** Recommended: yes, as soon as it works, so that real baselines start early.
+
 ## What the integration changes
 
 These are reflected in the [strategy](strategy.md) and `CLAUDE.md`:

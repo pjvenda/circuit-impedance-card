@@ -48,7 +48,7 @@
     },
     "abort": {
       "open_page": "Your installation is described [on its own page]({page}).",
-      "no_card": "The page for describing your installation is missing from this copy of the integration. Install a release, for example through HACS, then restart Home Assistant. What you entered is kept.",
+      "no_card": "The page for describing your installation is missing from this copy of the integration. Install a release, for example through the Marketplace, then restart Home Assistant. What you entered is kept.",
       "no_page": "The page for describing your installation could not be opened at {path}. The Home Assistant log says why. The usual reason is a dashboard with the same address: give that dashboard another address, then restart Home Assistant. Until then, you can edit a Circuit Impedance card on a dashboard to change your circuits. What you entered is kept."
     }
   }

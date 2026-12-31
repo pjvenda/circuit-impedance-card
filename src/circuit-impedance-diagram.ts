@@ -2,17 +2,21 @@ import { LitElement, css, html, nothing, svg, type TemplateResult } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import { cableText, linked } from "./base-card";
 import {
+  CABLE_SIZES,
   FIELDS,
   KIND_NAMES,
   SECTION_HELP,
   SECTION_NAMES,
+  SIZE_FIELDS,
   behind,
+  cableSize,
   formFrom,
   newValues,
   places,
   sensorNow,
   sensorsFor,
   usualKind,
+  withCableSize,
   type Answer,
   type EditItem,
   type Editable,
@@ -473,8 +477,33 @@ export class CircuitImpedanceDiagram extends LitElement {
     return html`<details ?open=${entered || isFirst}>
       <summary>${SECTION_NAMES[section]}</summary>
       ${help ? html`<p class="help">${help}</p>` : nothing}
-      <div class="fields">${names.map((name) => this._renderField(section, name, kind, isNew))}</div>
+      <div class="fields">
+        ${names.map((name) => html`
+          ${section === "cable" && name === SIZE_FIELDS[0] && kind !== "grid" ? this._renderCableSize() : nothing}
+          ${this._hasField(section, name, kind) ? this._renderField(section, name, kind, isNew) : nothing}
+        `)}
+      </div>
     </details>`;
+  }
+
+  /** The sizes are chosen together, unless they are not a usual pair. Meter tails are not twin and earth. */
+  private _hasField(section: string, name: string, kind: string): boolean {
+    if (section !== "cable" || !SIZE_FIELDS.includes(name) || kind === "grid") return true;
+    return cableSize((this._draft!.values["cable"] as Values | undefined) ?? {}) === "other";
+  }
+
+  private _renderCableSize() {
+    const cable = (this._draft!.values["cable"] as Values | undefined) ?? {};
+    const current = cableSize(cable);
+    return html`<label>Cable size, flat twin and earth
+      <select data-field="cable.size" @change=${(e: Event) => this._set("", "cable", withCableSize(cable, (e.target as HTMLSelectElement).value))}>
+        ${CABLE_SIZES.map(([v, text]) => html`<option value=${v} .selected=${v === current}>${text}</option>`)}
+      </select>
+      <small>
+        Earth sizes from the <a href="https://datasheet.prysmian.com/pdf/datasheet/en-GB/312416/GB00_6242Y" target="_blank" rel="noreferrer">Prysmian 6242Y datasheet</a>.
+        Older cable may differ. For that, and for any other type of cable, choose Other sizes.
+      </small>
+    </label>`;
   }
 
   private _renderField(section: string, name: string, kind: string, isNew: boolean) {
