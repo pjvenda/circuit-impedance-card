@@ -244,6 +244,7 @@ Open: alert thresholds, minimum load, and whether the trend appears in the detai
 
 As of 2026-12-31. Update this when it changes.
 
+- **Branches** (owner, 2026-12-31): code is on `dev`, and `main` is an empty placeholder. See [Branches](development.md#branches). To put this in place, in this order: push `dev` and `main`, publish `v0.0.0` from `main` as a full release, then mark `v0.0.1` as a pre-release again. In another order, the Marketplace offers the placeholder as an update.
 - **Versions** (owner, 2026-12-30): every build has its commit in its version, such as `0.1.0-0ab32c1`, and a release is its alias, `0.1.0`. The first ones, from 0.0.1, are for the owner's testing. See [Releasing](development.md#releasing). The installation format has [its own version](schema.md#format-versions), and older ones are converted.
 - **Last built** (2026-12-29): the [Board card](#board-card), and [editing on the diagram](#setting-up-circuits). The editor was checked in a separate Home Assistant 2026.12: adding, changing, moving and removing items, a change made in two windows at once, the card's settings, the page, a dark theme and a phone width.
 - **One page for setup** (owner, 2026-12-29): the [page](#setting-up-circuits) replaced the setup dialogs. Checked in a separate Home Assistant 2026.12 with two installations: importing with mistakes, matching sensors, the review, export, a change made in two windows at once, starting an estimate again, and the page's address being taken.

@@ -127,11 +127,12 @@ See [Where things stand](docs/strategy.md#where-things-stand), then "Order of wo
 ## Publishing
 
 - HACS is built into Home Assistant as the Marketplace since 2026.11. It reads the same `hacs.json`, and `hacs/default` is still the catalogue. Check its [documentation](https://www.home-assistant.io/integrations/marketplace/) before describing its interface.
-- The type is Integration. The release has the built card inside it, as a zip (`hacs.json`). The `main` branch has no built card, so it is not usable.
+- The type is Integration. The release has the built card inside it, as a zip (`hacs.json`).
 - Every build is `number-commit`, such as `0.1.0-0ab32c1`, and a release is its alias, `0.1.0` (owner, 2026-12-30). Set the number with `dev/version.py`, never by hand. The scheme and steps are under Releasing in `docs/development.md`. After publishing, the first change to the shipped code also sets the next number, not changes to documentation (owner, 2026-12-31).
 - The first ones published are builds for the owner's own testing, not for the public or the HACS list (owner, 2026-12-30).
 - Brand images are in the integration's `brand/`: `icon.png` (256 px) and `icon@2x.png` (512 px), drawn from `docs/brand/icon.svg`. Accepted by the owner for now (2026-12-29). After changing the SVG, export both again with a transparent background.
 - HACS needs a public repo with a description, topics and a published GitHub release. The `hacs` CI job is switched off with `if: false` until then (owner decision, 2026-12-26).
 - Publishing a release triggers `.github/workflows/release.yml`, which attaches the zip and the built JS. `dist/` output is not committed.
-- Keep at least one release that is not marked as a pre-release. Without one, the Marketplace offers the latest commit on `main` to install, and as an update (`display_available_version` in core's `marketplace/repositories/base.py`). It ignores `hide_default_branch`. So 0.0.1 is no longer marked as one, though its title and notes say that it is an incomplete test build (owner, 2026-12-31).
+- Work on the `dev` branch. `main` is an empty placeholder, published as `v0.0.0`, and only pre-releases work (owner, 2026-12-31). See [Branches](docs/development.md#branches). Keep `v0.0.0` a full release: without one, the Marketplace offers the latest commit on `main` as an update (`display_available_version` in core's `marketplace/repositories/base.py`) and ignores `hide_default_branch`.
+- After changing `README.md` or `release.yml`, copy them to `main` too. Links in `README.md` are absolute, so that it is the same on both.
 - Test the release as a custom repository before submitting it to `hacs/default`.

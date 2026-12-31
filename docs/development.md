@@ -1,5 +1,21 @@
 # Development
 
+## Branches
+
+- **`dev`** has all the code. Work here, and publish pre-releases from here.
+- **`main`** is what people see and get by default. Until there is a version for general use it is an empty placeholder, published as release `v0.0.0`: an integration that does nothing and says how to get a pre-release. Its `README.md` and `.github/workflows/release.yml` are copies of those on `dev`.
+
+The Marketplace offers the newest full release, or a commit from `main` if there is none. So `v0.0.0` must stay a full release, and every version for testing a pre-release, until the first one for general use. To put the code on `main` then, without a conflict for every file the placeholder left out:
+
+```sh
+git switch main
+git merge --no-commit -s ours dev
+git read-tree -u --reset dev
+git commit
+```
+
+## Setting up
+
 ```sh
 npm start   # starts Home Assistant on port 8123 and rebuilds the card on change
 ```
@@ -31,8 +47,8 @@ The card and the integration share one number, such as `0.1.0`. Every build adds
 
 Raise the last part of the number for fixes and test builds, and the middle one for new functions or a change to the installation format. The hash does not say which build is newer, so only the number does.
 
-1. `python3 dev/version.py` shows the full version. To publish a build for testing, use it as the tag of a GitHub release, such as `v0.0.1-fa45a0c`, and tick **Set as a pre-release**.
-2. To release a build to everybody, publish another GitHub release on the same commit with the number alone as its tag, such as `v0.1.0`.
+1. `python3 dev/version.py` shows the full version. To publish a build for testing, create a GitHub release on `dev` with the number or the full version as its tag, such as `v0.0.2` or `v0.0.2-fa45a0c`, and tick **Set as a pre-release**.
+2. To release to everybody, put the code on `main` as above, then publish a GitHub release there with the number alone as its tag, such as `v0.1.0`.
 3. With the first change to the shipped code after publishing either, set the next number: `python3 dev/version.py 0.0.2`. This sets it in `package.json`, `package-lock.json` and `manifest.json`. Until then, CI fails, because the code differs from what was published with that number.
 4. Never move a tag or replace a release. Publish the next number instead.
 
