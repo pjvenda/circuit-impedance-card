@@ -50,7 +50,7 @@ Every calculated value is an estimate. None of this replaces inspection and test
 | Correcting a voltage probe by hand (`voltage_offset`) | **Built** (not released) |
 | Suggested calibration of voltage probes | Requested. Needs a probe marked as reliable; idle readings are enough to start with |
 | Baseline and drift warnings | Required. [Specification](sensors.md#specification-baseline-and-drift) confirmed. Baseline and change **built** (test builds only), warnings not built |
-| Pan and zoom | Only if real trees prove too large to read |
+| Pan and zoom | **Built** (not released): pinch the tree, or use the buttons below it |
 
 ### Views
 
@@ -249,7 +249,7 @@ As of 2027-01-01. Update this when it changes.
 - **Next** (owner, 2026-12-31): the warning, part B of [baseline and drift](sensors.md#specification-baseline-and-drift), which the owner confirmed on 2027-01-01. Part A is built and published for testing in 0.0.2. Then [general circuits](sensors.md#stage-2-general-circuits). The first release for general use comes after testing. The icon is accepted for now (owner, 2026-12-29).
 - **Cable sizes** (owner, 2026-12-31): the editor offers the usual pairs of flat twin and earth, such as 2.5 mm² with 1.5 mm² earth, and separate sizes for anything else.
 - **Incomplete cables** (owner, 2027-01-01): the card says what is missing, such as "no cable length", instead of "cable part known". A Zs that leaves out such a cable says "minimum".
-- **Zooming** (owner, 2027-01-01): pinching or double-tapping the tree on a phone no longer zooms it. It still scrolls.
+- **Zooming** (owner, 2027-01-01): pinching zooms the tree inside the card, or use the buttons below it. The size is not kept after a reload. Not released: it waits for the owner's word. 0.0.2 wrongly prevents zooming instead.
 - **Needs time, not work:** the alert limits for releases depend on at least 4 weeks of readings from real meters. The feature can be built and tried before that, with a shorter [learning period](#resistance-monitoring-and-alerts). 0.0.1 has been running on the owner's own system, installed through the Marketplace, since 2026-12-31.
 - An older version of the integration may be unable to read an installation once a newer one has saved it. Export it before updating.
 

@@ -52,6 +52,8 @@ See [Options](#options). To use the cards without the integration, copy `circuit
 - "no cable data" means neither `cable` nor `r1_r2` is set for that link, so what it adds or loses is unknown and its Zs is not shown. If a link really adds nothing, set `r1_r2: 0`. "no cable length", "no cable size" and "no earth size" mean that the integration has the rest of that cable, and only this is missing. A Zs marked "minimum" leaves out such a cable on the way, so the real one is higher. For the link from the supply, set `cable` on the consumer unit, but only if your `ze` does not already include that cable.
 - Select a circle, or the link feeding it, for details. The links back to the supply are highlighted and labelled with their breaker and cable, by line conductor size. The details give every conductor size, and a table shows what each step adds.
 
+**Zooming:** on a phone, pinch the tree to make it larger or smaller, and drag it to move around. The buttons below it do the same. At its smallest, the whole tree fits in the card. Select the percentage to go back to the usual size.
+
 ### Resistance on the card
 
 With the [integration](integration.md), select the grid, an appliance, a smart plug or a sub-board in any view to see the estimated line and neutral (L-N) resistance of its wiring. It is not Zs, which uses the earth conductor (L-E). The estimate cannot check the earth.

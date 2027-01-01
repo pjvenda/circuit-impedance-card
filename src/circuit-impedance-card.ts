@@ -20,10 +20,96 @@ import { CircuitImpedanceCardEditor, CircuitImpedancePanel } from "./settings";
 import type { View } from "./types";
 
 const CARD_TYPE = "circuit-impedance-card";
+const MAX_ZOOM = 4;
+/** Around the tree, px */
+const PADDING = 8;
+
+/** Two fingers on the tree */
+interface Pinch {
+  /** Between the fingers when they touched, px */
+  distance: number;
+  zoom: number;
+  /** The point of the tree between them, as shares of its size */
+  at: [number, number];
+}
 const truncate = (text: string, max: number) =>
   text.length > max ? `${text.slice(0, max - 1)}…` : text;
 
 class CircuitImpedanceCard extends InstallationCard {
+  static properties = {
+    ...InstallationCard.properties,
+    _zoom: { state: true },
+  };
+
+  /** Size of the tree. 1 is the size it has by itself. */
+  declare _zoom: number;
+  private _pinch?: Pinch;
+
+  constructor() {
+    super();
+    this._zoom = 1;
+  }
+
+  /** Changes the size, and keeps a point of the tree at the same place in its frame */
+  private async _zoomTo(zoom: number, at: [number, number], x: number, y: number): Promise<void> {
+    const pane = this.renderRoot.querySelector<HTMLElement>(".scroll")!;
+    const tree = pane.querySelector("svg")!;
+    // At the smallest, the whole tree fits. If it already does, it gets no smaller.
+    const own = tree.getBoundingClientRect().width / this._zoom;
+    const smallest = Math.min(1, (pane.clientWidth - 2 * PADDING) / own);
+    this._zoom = Math.min(MAX_ZOOM, Math.max(smallest, zoom));
+    await this.updateComplete;
+    const { width, height } = tree.getBoundingClientRect();
+    pane.scrollLeft = PADDING + at[0] * width - x;
+    pane.scrollTop = PADDING + at[1] * height - y;
+  }
+
+  /** For the buttons: keeps the middle of what is in view */
+  private _zoomBy(factor: number): void {
+    const pane = this.renderRoot.querySelector<HTMLElement>(".scroll")!;
+    const { width, height } = pane.querySelector("svg")!.getBoundingClientRect();
+    const [x, y] = [pane.clientWidth / 2, pane.clientHeight / 2];
+    const at: [number, number] = [
+      (pane.scrollLeft + x - PADDING) / width,
+      (pane.scrollTop + y - PADDING) / height,
+    ];
+    void this._zoomTo(this._zoom * factor, at, x, y);
+  }
+
+  private _touched(event: TouchEvent): void {
+    const [a, b] = event.touches;
+    if (event.touches.length !== 2) {
+      this._pinch = undefined;
+      return;
+    }
+    event.preventDefault();
+    const tree = this.renderRoot.querySelector(".scroll svg")!.getBoundingClientRect();
+    this._pinch = {
+      distance: Math.max(1, Math.hypot(a!.clientX - b!.clientX, a!.clientY - b!.clientY)),
+      zoom: this._zoom,
+      at: [
+        ((a!.clientX + b!.clientX) / 2 - tree.x) / tree.width,
+        ((a!.clientY + b!.clientY) / 2 - tree.y) / tree.height,
+      ],
+    };
+  }
+
+  private _pinched(event: TouchEvent): void {
+    if (!this._pinch || event.touches.length !== 2) return;
+    // Otherwise the browser scrolls too
+    if (event.cancelable) event.preventDefault();
+    const [a, b] = event.touches;
+    const { distance, zoom, at } = this._pinch;
+    const pane = this.renderRoot.querySelector(".scroll")!.getBoundingClientRect();
+    const now = Math.hypot(a!.clientX - b!.clientX, a!.clientY - b!.clientY);
+    void this._zoomTo(
+      (zoom * now) / distance,
+      at,
+      (a!.clientX + b!.clientX) / 2 - pane.x,
+      (a!.clientY + b!.clientY) / 2 - pane.y,
+    );
+  }
+
   getCardSize(): number {
     return Math.ceil((this._layout?.height ?? 200) / 50) + 1;
   }
@@ -40,6 +126,8 @@ class CircuitImpedanceCard extends InstallationCard {
     const byReach = [...nodes].sort((a, b) => reach(b) - reach(a));
     const order = (n: PlacedNode) => DRAW_ORDER[this._viewOf(n).status];
     const links = [...nodes].sort((a, b) => order(a) - order(b));
+    // The size the tree has by itself, for a given width of the card
+    const own = (room: string) => `clamp(${width * 0.8}px, ${room}, ${width * 1.4}px)`;
     return html`
       <ha-card .header=${this._config.title}>
         ${this._renderSelector()}
@@ -51,10 +139,17 @@ class CircuitImpedanceCard extends InstallationCard {
             : nothing
         }
         ${this._renderNotices()}
-        <div class="scroll">
+        <div class="frame"><div
+          class="scroll"
+          style="max-height:calc(${own(`100cqw - ${2 * PADDING}px`)} * ${height / width} + ${2 * PADDING}px)"
+          @touchstart=${this._touched}
+          @touchmove=${this._pinched}
+          @touchend=${this._touched}
+          @touchcancel=${this._touched}
+        >
           <svg
             viewBox="0 0 ${width} ${height}"
-            style="min-width:${width * 0.8}px;max-width:${width * 1.4}px"
+            style="width:calc(${own("100%")} * ${this._zoom})"
             role="group"
             aria-label="Circuit tree: ${VIEW_NAMES[this._view]}"
           >
@@ -64,6 +159,13 @@ class CircuitImpedanceCard extends InstallationCard {
             ${byReach.map((n) => this._renderLinkTarget(n))}
             ${nodes.map((n) => this._renderNode(n))}
           </svg>
+        </div></div>
+        <div class="zoom" role="group" aria-label="Size of the tree">
+          <button type="button" aria-label="Zoom out" @click=${() => this._zoomBy(1 / 1.4)}>−</button>
+          <button type="button" aria-label="Zoom ${Math.round(this._zoom * 100)}%. Reset" @click=${() => this._zoomBy(1 / this._zoom)}>
+            ${Math.round(this._zoom * 100)}%
+          </button>
+          <button type="button" aria-label="Zoom in" @click=${() => this._zoomBy(1.4)}>+</button>
         </div>
         ${
           nodes.some((n) => n.node.config?.cable?.ring)
@@ -248,17 +350,37 @@ class CircuitImpedanceCard extends InstallationCard {
     InstallationCard.styles,
     flowStyles,
     css`
-    /* On a phone, fingers scroll the page and the tree, but do not zoom */
-    ha-card {
+    /* Gives the tree's frame the width of the card to work with */
+    .frame {
+      container-type: inline-size;
+    }
+    /* One finger scrolls. Two zoom the tree, and not the whole page */
+    .scroll {
+      box-sizing: border-box;
+      overflow: auto;
+      padding: 8px; /* PADDING */
       touch-action: pan-x pan-y;
     }
-    .scroll {
-      overflow-x: auto;
-      padding: 8px;
+    .zoom {
+      display: flex;
+      justify-content: flex-end;
+      gap: 6px;
+      padding: 0 16px 12px;
+    }
+    .zoom button {
+      min-width: 36px;
+      height: 32px;
+      padding: 0 8px;
+      font: inherit;
+      font-size: 13px;
+      color: var(--secondary-text-color, #666);
+      background: none;
+      border: 1px solid var(--divider-color, #ddd);
+      border-radius: 16px;
+      cursor: pointer;
     }
     .scroll svg {
       display: block;
-      width: 100%;
       margin: 0 auto;
     }
     .faded .link,
