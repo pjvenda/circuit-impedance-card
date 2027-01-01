@@ -9,7 +9,7 @@ from __future__ import annotations
 from typing import Any
 
 from .estimates import grid_of, grid_status
-from .inference import Findings, infer, might_be_ring
+from .inference import Findings, Live, infer, might_be_ring
 from .installation import KINDS, Breaker, Cable, Installation, Item, _plain, _write_cable
 from .overview import explain
 
@@ -17,14 +17,14 @@ _SENSORS = ("power", "current", "voltage", "voltage_offset", "invert")
 _SOURCES = ("battery", "solar", "generator")
 
 
-def card_config(home: Installation) -> dict[str, Any]:
-    return _Card(home).config()
+def card_config(home: Installation, live: Live | None = None) -> dict[str, Any]:
+    return _Card(home, live).config()
 
 
 class _Card:
-    def __init__(self, home: Installation) -> None:
+    def __init__(self, home: Installation, live: Live | None) -> None:
         self.home = home
-        self.found = infer(home)
+        self.found = infer(home, live)
         self.grid = grid_of(home)
         self.switch = next((i for i in home.items if i.kind == "islanding_switch"), None)
 
@@ -136,6 +136,8 @@ class _Card:
                 inferred.append("ring")
             if inferred:
                 link["inferred"] = inferred
+            if any(findings.inferred[key].live for key in inferred if key != "ring"):
+                link["from_live"] = True
         elif item.cable and isinstance(known := _write_cable(cable), str):
             link["known"] = known
         own = findings.r1_r2

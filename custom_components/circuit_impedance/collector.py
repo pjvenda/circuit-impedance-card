@@ -24,6 +24,7 @@ from homeassistant.core import (
     State,
     callback,
 )
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import (
     async_track_state_change_event,
     async_track_state_report_event,
@@ -69,6 +70,10 @@ MAX_SILENCE = 600
 # differences are readings that arrived out of order.
 CLOCK_SET_BACK = 60
 
+# A guess from the resistance changes only when that moved by more than this
+# share, so that it does not change with every load step
+KEEP_WITHIN = 0.05
+
 UNITS = {
     CONF_VOLTAGE: (ElectricPotentialConverter, UnitOfElectricPotential.VOLT),
     CONF_CURRENT: (ElectricCurrentConverter, UnitOfElectricCurrent.AMPERE),
@@ -96,6 +101,17 @@ def device_id(entry: ConfigEntry, item: str | None = None) -> str:
 def store(hass: HomeAssistant, entry_id: str, item: str | None = None) -> Store[dict[str, Any]]:
     """The steps of one estimate. Without an item, those of the supply."""
     return Store(hass, 1, f"{DOMAIN}.{entry_id}" + (f".{item}" if item else ""))
+
+
+def resistance_signal(entry_id: str) -> str:
+    """Sent when the resistances behind guesses about cables have changed."""
+    return f"{DOMAIN}_{entry_id}_resistance"
+
+
+def live_resistances(entry: ConfigEntry) -> dict[str, tuple[float, float]]:
+    """Resistances to guess cables from, by item id, with their standard errors."""
+    running = entry.runtime_data if entry.state is ConfigEntryState.LOADED else {}
+    return {id: each.settled for id, each in running.items() if id and each.settled}
 
 
 async def _collected(
@@ -217,6 +233,8 @@ class Collector:
         learning_days: int = DEFAULT_LEARNING_DAYS,
     ) -> None:
         self._hass = hass
+        self._signal = resistance_signal(entry_id)
+        self.settled: tuple[float, float] | None = None
         self.source = source
         self._store = store(hass, entry_id, item)
         self._settings = settings_for(source, steps_needed)
@@ -482,11 +500,32 @@ class Collector:
             if self._is_learning
             else None
         )
+        if (settled := self._settle()) != self.settled:
+            self.settled = settled
+            async_dispatcher_send(self._hass, self._signal)
         if self.estimate.steps != self._saved or self.watch != watched:
             self._saved = self.estimate.steps
             self._store.async_delay_save(self._to_store, SAVE_DELAY)
         for listener in self._listeners:
             listener()
+
+
+    def _settle(self) -> tuple[float, float] | None:
+        """The resistance to guess a cable from.
+
+        The baseline if there is one, so that a rise does not look like a
+        longer cable.
+        """
+        if self.baseline:
+            return self.baseline.resistance, self.baseline.error
+        if self.status is Status.SENSOR_UNAVAILABLE:
+            return self.settled
+        if self.status is not Status.OK:
+            return None
+        now = self.estimate.resistance, self.estimate.error
+        if self.settled and abs(now[0] - self.settled[0]) <= KEEP_WITHIN * self.settled[0]:
+            return self.settled
+        return now
 
 
 def _iso(time: float) -> str:

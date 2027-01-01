@@ -12,7 +12,7 @@ from typing import Any
 LIBRARY: dict[str, Any] = json.loads(
     Path(__file__).with_name("reference.json").read_text(encoding="utf-8")
 )
-LIST_URL = "https://github.com/pjvenda/circuit-impedance-card/blob/main/docs/reference.md"
+LIST_URL = "https://github.com/pjvenda/circuit-impedance-card/blob/dev/docs/reference.md"
 
 STATUSES = {
     "published": "Stated by the source",

@@ -13,10 +13,12 @@ No Home Assistant code belongs here.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 from math import log
 
+from .estimates import Wiring, wiring
 from .installation import KINDS, Cable, Installation, Item
 from .reference import by_size, cite, values
 
@@ -41,6 +43,13 @@ MOST_ZE = values("ze_existing_supplies")["98%"]
 MIN_DIFFERENCE = 0.1
 # Our own choice: a size must fit this well, and the next one much worse
 CLOSE_FIT = 0.07
+# Our own choice: a live resistance less certain than this is not used. Three
+# standard errors, as a share of what is left for the cable
+LIVE_SPREAD = 0.2
+
+Live = Mapping[str, tuple[float, float]]
+"""Line-neutral resistance from load steps up to an item, by its id, and its
+standard error, in ohms."""
 
 
 class Source(StrEnum):
@@ -58,6 +67,8 @@ class Value:
     source: Source
     basis: str = ""
     """Why, for an estimate."""
+    live: bool = False
+    """From the line-neutral resistance that load steps gave."""
 
     @property
     def guess(self) -> bool:
@@ -104,17 +115,36 @@ def are_tails(installation: Installation, item: Item) -> bool:
     )
 
 
-def infer(installation: Installation) -> dict[str, Findings]:
+@dataclass(frozen=True)
+class _Measured:
+    """What load steps say about one cable."""
+
+    ohms: float
+    """Line plus neutral."""
+    whole: bool
+    """It is measured at the end of the cable, and not part way along it."""
+    between: str
+    to: str
+    """The two ends, in words."""
+
+
+def _loop_per_metre(cable: Cable) -> float:
+    """Line plus neutral at 20 °C, ohms."""
+    return (COPPER[cable.live] + COPPER[cable.neutral or cable.live]) / 1000
+
+
+def infer(installation: Installation, live: Live | None = None) -> dict[str, Findings]:
     """Findings for each item, by id."""
-    return _Inference(installation).run()
+    return _Inference(installation, live or {}).run()
 
 
 class _Inference:
-    def __init__(self, installation: Installation) -> None:
+    def __init__(self, installation: Installation, live: Live) -> None:
         self.home = installation
         self.found = {item.id: Findings() for item in installation.items}
         self.grid = next((i for i in installation.items if i.kind == "grid"), None)
         self.ze = self._supply_impedance()
+        self.live = self._live_cables(live)
 
     def run(self) -> dict[str, Findings]:
         # The root comes first, and every item after what it is connected to
@@ -180,6 +210,13 @@ class _Inference:
                 basis = f"from {measured.basis} and {cable.length:g} m, if it is twin and earth"
                 findings.inferred["live"] = Value(live, Source.ESTIMATED, basis)
                 findings.inferred["cpc"] = Value(cpc, Source.ESTIMATED, basis)
+        elif live is None and cable.length and (size := self._live_size(item, findings)):
+            live = size
+            if cpc is None:
+                cpc = TWIN_AND_EARTH.get(live)
+                if cpc is not None:
+                    basis = f"the earth size in {live:g} mm² twin and earth, if that is the cable"
+                    findings.inferred["cpc"] = Value(cpc, Source.ESTIMATED, basis, live=True)
         elif live is not None and cpc is None and not are_tails(self.home, item):
             if (cpc := TWIN_AND_EARTH.get(live)) is not None:
                 basis = f"the earth size in {live:g} mm² twin and earth, if that is the cable"
@@ -198,15 +235,107 @@ class _Inference:
                     length * (4 if ring else 1), Source.ESTIMATED, f"from {sizes}"
                 )
 
+        length = cable.length
+        if live is not None and length is None and not measured:
+            length = self._live_length(item, live, findings)
+
         if measured:
             findings.r1_r2 = measured
-        elif live is not None and cpc is not None and cable.length:
-            total = (COPPER[live] + COPPER[cpc]) * cable.length / 1000
+        elif live is not None and cpc is not None and length:
+            total = (COPPER[live] + COPPER[cpc]) * length / 1000
             guesses = [value.basis for value in findings.inferred.values()]
             if unsure:
                 guesses.append("treating it as a radial, because ring or radial is not entered. A ring would be a quarter of this")
             source = Source.ESTIMATED if guesses else Source.CALCULATED
             findings.r1_r2 = Value(total / 4 if ring else total, source, "; ".join(guesses))
+
+    # From the live line-neutral resistance
+
+    def _live_cables(self, live: Live) -> dict[str, _Measured]:
+        """What it says about single cables, by the id of the item each one feeds.
+
+        Only if every other cable on the way was entered and is used up to its
+        end. Of several points along one cable, the furthest counts.
+        """
+        found: dict[str, _Measured] = {}
+        for item in self.home.items:
+            if item.id not in live:
+                continue
+            ohms, error = live[item.id]
+            if not isinstance(source := wiring(self.home, item), Wiring):
+                continue
+            way = [item, *(self.home.item(each) for each in source.between)]
+            cables = [each for each in way if KINDS[each.kind].has_cable]
+            if not cables:
+                continue
+            cable, *others = cables
+            known = [self._entered_loop(each) for each in others]
+            if None in known:
+                continue
+            left = ohms - sum(known)
+            if left <= 0 or 3 * error > LIVE_SPREAD * left:
+                continue
+            whole = cable is item or cable.single_load is True
+            if cable.id not in found or left > found[cable.id].ohms:
+                words = f"between {source.upstream_name} and {source.name}"
+                found[cable.id] = _Measured(left, whole, words, source.name)
+        return found
+
+    @staticmethod
+    def _entered_loop(item: Item) -> float | None:
+        """Line plus neutral of a cable that is used up to its end, at 20 °C."""
+        cable = item.cable
+        if not KINDS[item.kind].passes or not cable or cable.live is None or not cable.length:
+            return None
+        return _loop_per_metre(cable) * cable.length
+
+    def _live_length(self, item: Item, size: float, findings: Findings) -> float | None:
+        if (found := self.live.get(item.id)) is None:
+            return None
+        cable = item.cable or Cable(live=size)
+        length = found.ohms / _loop_per_metre(cable)
+        basis = (
+            f"from {size:g} mm² and the live line-neutral (L-N) resistance of {found.ohms:.3f} Ω {found.between}. "
+            "A warm cable, joints and plug contacts make it come out too long"
+        )
+        if found.whole and not cable.ring and not might_be_ring(item):
+            findings.inferred["length"] = Value(length, Source.ESTIMATED, basis, live=True)
+            return length
+        radial = f"about {length:.0f} m long"
+        if not found.whole:
+            radial += f" up to {found.to} and can go on beyond it"
+        # Current flows both ways round, so halfway gives the most
+        ring = f"a loop of {length * 4:.0f} m or more"
+        said = (
+            ring if cable.ring
+            else radial if cable.ring is False
+            else f"{radial} if this is a radial, or {ring} if it is a ring"
+        )
+        findings.notes.append(f"Perhaps the cable is {said}, {basis}.")
+        return None
+
+    def _live_size(self, item: Item, findings: Findings) -> float | None:
+        """The size that fits between a cable at 20 °C and one at operating temperature."""
+        found, cable = self.live.get(item.id), item.cable
+        if found is None or not found.whole or cable is None or cable.ring or cable.neutral:
+            return None
+        if might_be_ring(item):
+            findings.notes.append("Say whether this is a ring or a radial to work out the cable size.")
+            return None
+        per_metre = found.ohms * 1000 / cable.length / 2
+        warmest = max(self.home.temperature_factor, 1 + CLOSE_FIT)
+        fits = [
+            size for size, cold in COPPER.items()
+            if 1 - CLOSE_FIT <= per_metre / cold <= warmest
+        ]
+        if len(fits) != 1:
+            return None
+        basis = (
+            f"from {cable.length:g} m and the live line-neutral (L-N) resistance of {found.ohms:.3f} Ω {found.between}, "
+            "if it is copper and there is no poor connection on the way"
+        )
+        findings.inferred["live"] = Value(fits[0], Source.ESTIMATED, basis, live=True)
+        return fits[0]
 
     def _resistance(self, item: Item) -> Value | None:
         """R1+R2 without using the cable: entered, or from test results."""

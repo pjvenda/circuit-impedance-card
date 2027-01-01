@@ -42,15 +42,15 @@ Every calculated value is an estimate. None of this replaces inspection and test
 | Setting up circuits visually | **Built** on the diagram (not released), which replaced the integration's setup dialogs |
 | Editing on the diagram | **Built** (not released): in the card's settings and on the integration's page. See [Setting up circuits](#setting-up-circuits) |
 | Matching sensors when importing | **Built** in the integration (not released). See [Installation format](schema.md#matching-sensors) |
-| Inferred cable length and size | **Built** in the integration (not released). The card shows the results, marked as guesses |
+| Inferred cable length and size | **Built** in the integration (test builds; from the live resistance, not released). The card shows the results, marked as guesses |
 | Finding and describing spurs on ring circuits | Requested (owner, 2026-12-28), noted for [later](sensors.md#later) |
 | Resistance estimator | **Built** (not released, tried on one incomer) |
 | Resistance monitoring in this repo | Decided |
 | Companion integration | Supply resistance, describing circuits, and the wiring to appliances, plugs and sub-boards **built** (test builds only). General circuits, a baseline, the change from it and a warning **built** (test builds only) |
 | Correcting a voltage probe by hand (`voltage_offset`) | **Built** (not released) |
 | Suggested calibration of voltage probes | Requested. Needs a probe marked as reliable; idle readings are enough to start with |
-| Baseline and drift warnings | Required. [Specification](sensors.md#specification-baseline-and-drift) confirmed. **Built** (baseline and change in test builds, the warning not released). Its limits are provisional until there are 4 weeks of real readings |
-| Pan and zoom | **Built** (not released): pinch the tree, or use the buttons below it |
+| Baseline and drift warnings | Required. [Specification](sensors.md#specification-baseline-and-drift) confirmed. **Built** (test builds only). Its limits are provisional until there are 4 weeks of real readings |
+| Pan and zoom | **Built** (test builds only): pinch the tree, or use the buttons below it |
 
 ### Views
 
@@ -217,7 +217,7 @@ Length and CSA are both optional, and are worked out where there is enough infor
 - **Length known, CSA missing:** choose the nearest standard line/CPC pair, only when the match is close and clearly better than the next. Otherwise leave it unknown. For example, 2.5/1.5 and 4/1.5 differ by only about 15% per metre.
 - **Both missing:** do not guess. A known R1+R2 is still enough for Zs, but not for voltage drop.
 - Never infer CSA from the breaker rating. An undersized cable is exactly the fault that would hide.
-- Never infer from live sensors. **Under review:** the owner wants to use the live line-neutral resistance to guess a length when the size is known (2027-01-01). Not built, and to be confirmed first. Length = resistance × 1000 ÷ (line + neutral resistance per metre), which only works if the estimate covers that one cable: an estimate runs from a board to an appliance, plug or other board, so it includes every cable, joint and plug contact between them, and for a plug on a ring or part way along a circuit it is not the full length. Meter errors and the cable's temperature add to it. It would be marked "≈" with its basis, would give a length for Zs only as a guess, and could not be used to judge the same resistance.
+- The live line-neutral resistance gives a length or size only as a last choice (owner, 2027-01-01). See [the rules](schema.md#from-the-live-resistance). It is never used to judge the same resistance.
 - Mark inferred values "≈" and do not write them to the config. A value inferred from a measured Zs cannot be used to check that same reading, so do not show a measured vs calculated comparison there.
 
 ### Resistance monitoring and alerts
@@ -237,7 +237,7 @@ All of this is specified in [Specification: baseline and drift](sensors.md#speci
 
 As of 2027-01-01. Update this when it changes.
 
-- **Branches** (owner, 2026-12-31): code is on `dev`, and `main` is an empty placeholder. See [Branches](development.md#branches). Live since 2026-12-31: `v0.0.0` is the placeholder, and `v0.0.1` a pre-release.
+- **Branches** (owner, 2026-12-31): code is on `dev`, and `main` is an empty placeholder. See [Branches](development.md#branches). Live since 2026-12-31: `v0.0.0` is the placeholder. The pre-releases are `v0.0.1`, `v0.0.2` and `v0.0.3` (2027-01-01).
 - **Versions** (owner, 2026-12-30): every build has its commit in its version, such as `0.1.0-0ab32c1`, and a release is its alias, `0.1.0`. The first ones, from 0.0.1, are for the owner's testing. See [Releasing](development.md#releasing). The installation format has [its own version](schema.md#format-versions), and older ones are converted.
 - **Last built** (2026-12-29): the [Board card](#board-card), and [editing on the diagram](#setting-up-circuits). The editor was checked in a separate Home Assistant 2026.12: adding, changing, moving and removing items, a change made in two windows at once, the card's settings, the page, a dark theme and a phone width.
 - **One page for setup** (owner, 2026-12-29): the [page](#setting-up-circuits) replaced the setup dialogs. Checked in a separate Home Assistant 2026.12 with two installations: importing with mistakes, matching sensors, the review, export, a change made in two windows at once, starting an estimate again, and the page's address being taken.
@@ -246,10 +246,11 @@ As of 2027-01-01. Update this when it changes.
 - **Also built:** the card shows those results in the details panel, in all three views. See the [specification](sensors.md#specification-resistance-on-the-card). Zs and Ze are labelled line-earth (L-E) wherever they show (owner, 2026-12-28).
 - **Simulator:** it now has a gateway between the supplies and the consumer unit. A separate Home Assistant with 5 load steps each gave 0.107 Ω for the supply (0.10 Ω true), 0.0054 Ω for the cable to the consumer unit (0.0052 Ω) and 0.267 Ω for the kettle plug (0.267 Ω).
 - **Guess marks** (owner, 2026-12-28): built. The "?" on a circle belongs to impedance, so only the Impedance view shows it. In the Load and Voltage views, the details panel names the items whose guessed cable a cable loss, voltage or drop rests on.
-- **Next** (owner, 2026-12-31): [general circuits](sensors.md#stage-2-general-circuits). [Baseline and drift](sensors.md#specification-baseline-and-drift) is built: part A is in 0.0.2, and the warning waits for 0.0.3. Guessing a cable's length from the live resistance stays [under review](#inferred-cable-data). The first release for general use comes after testing. The icon is accepted for now (owner, 2026-12-29).
+- **Next** (owner, 2026-12-31): [general circuits](sensors.md#stage-2-general-circuits). [Baseline and drift](sensors.md#specification-baseline-and-drift) is published in 0.0.3, with the warning. The [proposal for general circuits](sensors.md#stage-2-general-circuits) has open points for the owner to confirm before it is built. The first release for general use comes after testing. The icon is accepted for now (owner, 2026-12-29).
 - **Cable sizes** (owner, 2026-12-31): the editor offers the usual pairs of flat twin and earth, such as 2.5 mm² with 1.5 mm² earth, and separate sizes for anything else.
-- **Incomplete cables** (owner, 2027-01-01): the card says what is missing, such as "no cable size", instead of "cable part known". A length that is not known gets no label on the diagrams, and only the details say so (not released). A Zs that leaves out such a cable says "minimum".
-- **Zooming** (owner, 2027-01-01): pinching zooms the tree inside the card, or use the buttons below it. The size is not kept after a reload. Not released: it waits for the owner's word. 0.0.2 wrongly prevents zooming instead.
+- **Incomplete cables** (owner, 2027-01-01): the card says what is missing, such as "no cable size", instead of "cable part known". A length that is not known gets no label on the diagrams, and only the details say so. A Zs that leaves out such a cable says "minimum".
+- **Zooming** (owner, 2027-01-01): pinching zooms the tree inside the card, or use the buttons below it. The size is not kept after a reload. In 0.0.3.
+- **Guesses from the live resistance** (owner, 2027-01-01): built, not released. They give a cable's [length or size](schema.md#from-the-live-resistance). Checked in a separate Home Assistant with made-up load steps: 20 m for 0.30 Ω of 2.5 mm², and 6 mm² for 0.077 Ω over 12 m.
 - **Needs time, not work:** the alert limits for releases depend on at least 4 weeks of readings from real meters. The feature can be built and tried before that, with a shorter [learning period](#resistance-monitoring-and-alerts). 0.0.1 has been running on the owner's own system, installed through the Marketplace, since 2026-12-31.
 - An older version of the integration may be unable to read an installation once a newer one has saved it. Export it before updating.
 

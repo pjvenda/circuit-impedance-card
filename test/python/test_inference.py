@@ -153,6 +153,94 @@ class Cables(unittest.TestCase):
             self.assertEqual(one(cable="radial 2.5/1.5", breaker="B20", tests=[{"zs": zs}]).inferred, {})
 
 
+METER = {"power": "sensor.p", "voltage": "sensor.v"}
+
+
+def measured(cable, ohms, kind="appliance", error=0.002, circuit=None, **top):
+    """A circuit C to an item X that measures its own voltage, and the live resistance to there."""
+    home = house({"circuit": "C", "cable": cable, "connected": [
+        {kind: "X", "estimate": True, "sensors": METER}], **({"single_load": True} if circuit is None else circuit)},
+        sensors={"voltage": "sensor.main"}, **top)
+    return inference.infer(home, {"x": (ohms, error)})["c"]
+
+
+class LiveResistance(unittest.TestCase):
+    """25 m of 2.5 mm² is 2 x 7.41 x 25 / 1000 = 0.3705 Ω, line plus neutral."""
+
+    def test_length_from_the_size(self):
+        found = measured("radial 2.5/1.5", 0.3705)
+        length = found.inferred["length"]
+        self.assertAlmostEqual(length.value, 25, places=3)
+        self.assertTrue(length.guess and length.live and found.r1_r2.guess and found.zs.guess)
+        self.assertIn("between Main and X", length.basis)
+        self.assertIn("too long", length.basis)
+        self.assertAlmostEqual(found.r1_r2.value, 0.48775, places=5)
+        # The earth does not matter for the length, but does for Zs
+        odd = measured({"live": 25, "ring": False}, 2 * 0.727 * 0.025)
+        self.assertEqual((round(odd.inferred["length"].value), odd.r1_r2), (25, None))
+        thin = measured({"live": 2.5, "neutral": 1.5, "cpc": 1.5, "ring": False}, 0.025 * (7.41 + 12.1))
+        self.assertAlmostEqual(thin.inferred["length"].value, 25, places=3)
+
+    def test_size_from_the_length(self):
+        for size, cold in inference.COPPER.items():
+            for warmer in (1, 1.1, 1.19):
+                found = measured("radial 25 m", 2 * cold * 0.025 * warmer, error=0.0001).inferred
+                self.assertEqual(found["live"].value, size)
+                self.assertTrue(found["live"].live)
+        found = measured("radial 25 m", 0.3705)
+        self.assertEqual(found.inferred["cpc"].value, 1.5)
+        self.assertAlmostEqual(found.r1_r2.value, 0.48775, places=5)
+        # Between two sizes, neither is picked
+        self.assertEqual(measured("radial 25 m", 0.3705 * 1.35).inferred, {})
+
+    def test_part_of_a_cable_is_only_described(self):
+        for cable, said in (("radial 2.5/1.5", "about 25 m long up to X and can go on beyond it"),
+                            ("ring 2.5/1.5", "a loop of 100 m or more")):
+            found = measured(cable, 0.3705, kind="plug", circuit={})
+            self.assertNotIn("length", found.inferred)
+            self.assertIn(said, found.notes[0])
+            self.assertIsNone(found.r1_r2)
+        self.assertEqual(measured("radial 25 m", 0.3705, kind="plug", circuit={}).inferred, {})
+
+    def test_an_unknown_shape_is_not_decided(self):
+        found = measured("2.5/1.5", 0.3705)
+        self.assertNotIn("length", found.inferred)
+        self.assertIn("25 m long if this is a radial, or a loop of 100 m or more if it is a ring", found.notes[0])
+        found = measured("25 m", 0.3705)
+        self.assertNotIn("live", found.inferred)
+        self.assertIn("ring or a radial", found.notes[0])
+
+    def test_entered_values_and_tests_come_first(self):
+        self.assertEqual(measured("radial 2.5/1.5, 30 m", 0.3705).inferred.keys() & {"live", "cpc", "length"}, set())
+        found = measured("radial 2.5/1.5", 0.9, circuit={"single_load": True, "r1_r2": 0.48775})
+        self.assertAlmostEqual(found.inferred["length"].value, 25, places=2)
+        self.assertFalse(found.inferred["length"].live)
+        self.assertEqual(measured(None, 0.3705).inferred, {})  # Nothing known, so nothing guessed
+
+    def test_an_uncertain_result_is_not_used(self):
+        self.assertEqual(measured("radial 2.5/1.5", 0.3705, error=0.03).inferred.get("length"), None)
+
+    def board(self, shed, ohms):
+        home = house({"board": "Garage", "cable": "6 mm², 20 m" if shed else "6/2.5", **({} if shed else {"sensors": METER}),
+                      "connected": [{"board": "Shed", "cable": "2.5/1.5", "sensors": METER}] if shed else []},
+                     sensors={"voltage": "sensor.main"})
+        return inference.infer(home, {"shed" if shed else "garage": (ohms, 0.001)})["shed" if shed else "garage"]
+
+    def test_boards_and_the_cables_before_them(self):
+        self.assertAlmostEqual(self.board(False, 2 * 3.08 * 0.02).inferred["length"].value, 20, places=3)
+        # 20 m of 6 mm² comes first, and is known
+        self.assertAlmostEqual(self.board(True, 2 * 3.08 * 0.02 + 2 * 7.41 * 0.01).inferred["length"].value, 10, places=3)
+        self.assertNotIn("length", self.board(True, 0.1).inferred)
+
+    def test_the_furthest_point_counts(self):
+        home = house({"circuit": "C", "cable": "radial 2.5/1.5", "connected": [
+            {"plug": n, "estimate": True, "sensors": {"power": f"sensor.p{n}", "voltage": f"sensor.v{n}"}} for n in "xy"]},
+            sensors={"voltage": "sensor.main"})
+        notes = inference.infer(home, {"x": (0.1482, 0.001), "y": (0.2964, 0.001)})["c"].notes
+        self.assertEqual(len([n for n in notes if "Perhaps" in n]), 1)
+        self.assertIn("20 m", notes[0])
+
+
 class Breakers(unittest.TestCase):
     def common(self, **fields):
         return one(**fields).inferred.get("breaker")

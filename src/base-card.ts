@@ -32,7 +32,7 @@ import type {
 } from "./types";
 
 const SOURCES_URL =
-  "https://github.com/pjvenda/circuit-impedance-card/blob/main/docs/reference.md";
+  "https://github.com/pjvenda/circuit-impedance-card/blob/dev/docs/reference.md";
 export const VIEW_NAMES: Record<View, string> = {
   impedance: "Impedance (Zs)",
   load: "Load",
@@ -167,10 +167,11 @@ export function cableText(config?: NodeConfig): string | undefined {
     return [config?.known && partialCable(config.known), resistance].filter(Boolean).join(" · ") || undefined;
   }
   const { live, length } = guessMarks(config!);
-  return `${live}${cable.live} mm² · ${length}${metres(cable.length)}${cable.ring ? " ring" : ""}`;
+  return `${live}${cable.live} mm² · ${metres(cable.length, length)}${cable.ring ? " ring" : ""}`;
 }
 
-const metres = (length: number) => `${Number(length.toFixed(1))} m`;
+/** A guess is never exact enough for decimals. */
+const metres = (length: number, mark: string) => `${mark}${Number(length.toFixed(mark ? 0 : 1)) || "<1"} m`;
 
 /** "≈" for the parts of a cable that are guesses */
 function guessMarks({ inferred = [] }: NodeConfig) {
@@ -188,7 +189,7 @@ function cableDetails(config?: NodeConfig): string | undefined {
     neutral === live
       ? `${mark.live}${live} mm² line and neutral`
       : `${mark.live}${live} mm² line, ${neutral} mm² neutral`;
-  return `${lineAndNeutral}, ${mark.cpc}${cpc} mm² earth, ${mark.length}${metres(length)}${ring ? " ring" : ""}`;
+  return `${lineAndNeutral}, ${mark.cpc}${cpc} mm² earth, ${metres(length, mark.length)}${ring ? " ring" : ""}`;
 }
 
 /** Shown wherever a corrected voltage is, so that a correction is never hidden */
@@ -1048,7 +1049,8 @@ export abstract class InstallationCard extends LitElement {
       rows.push(["Current in its cable", `${live.partial ? "At least " : ""}${amps(live.amps)}`]);
     }
     rows.push(...supplyRows(node));
-    if (node.linkLoop) {
+    // Not if the cable was guessed from the live resistance: they would always agree
+    if (node.linkLoop && !node.config?.from_live) {
       rows.push([
         "Line and neutral resistance of its cable, from cable data",
         `${isCableGuess(node) ? "≈" : ""}${ohms(node.linkLoop)}`,

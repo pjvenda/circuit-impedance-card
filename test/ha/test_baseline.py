@@ -149,3 +149,34 @@ async def test_warning_is_unknown_without_a_result(hass, entry, page):
     entry.runtime_data["kettle"].tick(dt_util.utcnow())
     await hass.async_block_till_done()
     assert hass.states.get(HIGH).state == "unknown"
+
+
+async def test_guesses_a_length_from_the_resistance(hass, freezer, entry, page):
+    """The kettle is a plug, so it only says how far the cable goes at least."""
+    assert (await page.edit("kitchen", cable={"shape": "radial", "live": "2.5"}))["saved"]
+
+    async def notes():
+        return " ".join(next(i for i in (await page.load())["items"] if i["id"] == "kitchen")["notes"])
+
+    assert "about 20 m long up to Kettle" in await notes()  # 0.30 Ω at 14.82 mΩ/m
+    await page.call("baseline", item="kettle", action="confirm")
+    # After a rise it still uses the baseline, so that the rise does not look like more cable
+    await later(House(hass, freezer), entry.runtime_data["kettle"], 11, 0.40)
+    assert "about 20 m long up to Kettle" in await notes()
+    await page.call("restart", version=version_of(entry), item="kettle")
+    assert "long up to" not in await notes()
+
+
+async def test_the_card_hears_of_a_new_guess(hass, freezer, entry, page, hass_ws_client):
+    await page.edit("kitchen", cable={"shape": "radial", "live": "2.5"})
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": f"{DOMAIN}/subscribe"})
+    assert (await client.receive_json())["success"]
+
+    def found(message):
+        node = next(n for n in message["event"]["config"]["nodes"] if n["id"] == "kitchen")
+        return " ".join(node["notes"])
+
+    assert "about 20 m" in found(await client.receive_json())
+    await later(House(hass, freezer), entry.runtime_data["kettle"], 9, 0.45)
+    assert "about 30 m" in found(await client.receive_json()) or "about 30 m" in found(await client.receive_json())

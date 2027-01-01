@@ -59,6 +59,8 @@ export interface WorkedOut {
   guess?: string;
   /** Parts of `cable` that are guesses */
   inferred?: ("live" | "cpc" | "length" | "ring")[];
+  /** Its length or size is a guess from the live resistance */
+  from_live?: boolean;
   /** The known parts of an incomplete cable, as text */
   known?: string;
   /** What was guessed and why, and what is not known. May contain links. */

@@ -80,6 +80,16 @@ Each change is saved as you make it, for every card that shows the installation.
 - **If you move a smart plug to another socket,** choose **Start again** under **Resistance estimates**. The integration cannot tell, and the result would shift as if the wiring had changed. A different appliance in the same plug and socket does not matter.
 - A meter on the circuit, if there is one, is used to leave out moments when something else on the circuit switched too.
 
+### Cable lengths and sizes from the resistance
+
+If a cable's size is known but not its length, or its length but not its size, the integration guesses the other from the live resistance. Guesses are marked "≈", are never saved, and give way to anything you enter.
+
+- This works for the cable to a sub-board, and for a circuit marked as feeding only one appliance.
+- For a smart plug, or an appliance that shares its circuit, the details only say how far the cable goes up to there.
+- A length comes out too long if the cable is warm or has joints, or if there is a poor connection. So it does not show that a connection is good.
+
+The [rules](schema.md#from-the-live-resistance) say when there is no guess.
+
 ### Baseline and change
 
 A baseline is the resistance that later results are compared with. It says what was normal when it was set, **not that the wiring was sound.**

@@ -18,7 +18,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from .card import card_config
-from .collector import device_id
+from .collector import device_id, live_resistances, resistance_signal
 from .const import CONF_INSTALLATION, DOMAIN
 from .estimates import TURNED_OFF, Wiring, estimates
 from .installation import Installation, read
@@ -34,7 +34,7 @@ def card_message(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
     if not stored:
         return {"entry": entry.entry_id, "config": None}
     home = read(stored)
-    config, found = card_config(home), _resistances(hass, entry, home)
+    config, found = card_config(home, live_resistances(entry)), _resistances(hass, entry, home)
     if None in found and not config["supply"].get("off_grid"):
         config["supply"]["resistance"] = found[None]
     for each in (*config["nodes"], *config["sources"]):
@@ -129,12 +129,19 @@ def follow(
             send(entry)
 
     @callback
+    def measured() -> None:
+        """A guess about a cable can rest on a live resistance."""
+        if message(hass, entry) != sent:
+            send(entry)
+
+    @callback
     def ours(data: er.EventEntityRegistryUpdatedData) -> bool:
         found = er.async_get(hass).async_get(data["entity_id"])
         return found is not None and found.config_entry_id == entry.entry_id
 
     stops = [
         async_dispatcher_connect(hass, SIGNAL_CONFIG_ENTRY_CHANGED, changed),
+        async_dispatcher_connect(hass, resistance_signal(entry.entry_id), measured),
         hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, renamed, event_filter=ours),
     ]
 

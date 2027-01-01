@@ -32,7 +32,7 @@ Example with made-up figures: a 50 A step that lowers the voltage by 5 V gives 0
 - It mostly shows resistance, not reactance, because household loads are mostly resistive.
 - It is **not** Ze or Zs. On TN-C-S the two can be close, because neutral and earth share a conductor outside the house, but never fill in `supply.ze` from it.
 - It does not show spare transformer capacity. That is a thermal limit set by everyone's load, while resistance is nearly constant.
-- Cable length can be inferred only roughly (a factor of two or three), because conductor sizes are unknown. Do not offer this as a feature.
+- The length of the supply cable can be inferred only roughly (a factor of two or three), because its conductor sizes are unknown. Do not offer this as a feature. For a circuit's own cable, see [From the live resistance](schema.md#from-the-live-resistance).
 
 **Voltage probes cannot be compared directly**
 
@@ -582,11 +582,39 @@ A circuit with a power meter at the board and one or more voltage probes along i
 | Before the probe, or on another branch | Only the part of the cable they share, so it is too low |
 | Elsewhere on a ring | Too low, because current flows both ways round |
 
-- **Each probe gets its own result,** shown as "≥". It comes from the highest group of steps that agree, not the median of all, so that loads nearer the board do not pull it down. A single high step is noise, so a group needs enough steps to count.
+- **Each probe gets its own result,** shown as "≥". It comes from the highest group of steps that agree, not the median of all, so that loads nearer the board do not pull it down. A single high step is noise, so a group needs enough steps to count. The [trial](#trial-on-made-up-data) shows how to find that group.
 - **Several probes help on a radial.** If a probe further along drops clearly more than a nearer one, the load is beyond the nearer one, so that step gives the full resistance to the nearer one. This compares changes only, so probe offsets do not matter.
-- **Each probe is an item of its own,** placed in order along the circuit. How to write this in the format is open.
 - **Drift is weaker evidence here.** Using an appliance in a different socket can look like a change in the wiring. Compare only similar steps, and never treat the result like one from stage 1.
-- Try the grouping on synthetic data, then on real readings, before showing results to users.
+- The grouping has been tried on made-up data. Try it on real readings before showing results to users.
+
+#### Trial on made-up data
+
+2027-01-01. A radial with 0.37 Ω of line and neutral, a meter at the board and a probe 60% of the way along. Loads of 2 to 13 A switch at five places, with 0.15 V of noise on each voltage reading and a cable that warms by up to 10 °C. Each run had 200 steps.
+
+**Simply taking the highest steps that agree within 8% fails.** With 5 steps needed, it read 9% to 33% too high whenever 10% or more of the loads were beyond the probe, because it picks out the noise.
+
+**The highest peak works.** Each step counts as a spread as wide as its own error, which is smaller for larger loads. The result is the highest peak that has at least 10 steps and is at least 15% as high as the highest density:
+
+| Steps at or beyond the probe | Result ÷ true value, readings in 0.1 V | Readings in 1 V | Runs more than 10% too high |
+| --- | --- | --- | --- |
+| None or 2% | 0.65 | 0.55 | 0% |
+| 10% | 0.65 | 0.56 | 0% |
+| 30% | 0.98 | 0.58 | 0% |
+| 60% | 1.01 | 0.97 | 0% |
+| All | 1.02 | 1.02 | 0% and 3% |
+
+- These are typical results of 60 runs for each case. With twice the noise, up to 8% of runs were more than 10% too high.
+- It rarely reads too high, so "≥" is right. It can be far too low if few loads are beyond the probe, and nothing in the readings shows that. So it must never be used to say that a cable is short or a connection good.
+- On a ring, it typically gave half of the most that the probe can show, which is itself at most a quarter of the loop.
+- With 50 steps and readings in 1 V, there was often no result. So this needs more steps than the 20 of stage 1.
+
+#### Proposal, to be confirmed by the owner
+
+1. **Format:** no new kind. A probe is a `plug` with a voltage sensor and `estimate: yes`, on a circuit with its own power or current sensor. Today that gives no estimate unless the circuit is `single_load`.
+2. **Order along the circuit:** not entered at first. Each probe gets its own result. Comparing probes can come later, if real readings show that it helps.
+3. **Steps needed:** 50 for a result, and the latest 200 are kept.
+4. **No baseline or warning** for these results at first, because using an appliance in another socket looks like a change.
+5. **No guess of a length** from them, because the result can be far too low.
 
 ### Later
 
@@ -805,7 +833,7 @@ These are reflected in the [strategy](strategy.md) and `CLAUDE.md`:
 - **Design decisions, "must have a visual editor":** met by the diagram.
 - **Design decisions, "estimating from live sensors is out of scope":** still true for the card, in scope for the project.
 - **Drift monitoring:** the source of the values is settled (the integration). Thresholds and minimum load stay open.
-- **Inferred cable data, "never infer from live sensors":** unchanged so far, but [under review](strategy.md#inferred-cable-data).
+- **Inferred cable data, "never infer from live sensors":** changed (owner, 2027-01-01). See [From the live resistance](schema.md#from-the-live-resistance).
 - **Publishing:** the HACS type becomes Integration instead of Dashboard. Nothing has been released, so this is the cheapest time to change.
 
 Consequences to handle:

@@ -22,6 +22,7 @@ from .collector import (
     async_with_steps,
     async_would_clear,
     async_would_resume,
+    live_resistances,
 )
 from .const import (
     CONF_LEARNING_DAYS,
@@ -59,7 +60,8 @@ def async_register(hass: HomeAssistant) -> None:
 
 def _edit_message(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
     home = stored(entry)
-    found = infer(home) if home else {}
+    live = live_resistances(entry)
+    found = infer(home, live) if home else {}
     return {
         **card_message(hass, entry),
         "title": entry.title,
@@ -83,7 +85,7 @@ def _edit_message(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
             }
             for kind in KINDS
         },
-        "overview": overview(home) if home else None,
+        "overview": overview(home, live) if home else None,
         "items": [
             {
                 "id": item.id,

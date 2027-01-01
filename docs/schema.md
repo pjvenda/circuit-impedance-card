@@ -237,8 +237,8 @@ People often do not know a breaker, a cable size, or whether a circuit is a ring
 
 | Missing | Worked out from | Otherwise |
 | --- | --- | --- |
-| Length | Cable size, and R1+R2 or a tested Zs | Unknown. If it may be a ring, the radial and ring lengths are both given |
-| Cable size | Length, ring or radial, and R1+R2 or a tested Zs. Only when one standard twin and earth size clearly fits | Unknown |
+| Length | Cable size, and R1+R2 or a tested Zs. Without those, the [live resistance](#from-the-live-resistance) | Unknown. If it may be a ring, the radial and ring lengths are both given |
+| Cable size | Length, ring or radial, and R1+R2 or a tested Zs. Only when one standard twin and earth size clearly fits. Without those, the [live resistance](#from-the-live-resistance) | Unknown |
 | Earth size | Line size, taking the cable to be twin and earth | Unknown |
 | Ring or radial | Never guessed, whatever the breaker or cable size | Calculated as a radial, which gives the higher Zs, and marked |
 | Breaker | Cable size and shape, on socket circuits: 20 A for a 2.5 mm² radial, 32 A for a 2.5 mm² ring or a 4 mm² radial. Shown as common, never as what is fitted or should be, and gives no Zs limit | Unknown. For 2.5 mm² that may be a ring, both are given |
@@ -247,6 +247,18 @@ People often do not know a breaker, a cable size, or whether a circuit is a ring
 
 - A cable size is **never** worked out from the breaker, because an undersized cable is exactly the fault that would hide.
 - A tested Zs is used only if it is at least 0.1 Ω above the point before it. A smaller difference says little about the cable.
+
+### From the live resistance
+
+A [resistance estimate](sensors.md#specification-circuit-resistance) gives the line and neutral (L-N) resistance of a cable, from which its length or size can be guessed (owner, 2027-01-01). It is used only where R1+R2 and tests do not already give the answer.
+
+- **Length** = resistance ÷ (line + neutral resistance per metre at 20 °C). A warm cable, joints and plug contacts add resistance, so it comes out too long, and every such guess says so.
+- **Size** needs an entered length. It is given only if exactly one standard size of copper cable fits, allowing for a cable anywhere between 20 °C and its operating temperature. The earth size then follows from twin and earth.
+- **Whole cable:** the estimate must cover all of it. It does for the cable to a board, and for a circuit marked `single_load`. Any other appliance or plug may be part way along, so there is only a note that the cable is "about 20 m long up to" it. Nothing is calculated from that note. For a ring it says "a loop of 80 m or more", because current flows both ways round.
+- **Other cables on the way** are subtracted, but only if they were fully entered. Otherwise nothing is guessed.
+- **A set baseline is used instead of the latest result,** so that a rising resistance does not look like a longer cable. Without one, the guess changes only when the result moves by more than 5%.
+- **It cannot check itself:** the card does not compare the live resistance with a cable guessed from it.
+- **Limits chosen here,** not published: three standard errors may be at most 20% of the cable's resistance, and a size may fit up to 7% below its value at 20 °C.
 
 ### Wording
 

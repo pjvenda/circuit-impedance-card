@@ -8,7 +8,7 @@ from __future__ import annotations
 from typing import Any
 
 from .estimates import Source, Wiring, estimates
-from .inference import MOST_ZE, QUOTED_ZE, Findings, Value, infer
+from .inference import MOST_ZE, QUOTED_ZE, Findings, Live, Value, infer
 from .installation import KINDS, Installation, Item, _write_breaker, _write_cable
 from .reference import LIST_URL, cite
 
@@ -65,9 +65,9 @@ def summary(item: Item, findings: Findings) -> str:
     return " · ".join(parts)
 
 
-def overview(installation: Installation) -> dict[str, Any]:
+def overview(installation: Installation, live: Live | None = None) -> dict[str, Any]:
     """The whole tree, the discrepancies in what was entered, and the estimates."""
-    found = infer(installation)
+    found = infer(installation, live)
     depth: dict[str | None, int] = {None: -1}
     items, discrepancies = [], []
     for item in installation.items:
@@ -114,6 +114,8 @@ def explain(findings: Findings) -> list[str]:
     }
 
     def topic_of(key: str, value: Value) -> str:
+        if key == "live" and value.live:
+            return "copper_resistance"
         special = {MOST_ZE: "ze_existing_supplies", QUOTED_ZE["TN-C-S"]: "ze_tn_c_s"}
         return special.get(value.value, topics[key]) if key == "ze" else topics[key]
 
