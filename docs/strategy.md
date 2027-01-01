@@ -48,7 +48,7 @@ Every calculated value is an estimate. None of this replaces inspection and test
 | Resistance monitoring in this repo | Decided |
 | Companion integration | Supply resistance, describing circuits, and the wiring to appliances, plugs and sub-boards **built** (test builds only). General circuits, a baseline, the change from it and a warning **built** (test builds only) |
 | Correcting a voltage probe by hand (`voltage_offset`) | **Built** (not released) |
-| Suggested calibration of voltage probes | Requested. Needs a probe marked as reliable; idle readings are enough to start with |
+| Suggested calibration of voltage probes | Requested. [Specification](sensors.md#specification-calibrating-voltage-sensors) proposed, with a check of sensor noise. To be confirmed by the owner |
 | Baseline and drift warnings | Required. [Specification](sensors.md#specification-baseline-and-drift) confirmed. **Built** (test builds only). Its limits are provisional until there are 4 weeks of real readings |
 | Pan and zoom | **Built** (test builds only): pinch the tree, or use the buttons below it |
 
@@ -246,7 +246,7 @@ As of 2027-01-01. Update this when it changes.
 - **Also built:** the card shows those results in the details panel, in all three views. See the [specification](sensors.md#specification-resistance-on-the-card). Zs and Ze are labelled line-earth (L-E) wherever they show (owner, 2026-12-28).
 - **Simulator:** it now has a gateway between the supplies and the consumer unit. A separate Home Assistant with 5 load steps each gave 0.107 Ω for the supply (0.10 Ω true), 0.0054 Ω for the cable to the consumer unit (0.0052 Ω) and 0.267 Ω for the kettle plug (0.267 Ω).
 - **Guess marks** (owner, 2026-12-28): built. The "?" on a circle belongs to impedance, so only the Impedance view shows it. In the Load and Voltage views, the details panel names the items whose guessed cable a cable loss, voltage or drop rests on.
-- **Next:** trying [general circuits](sensors.md#stage-2-general-circuits) on real readings, with the owner's sensors. [Baseline and drift](sensors.md#specification-baseline-and-drift) is published in 0.0.3, with the warning. General circuits are in 0.0.4. The first release for general use comes after testing. The icon is accepted for now (owner, 2026-12-29).
+- **Next:** [calibrating voltage sensors](sensors.md#specification-calibrating-voltage-sensors), once the owner has confirmed the specification (2027-01-01). Meanwhile, trying [general circuits](sensors.md#stage-2-general-circuits) on real readings, with the owner's sensors. [Baseline and drift](sensors.md#specification-baseline-and-drift) is published in 0.0.3, with the warning. General circuits are in 0.0.4. The first release for general use comes after testing. The icon is accepted for now (owner, 2026-12-29).
 - **Cable sizes** (owner, 2026-12-31): the editor offers flat twin and earth by its line size, such as "T&E 2.5 mm²" (owner, 2027-01-01). The earth size follows from the [published figures](reference.md). Separate sizes are for anything else.
 - **Incomplete cables** (owner, 2027-01-01): the card says what is missing, such as "no cable size", instead of "cable part known". A length that is not known gets no label on the diagrams, and only the details say so. A Zs that leaves out such a cable says "minimum".
 - **Zooming** (owner, 2027-01-01): pinching zooms the tree inside the card, or use the buttons below it. The size is not kept after a reload. In 0.0.3. Works on the owner's phone, after resetting the app's frontend cache.

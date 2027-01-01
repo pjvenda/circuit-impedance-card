@@ -4,6 +4,7 @@ import type { Editable } from "./edit";
 import type { Hass } from "./installation";
 import { VIEWS, type InstallationConfig, type UserConfig, type View } from "./types";
 import { VIEW_NAMES } from "./base-card";
+import { versionText } from "./version";
 
 /** Address of the page for an installation. None if the integration could not add it: see panel.py */
 const pageOf = (hass?: Hass, entry?: string): string | undefined => {
@@ -220,11 +221,31 @@ export class CircuitImpedancePanel extends LitElement {
                   : nothing}`
             : nothing
         }
+        ${this._data ? this._renderVersions(this._data) : nothing}
       </main>
     `;
   }
 
+  private _renderVersions({ integration }: Editable) {
+    const { text, problem } = versionText(integration);
+    return html`<footer>
+      ${problem ? html`<p role="alert">${problem}.</p>` : nothing}
+      ${text}
+    </footer>`;
+  }
+
   static styles = css`
+    footer {
+      margin: 16px;
+      font-size: 13px;
+      color: var(--secondary-text-color, #666);
+    }
+    footer p {
+      margin: 0 0 8px;
+      padding: 8px 12px;
+      color: var(--primary-text-color, #212121);
+      border-left: 4px solid var(--warning-color, #ffa600);
+    }
     :host {
       display: block;
       min-height: 100vh;

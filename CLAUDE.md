@@ -46,6 +46,7 @@ This repo is public. `README.md` is a short introduction (owner, 2026-12-31): ke
 - `src/circuit-impedance-diagram.ts`: the diagram on which circuits are added, changed and removed. `src/edit.ts` has its fields and choices, without rendering. The integration decides which fields apply and checks every change.
 - `src/circuit-impedance-tools.ts`: the overview, resistance estimates, import and export, below the diagram on the page. `src/form-styles.ts` is shared by both.
 - `src/settings.ts`: where these are shown: the diagram in the card's settings on a dashboard, and everything on the integration's page.
+- `src/version.ts`: the versions at the bottom of the page, and what to do when they differ. The card takes its number from `package.json`.
 - `src/types.ts`: config and tree types.
 - `custom_components/circuit_impedance/estimator.py`: line-neutral resistance from load steps. No Home Assistant imports.
 - `custom_components/circuit_impedance/collector.py`: feeds live readings to the estimator, stores its steps and works out the status. There is one collector for the supply and one for each item with an estimate. The other files there are the commands behind the page, sensors and diagnostics.

@@ -14,6 +14,7 @@ import probatio
 from homeassistant.components import websocket_api
 from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.loader import async_get_loaded_integration
 
 from . import editing
 from .collector import (
@@ -66,6 +67,8 @@ def _edit_message(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
     return {
         **card_message(hass, entry),
         "title": entry.title,
+        # Of the running code, which an update changes only after a restart
+        "integration": str(async_get_loaded_integration(hass, DOMAIN).version),
         "version": version_of(entry),
         "steps_needed": {
             "value": steps_needed(entry),

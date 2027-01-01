@@ -31,6 +31,8 @@ export interface KindInfo {
 /** An installation as the integration sends it for editing */
 export interface Editable {
   entry: string;
+  /** The version that Home Assistant runs. Older ones do not send it. */
+  integration?: string;
   title: string;
   version: string;
   /** Load steps before a resistance is shown. Missing after an update, until Home Assistant restarts */

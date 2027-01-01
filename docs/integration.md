@@ -55,6 +55,8 @@ The **Configure** button of the integration opens one page with everything about
 - **Resistance estimates:** what each one uses, or why there is none. **Start again** deletes the load steps of one estimate. **Load steps needed for a result** is normally 20. Choose fewer, down to 5, to see results sooner while trying it out. They are less reliable, and the card points that out. This is also where a [baseline](#baseline-and-change) is set.
 - **Import** and **Export** the installation, or part of it, as text. An import shows what it changes before you save it. Exports say which version of the format they use, so that later versions can still read them: see [Format versions](schema.md#format-versions).
 
+The bottom of the page shows the versions of the card and the integration. They are installed together, so if they differ, it says whether to restart Home Assistant or to reset the cache on this device.
+
 If the page cannot open, the button says why and what to do. What you entered is kept.
 
 On the diagram:

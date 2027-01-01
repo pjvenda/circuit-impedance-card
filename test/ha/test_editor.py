@@ -1,5 +1,8 @@
 """The commands behind the diagram."""
 
+import json
+from pathlib import Path
+
 import pytest
 from homeassistant.setup import async_setup_component
 from page import Page
@@ -148,3 +151,8 @@ async def test_only_for_administrators(hass, make, hass_admin_user):
     hass_admin_user.groups = []
     assert (await editor.call("edit"))["code"] == "unauthorized"
     assert (await editor.change("start", "old"))["code"] == "unauthorized"
+
+
+async def test_says_which_version_runs(make):
+    manifest = Path(__file__).parents[2] / "custom_components" / DOMAIN / "manifest.json"
+    assert (await (await make()).load())["integration"] == json.loads(manifest.read_text())["version"]
