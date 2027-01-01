@@ -138,8 +138,11 @@ class _Card:
                 link["inferred"] = inferred
             if any(findings.inferred[key].live for key in inferred if key != "ring"):
                 link["from_live"] = True
-        elif item.cable and isinstance(known := _write_cable(cable), str):
-            link["known"] = known
+        else:
+            if item.cable and isinstance(known := _write_cable(cable), str):
+                link["known"] = known
+            if cable.ring:
+                link["ring"] = True
         own = findings.r1_r2
         if own is None:
             return {**link, "missing": True}

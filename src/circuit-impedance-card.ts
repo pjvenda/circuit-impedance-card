@@ -14,7 +14,7 @@ import {
 import { BOARD_TYPE, CircuitImpedanceBoardCard } from "./circuit-impedance-board-card";
 import { CircuitImpedanceDiagram } from "./circuit-impedance-diagram";
 import { CircuitImpedanceTools } from "./circuit-impedance-tools";
-import { missingCable } from "./model";
+import { isRing, missingCable } from "./model";
 import { RADIUS, linkWidth, routePath, type PlacedNode } from "./layout";
 import { CircuitImpedanceCardEditor, CircuitImpedancePanel } from "./settings";
 import type { View } from "./types";
@@ -168,7 +168,7 @@ class CircuitImpedanceCard extends InstallationCard {
           <button type="button" aria-label="Zoom in" @click=${() => this._zoomBy(1.4)}>+</button>
         </div>
         ${
-          nodes.some((n) => n.node.config?.cable?.ring)
+          nodes.some((n) => isRing(n.node.config))
             ? html`<div class="note">
                 <svg viewBox="0 0 24 8" aria-hidden="true">
                   <path class="link none" stroke-width="2" d="M0,1.5 H24 M0,6.5 H24"></path>
@@ -201,7 +201,7 @@ class CircuitImpedanceCard extends InstallationCard {
   /** Stroke width of a link, and how far each leg of a ring sits from its centre */
   protected _linkSize(placed: PlacedNode): { width: number; offset: number } {
     const width = linkWidth(this._viewOf(placed).size, this._maxLink);
-    if (!placed.node.config?.cable?.ring) return { width, offset: 0 };
+    if (!isRing(placed.node.config)) return { width, offset: 0 };
     const leg = Math.max(1.5, width / 2);
     return { width: leg, offset: leg / 2 + 1.5 };
   }
@@ -273,7 +273,7 @@ class CircuitImpedanceCard extends InstallationCard {
     if (!parent || !link) return nothing;
     const { width, offset } = this._linkSize(placed);
     const { start, end, y } = link.label;
-    const ring = node.config?.cable?.ring ? ", ring final (two cable legs)" : "";
+    const ring = isRing(node.config) ? ", ring final (two cable legs)" : "";
     const d = routePath(link.from, link.to, link.bend);
     const { top, under, bottom, unprobed } = this._viewOf(placed);
     const guess = guessText(node.config?.guess, node.config?.inferred);

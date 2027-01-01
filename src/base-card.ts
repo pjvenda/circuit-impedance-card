@@ -12,6 +12,7 @@ import {
 import {
   MEASURED_LIMIT_FACTOR,
   buildTree,
+  isRing,
   islandResults,
   missingCable,
   partialCable,
@@ -1228,7 +1229,7 @@ export abstract class InstallationCard extends LitElement {
     }
     rows.push(...supplyRows(node));
     if (cableText(node.config)) {
-      if (node.config?.cable?.ring) {
+      if (isRing(node.config)) {
         rows.push(["Circuit type", "Ring final (two cable legs)"]);
       }
       if (!node.isMissing) {

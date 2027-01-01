@@ -85,6 +85,11 @@ export function cableLoop(cable: CableConfig, label = "cable"): number {
   return cableResistance({ ...cable, cpc }, label);
 }
 
+/** Whether its cable is a ring final, also when its size or length is not known */
+export function isRing(config: NodeConfig | undefined): boolean {
+  return !!(config?.cable?.ring ?? config?.ring);
+}
+
 /** Maximum Zs in ohms at operating temperature. Unknown without a type or `max_zs`. */
 export function maxZs(
   protection: ProtectionConfig,

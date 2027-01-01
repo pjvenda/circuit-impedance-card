@@ -12,6 +12,7 @@ import {
 } from "./base-card";
 import { boardLayout, type Bar, type BoardRow, type BoardSupply, type Schematic } from "./board";
 import { linkWidth } from "./layout";
+import { isRing } from "./model";
 import type { TreeNode, View } from "./types";
 
 export const BOARD_TYPE = "circuit-impedance-board-card";
@@ -108,7 +109,7 @@ export class CircuitImpedanceBoardCard extends InstallationCard {
     if (!this._config || !this._tree || !this._cells) return nothing;
     const boards = boardLayout(this._tree, !this._config.supply.off_grid);
     const placed = this._layout!.nodes.find(({ node }) => node.id === this._selected);
-    const hasRing = boards.some(({ rows }) => rows.some(({ node }) => node.config?.cable?.ring));
+    const hasRing = boards.some(({ rows }) => rows.some(({ node }) => isRing(node.config)));
     return html`
       <ha-card .header=${this._config.title}>
         ${this._renderNotices()} ${boards.map((board) => this._renderBoard(board))}
@@ -247,9 +248,9 @@ export class CircuitImpedanceBoardCard extends InstallationCard {
     const view = this._cells!.load.get(node.id);
     const width = this._hasLive ? linkWidth(view?.size ?? 0, this._maxAmps) * 0.7 + 1 : 2.5;
     const flow = (view?.flow ?? 0) * forward;
-    const isRing = !!node.config?.cable?.ring;
-    const leg = isRing ? Math.max(1.5, width / 2) : width;
-    const offsets = isRing ? [-(leg / 2 + 1.5), leg / 2 + 1.5] : [0];
+    const hasLegs = isRing(node.config);
+    const leg = hasLegs ? Math.max(1.5, width / 2) : width;
+    const offsets = hasLegs ? [-(leg / 2 + 1.5), leg / 2 + 1.5] : [0];
     return svg`<g class="${view?.faded ? "faded" : ""}">
       ${offsets.map((offset) => svg`
         <path class="link ${status}" stroke-width=${leg} d=${path(offset)}></path>

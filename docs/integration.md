@@ -66,6 +66,7 @@ On the diagram:
 - **+** connects something new to an item. **Add, then another** is the quickest way to enter a whole consumer unit.
 - **Move up** and **Move down** change the order, which the cards follow. To move something to another board or circuit, change **Connected to**.
 - **Remove** asks what to do with anything connected to it.
+- A double line is a ring.
 - **?** marks an item with something missing or guessed. **!** marks one with values that do not usually go together.
 
 Each change is saved as you make it, for every card that shows the installation. Cancelling the card's settings does not undo it. A card that lists its own `nodes` is edited as YAML instead.

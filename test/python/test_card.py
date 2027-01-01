@@ -46,6 +46,14 @@ class Card(unittest.TestCase):
         _, nodes = card(GRID, {"circuit": "A", "cable": "ring 2.5/1.5"})
         self.assertEqual(nodes["a"]["known"], "ring 2.5/1.5")
 
+    def test_a_ring_is_one_whatever_else_is_known(self):
+        for cable in ("ring", "ring 2.5/1.5", "ring 60 m", {"live": 2.5, "neutral": 2.5, "ring": True}):
+            _, nodes = card(GRID, {"circuit": "A", "cable": cable})
+            self.assertTrue(nodes["a"]["ring"], cable)
+        _, nodes = card(GRID, {"circuit": "A", "cable": "ring 2.5/1.5, 60 m"}, {"circuit": "B", "cable": "radial 2.5/1.5"})
+        self.assertTrue(nodes["a"]["cable"]["ring"])
+        self.assertNotIn("ring", nodes["b"])
+
     def test_breakers(self):
         config, nodes = card(
             {**GRID, "breaker": {"device": "fuse", "rating": 80, "max_zs": 0.5}},
