@@ -27,9 +27,12 @@ The resistance entities of the supply appear once these sensors are set. Until t
 | OK | Nothing |
 | Wrong direction | Voltage rises with import. Change **Reverse the sign** on the grid |
 | Voltage changes too small | Raise **Smallest load change**, or use a voltage sensor with finer steps |
+| Too few steps agree | Only for a plug that measures only voltage. Use large loads there, or beyond it on the circuit |
 | Inconsistent | Small and large loads disagree. Check where the voltage is measured |
 | Grid disconnected | Nothing. The last result stays, and collecting resumes with the grid |
 | Sensor unavailable | Check the chosen sensors. One that is silent for 10 minutes counts as unavailable |
+
+**After an update,** restart Home Assistant. If the Android app still shows the old card, choose **Settings > Companion app > Troubleshooting > Reset frontend cache**, then close the app fully and open it again. On an iPhone, look under **Debugging** instead.
 
 **Describing your installation:** use the diagram on [its page](#your-installation), or import it as text. Enter only what you know, because even a list of circuit names is enough to start:
 

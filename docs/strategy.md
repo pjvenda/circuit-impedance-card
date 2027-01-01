@@ -42,7 +42,7 @@ Every calculated value is an estimate. None of this replaces inspection and test
 | Setting up circuits visually | **Built** on the diagram (not released), which replaced the integration's setup dialogs |
 | Editing on the diagram | **Built** (not released): in the card's settings and on the integration's page. See [Setting up circuits](#setting-up-circuits) |
 | Matching sensors when importing | **Built** in the integration (not released). See [Installation format](schema.md#matching-sensors) |
-| Inferred cable length and size | **Built** in the integration (test builds; from the live resistance, not released). The card shows the results, marked as guesses |
+| Inferred cable length and size | **Built** in the integration (test builds only). The card shows the results, marked as guesses |
 | Finding and describing spurs on ring circuits | Requested (owner, 2026-12-28), noted for [later](sensors.md#later) |
 | Resistance estimator | **Built** (not released, tried on one incomer) |
 | Resistance monitoring in this repo | Decided |
@@ -237,7 +237,7 @@ All of this is specified in [Specification: baseline and drift](sensors.md#speci
 
 As of 2027-01-01. Update this when it changes.
 
-- **Branches** (owner, 2026-12-31): code is on `dev`, and `main` is an empty placeholder. See [Branches](development.md#branches). Live since 2026-12-31: `v0.0.0` is the placeholder. The pre-releases are `v0.0.1`, `v0.0.2` and `v0.0.3` (2027-01-01).
+- **Branches** (owner, 2026-12-31): code is on `dev`, and `main` is an empty placeholder. See [Branches](development.md#branches). Live since 2026-12-31: `v0.0.0` is the placeholder. The pre-releases are `v0.0.1`, `v0.0.2`, `v0.0.3` and `v0.0.4` (2027-01-01).
 - **Versions** (owner, 2026-12-30): every build has its commit in its version, such as `0.1.0-0ab32c1`, and a release is its alias, `0.1.0`. The first ones, from 0.0.1, are for the owner's testing. See [Releasing](development.md#releasing). The installation format has [its own version](schema.md#format-versions), and older ones are converted.
 - **Last built** (2026-12-29): the [Board card](#board-card), and [editing on the diagram](#setting-up-circuits). The editor was checked in a separate Home Assistant 2026.12: adding, changing, moving and removing items, a change made in two windows at once, the card's settings, the page, a dark theme and a phone width.
 - **One page for setup** (owner, 2026-12-29): the [page](#setting-up-circuits) replaced the setup dialogs. Checked in a separate Home Assistant 2026.12 with two installations: importing with mistakes, matching sensors, the review, export, a change made in two windows at once, starting an estimate again, and the page's address being taken.
@@ -246,11 +246,11 @@ As of 2027-01-01. Update this when it changes.
 - **Also built:** the card shows those results in the details panel, in all three views. See the [specification](sensors.md#specification-resistance-on-the-card). Zs and Ze are labelled line-earth (L-E) wherever they show (owner, 2026-12-28).
 - **Simulator:** it now has a gateway between the supplies and the consumer unit. A separate Home Assistant with 5 load steps each gave 0.107 Ω for the supply (0.10 Ω true), 0.0054 Ω for the cable to the consumer unit (0.0052 Ω) and 0.267 Ω for the kettle plug (0.267 Ω).
 - **Guess marks** (owner, 2026-12-28): built. The "?" on a circle belongs to impedance, so only the Impedance view shows it. In the Load and Voltage views, the details panel names the items whose guessed cable a cable loss, voltage or drop rests on.
-- **Next:** trying [general circuits](sensors.md#stage-2-general-circuits) on real readings, with the owner's sensors. [Baseline and drift](sensors.md#specification-baseline-and-drift) is published in 0.0.3, with the warning. General circuits are built for 0.0.4, not released. The first release for general use comes after testing. The icon is accepted for now (owner, 2026-12-29).
+- **Next:** trying [general circuits](sensors.md#stage-2-general-circuits) on real readings, with the owner's sensors. [Baseline and drift](sensors.md#specification-baseline-and-drift) is published in 0.0.3, with the warning. General circuits are in 0.0.4. The first release for general use comes after testing. The icon is accepted for now (owner, 2026-12-29).
 - **Cable sizes** (owner, 2026-12-31): the editor offers flat twin and earth by its line size, such as "T&E 2.5 mm²" (owner, 2027-01-01). The earth size follows from the [published figures](reference.md). Separate sizes are for anything else.
 - **Incomplete cables** (owner, 2027-01-01): the card says what is missing, such as "no cable size", instead of "cable part known". A length that is not known gets no label on the diagrams, and only the details say so. A Zs that leaves out such a cable says "minimum".
-- **Zooming** (owner, 2027-01-01): pinching zooms the tree inside the card, or use the buttons below it. The size is not kept after a reload. In 0.0.3.
-- **Guesses from the live resistance** (owner, 2027-01-01): built, not released. They give a cable's [length or size](schema.md#from-the-live-resistance). Checked in a separate Home Assistant with made-up load steps: 20 m for 0.30 Ω of 2.5 mm², and 6 mm² for 0.077 Ω over 12 m.
+- **Zooming** (owner, 2027-01-01): pinching zooms the tree inside the card, or use the buttons below it. The size is not kept after a reload. In 0.0.3. Works on the owner's phone, after resetting the app's frontend cache.
+- **Guesses from the live resistance** (owner, 2027-01-01): in 0.0.4. They give a cable's [length or size](schema.md#from-the-live-resistance). Checked in a separate Home Assistant with made-up load steps: 20 m for 0.30 Ω of 2.5 mm², and 6 mm² for 0.077 Ω over 12 m.
 - **Needs time, not work:** the alert limits for releases depend on at least 4 weeks of readings from real meters. The feature can be built and tried before that, with a shorter [learning period](#resistance-monitoring-and-alerts). 0.0.1 has been running on the owner's own system, installed through the Marketplace, since 2026-12-31.
 - An older version of the integration may be unable to read an installation once a newer one has saved it. Export it before updating.
 
