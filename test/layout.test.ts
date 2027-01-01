@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { layoutTree, linkWidth, routePath, upstreamOf } from "../src/layout";
+import { cableWidth, layoutTree, linkWidth, routePath, upstreamOf } from "../src/layout";
 import { buildTree } from "../src/model";
 
 const from = { x: 0, y: 100 };
@@ -67,6 +67,19 @@ describe("linkWidth", () => {
   it("stays thin but visible when there is nothing to compare", () => {
     expect(linkWidth(0, 0)).toBe(linkWidth(0, 1));
     expect(linkWidth(0, 0)).toBeGreaterThan(0);
+  });
+});
+
+describe("cableWidth", () => {
+  const width = (live: number) => cableWidth({ id: "a", cable: { live, cpc: 1, length: 1 } });
+  it("follows the diameter of the conductor", () => {
+    expect(width(4)).toBeCloseTo(2 * width(1));
+    expect(width(35)).toBeLessThan(9);
+  });
+  it("needs no length, and is the thinnest without a size", () => {
+    expect(cableWidth({ id: "a", size: 10 })).toBe(width(10));
+    expect(cableWidth({ id: "a" })).toBe(width(1));
+    expect(cableWidth(undefined)).toBe(width(1));
   });
 });
 

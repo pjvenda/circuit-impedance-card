@@ -25,7 +25,7 @@ import {
 } from "./edit";
 import { formStyles } from "./form-styles";
 import { REMOVED, follow, type Hass } from "./installation";
-import { RADIUS, layoutTree, routePath, type PlacedNode } from "./layout";
+import { RADIUS, cableWidth, layoutTree, routePath, type PlacedNode } from "./layout";
 import { buildTree, isRing } from "./model";
 
 /** An item being changed, or added if it has no id */
@@ -271,7 +271,7 @@ export class CircuitImpedanceDiagram extends LitElement {
     return html`
       <p class="hint">
         Select a circle or cable to change it. <b>+</b> connects something new to it. <b>?</b> marks
-        something missing or guessed. A double line is a ring. Changes are saved for every card that shows this installation.
+        something missing or guessed. Thicker lines are larger cables, and a double line is a ring. Changes are saved for every card that shows this installation.
       </p>
       ${this._renderDiagram()} ${this._draft ? keyed(this._draft.form, this._renderDraft(this._draft)) : nothing}
       ${this._draft ? nothing : this._renderAnswer()}
@@ -314,15 +314,18 @@ export class CircuitImpedanceDiagram extends LitElement {
     if (!link) return nothing;
     const path = (offset = 0) => routePath(link.from, link.to, link.bend, offset);
     const hasLegs = isRing(node.config);
+    const width = cableWidth(node.config);
+    const side = width / 2 + 1.5;
     const { start, end, y } = link.label;
     const text = cableText(node.config);
     const hasCable = !!item?.fields["cable"];
     return svg`<g
       class="link ${hasLegs ? "legs" : ""} ${item && item.id === this._draft?.id ? "selected" : ""}"
       aria-hidden="true"
+      style="--width:${width}px"
       @click=${() => item && this._leave(() => this._open(item.id))}
     >
-      ${(hasLegs ? [-2.5, 2.5] : [0]).map((offset) => svg`<path class="line" d=${path(offset)}></path>`)}
+      ${(hasLegs ? [-side, side] : [0]).map((offset) => svg`<path class="line" d=${path(offset)}></path>`)}
       <path class="hit" d=${path()}></path>
       ${hasCable ? svg`<text x=${(start + end) / 2 + 8} y=${y - 9}>${text ?? "no cable data"}</text>` : nothing}
     </g>`;
@@ -721,16 +724,16 @@ export class CircuitImpedanceDiagram extends LitElement {
       .line {
         fill: none;
         stroke: var(--secondary-text-color, #666);
-        stroke-width: 2;
+        stroke-width: var(--width);
       }
       .link:hover .line,
       .link.selected .line {
         stroke: var(--primary-color, #03a9f4);
-        stroke-width: 4;
+        stroke-width: calc(var(--width) + 2px);
       }
       .link.legs:hover .line,
       .link.legs.selected .line {
-        stroke-width: 3;
+        stroke-width: calc(var(--width) + 1px);
       }
       path.hit {
         fill: none;

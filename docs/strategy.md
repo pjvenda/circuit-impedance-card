@@ -49,6 +49,7 @@ Every calculated value is an estimate. None of this replaces inspection and test
 | Companion integration | Supply resistance, describing circuits, and the wiring to appliances, plugs and sub-boards **built** (test builds only). General circuits, a baseline, the change from it and a warning **built** (test builds only) |
 | Correcting a voltage probe by hand (`voltage_offset`) | **Built** (not released) |
 | Suggested calibration of voltage probes | **Built** (not released), with a check of sensor noise. Not tried on real sensors yet. See the [specification](sensors.md#specification-calibrating-voltage-sensors) |
+| Circuit without power, voltage out of range | Requested for 0.0.6 (owner, 2027-01-01). [Specification](sensors.md#specification-loss-of-power-and-unusual-voltage) proposed |
 | Baseline and drift warnings | Required. [Specification](sensors.md#specification-baseline-and-drift) confirmed. **Built** (test builds only). Its limits are provisional until there are 4 weeks of real readings |
 | Pan and zoom | **Built** (test builds only): pinch the tree, or use the buttons below it |
 
@@ -62,12 +63,12 @@ Impedance, Load and Voltage show the same tree in one pane, switched with a sele
 - A ring final is drawn as a double line, with a visible note explaining it whenever the tree contains one. Keep this in all views (owner decision, 2026-12-26).
 - Nodes showing a measured Zs carry a small "M", which is also in the accessible label.
 - Nodes close to or over the limit carry a "!" or "✕", so status does not depend on colour alone.
-- Link width is proportional to the R1+R2 the link adds, relative to the largest in the tree. The other views do the same with their own quantity: current in Load, drop in Voltage.
+- Link width follows the size of the line conductor, with a note that says so (owner, 2027-01-01). In the other views it is proportional to their own quantity, relative to the largest in the tree: current in Load, drop in Voltage.
 - Breaker and cable are not shown permanently (owner decision, 2026-12-26). They appear along the selected route in a short form, such as "B32 · 6 mm² · 8 m", and in the hover text. The details panel gives every conductor size. The same applies to all views.
 - A node and the link feeding it select the same thing, because each link feeds exactly one node.
 - Selecting a node outlines the links back to the supply, not the nodes, and the details panel shows what each step adds. The other views should do the same.
 - Neutral lines use `--secondary-text-color`, because `--disabled-color` is too faint in dark themes.
-- Links that add nothing are drawn at the minimum width. A link without cable data says so and never shows zero. Its node shows no Zs, and the nodes below it show "≥" without a status, unless they are already over the limit.
+- Links whose cable size is not known are drawn at the minimum width. A link without cable data says so and never shows zero. Its node shows no Zs, and the nodes below it show "≥" without a status, unless they are already over the limit.
 - A Zs that rests on a guess is marked "≈" and is not compared with a limit. In this view only, the item where the guess was made carries a "?" with a tooltip that says what it was based on, instead of the word "guess" (owner, 2026-12-28). The details panel lists each guess, why it was made and its source.
 
 - If a node's voltage sensor fails, its Zs is not shown (owner decision, 2026-12-26). A missing reading affects that node only. No voltage also affects the nodes below it.
@@ -248,8 +249,9 @@ As of 2027-01-01. Update this when it changes.
 - **Guess marks** (owner, 2026-12-28): built. The "?" on a circle belongs to impedance, so only the Impedance view shows it. In the Load and Voltage views, the details panel names the items whose guessed cable a cable loss, voltage or drop rests on.
 - **Just built, for 0.0.5:** [calibrating voltage sensors](sensors.md#specification-calibrating-voltage-sensors), with limits that can be changed on the page (owner, 2027-01-01). The installation format is now 2, which 0.0.4 and earlier cannot read.
 - **Next:** trying it, and [general circuits](sensors.md#stage-2-general-circuits) on real readings, with the owner's sensors. [Baseline and drift](sensors.md#specification-baseline-and-drift) is published in 0.0.3, with the warning. General circuits are in 0.0.4. The first release for general use comes after testing. The icon is accepted for now (owner, 2026-12-29).
+- **For 0.0.6** (owner, 2027-01-01): entities for [a circuit without power and a voltage out of range](sensors.md#specification-loss-of-power-and-unusual-voltage), without warnings for now. Specified, to be confirmed by the owner.
 - **Rings** (owner, 2027-01-01): drawn as a double line on the cards and the setup diagram, also when the length is not known. For 0.0.5.
-- **Line thickness by cable size** (asked by the owner, 2027-01-01; not built): feasible. A width of 1.5 px × √CSA follows the conductor's diameter, so 1 to 35 mm² becomes 1.5 to 8.9 px, the range the card uses now. Tried in a prototype: groups of sizes are easy to tell apart, neighbours such as 1.5 and 2.5 mm² hardly. On the setup diagram nothing else uses the width. On the cards it would replace the value of the current view, so the owner has to choose.
+- **Line thickness by cable size** (owner, 2027-01-01): built for 0.0.5 on the setup diagram and in the Impedance view only. Load, Voltage and the Board card keep showing their own values. The width is 1.5 px × √CSA, in proportion to the conductor's diameter, so 1 to 35 mm² becomes 1.5 to 8.9 px. Neighbouring sizes such as 1.5 and 2.5 mm² are hard to tell apart, so the labels stay.
 - **Cable sizes** (owner, 2026-12-31): the editor offers flat twin and earth by its line size, such as "T&E 2.5 mm²" (owner, 2027-01-01). The earth size follows from the [published figures](reference.md). Separate sizes are for anything else.
 - **Incomplete cables** (owner, 2027-01-01): the card says what is missing, such as "no cable size", instead of "cable part known". A length that is not known gets no label on the diagrams, and only the details say so. A Zs that leaves out such a cable says "minimum".
 - **Zooming** (owner, 2027-01-01): pinching zooms the tree inside the card, or use the buttons below it. The size is not kept after a reload. In 0.0.3. Works on the owner's phone, after resetting the app's frontend cache.

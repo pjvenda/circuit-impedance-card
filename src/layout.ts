@@ -1,4 +1,4 @@
-import type { TreeNode } from "./types";
+import type { NodeConfig, TreeNode } from "./types";
 
 export const COLUMN = 256;
 export const ROW = 100;
@@ -153,6 +153,14 @@ const LINK_MAX = 9;
 export function linkWidth(value: number, max: number): number {
   if (!(max > 0) || !(value > 0)) return LINK_MIN;
   return LINK_MIN + (LINK_MAX - LINK_MIN) * Math.min(1, value / max);
+}
+
+/**
+ * Thickness of a cable in proportion to the diameter of its line conductor, so
+ * 1 to 35 mm² stays within the same range. The thinnest if it is not known.
+ */
+export function cableWidth(config?: NodeConfig): number {
+  return LINK_MIN * Math.sqrt(Math.max(1, config?.cable?.live ?? config?.size ?? 1));
 }
 
 /** The node and everything upstream of it, back to the supply */

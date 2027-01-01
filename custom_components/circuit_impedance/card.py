@@ -143,6 +143,8 @@ class _Card:
                 link["known"] = known
             if cable.ring:
                 link["ring"] = True
+            if cable.live is not None:
+                link["size"] = _plain(cable.live)
         own = findings.r1_r2
         if own is None:
             return {**link, "missing": True}

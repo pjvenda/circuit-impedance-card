@@ -67,6 +67,8 @@ export interface WorkedOut {
   known?: string;
   /** The incomplete cable is a ring. A complete one says so in `cable`. */
   ring?: boolean;
+  /** The line conductor of the incomplete cable, mm² */
+  size?: number;
   /** What was guessed and why, and what is not known. May contain links. */
   notes?: string[];
   /** Entered values that do not usually go together. May contain links. */

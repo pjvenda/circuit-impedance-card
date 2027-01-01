@@ -968,6 +968,78 @@ Noise, measured from 100 moments without a load change in 40 runs, with readings
 2. **The limits are accepted as defaults,** and the no-load threshold, the number of idle periods and the range of corrections are [settings](#settings). The defaults are our own choices from the trial, not published figures.
 3. **The measured noise is used in the "≥" results** without asking. They can come out lower, or need more steps.
 
+## Specification: loss of power and unusual voltage
+
+Status: **requested by the owner, 2027-01-01, for 0.0.6. Proposed here, not built.** To be confirmed by the owner, with the [open points](#to-be-confirmed-by-the-owner) below.
+
+**Goal:** two kinds of on/off entity, kept up to date by the integration, that later warnings can use:
+
+1. **Circuit without power:** everything measured on a circuit has gone at once, so its breaker may have tripped.
+2. **Voltage out of range:** a voltage sensor reads outside a set margin around the nominal voltage.
+
+**No warnings yet** (owner): no notification, and no mark on the cards or the page. An entity only changes its state.
+
+### Circuit without power
+
+One for each circuit that has a sensor beyond its breaker: a voltage sensor on an appliance, plug or spur, or a smart plug with any sensor.
+
+**A smart plug without power does not report 0 V. It becomes unavailable,** as it also does when Wi-Fi fails or someone unplugs it. So the integration looks at everything on the circuit together, and at what is before the breaker:
+
+| What is seen | State |
+| --- | --- |
+| A sensor on the circuit reads a normal voltage, or any power | Off |
+| A voltage on the circuit is below 50 V, none there is normal, and the board has voltage | On |
+| At least two devices on the circuit became unavailable within 2 minutes of each other, none is left, and the board has voltage | On |
+| The only device on the circuit is unavailable | Unknown: it may be unplugged or offline |
+| Devices on other circuits became unavailable at the same time | Unknown: more likely the network, or an RCD that feeds several circuits |
+| The board has no voltage, or its sensor is unavailable | Unknown: a power cut, or nothing to compare with |
+| Just after Home Assistant starts, until a sensor on the circuit has been seen working | Unknown |
+
+- It has to last for 1 minute before the entity turns on. It turns off as soon as there is power again.
+- **The circuit's own meter** is normally at the board, before or at the breaker, so its voltage says nothing about the circuit. A current of zero does not show a trip either, because the circuit may be idle. But any current through it shows that the breaker is on, so the state is then off.
+- Devices are told apart by their device in Home Assistant, so the power and voltage of one plug count once.
+- **It cannot tell why.** A breaker, RCD or fuse may have operated, or someone switched the circuit off. So it is named "No power", not "Breaker tripped", and its attributes say what it rests on.
+- It is not a safety device. Off or unknown does not show that a circuit is safe to work on, and neither does on.
+
+### Voltage out of range
+
+One for each item with a voltage sensor, including the grid and the consumer unit.
+
+- **On** when the voltage is more than the margin above or below nominal: 20% to begin with (owner), so below 184 V or above 276 V for 230 V. Nominal is the `voltage` of the installation.
+- **The margin is a setting** on the page, from 5 to 30%.
+- It uses the voltage as shown, with its `voltage_offset`. With several sensors on an item, any one of them is enough.
+- It has to last for 10 seconds, or two readings if they come less often, so that one wrong reading does not count. It turns off when the voltage has been back in range for as long.
+- **Unknown** while the sensor is unavailable. 0 V is out of range, so a circuit that is switched off can turn this on as well as the one above.
+- Attributes give the reading, the limits and since when.
+
+**20% is wide.** It finds faults and wrong sensors, not poor supply quality. The supply in Great Britain is normally held within +10% and −6% of 230 V, which is 216 to 253 V ([regulation 27 of the ESQCR 2002](https://www.legislation.gov.uk/uksi/2002/2665/regulation/27/made); the percentages are still to be checked against its text). A lost neutral or a badly loose one can push the voltage well outside that, in either direction.
+
+### Entities
+
+- Both are binary sensors with the device class `problem`, on the device of the item. Items without a resistance estimate get a device for this.
+- Off means that it was checked. Anything that cannot be checked is unknown.
+- They need no sensor that is not already entered, and no change to the installation format.
+- They are not stored. After a restart they start as unknown.
+
+### Code
+
+- `watch.py`: both rules, without Home Assistant imports, and with tests on made-up sequences.
+- `watching.py`: feeds them from the sensors and tells the entities.
+- `binary_sensor.py`: the entities. `saving.py`, `editor.py` and the page: the margin.
+
+### Done when
+
+1. In tests, each row of the table gives its state, and so do a power cut, a network failure and a single unplugged plug.
+2. In tests, a voltage outside the margin turns its entity on after 10 seconds, and one wrong reading does not.
+3. In the simulator, switching off a circuit turns on only that circuit's entity.
+4. On the owner's system, switching off one breaker does the same, and a week of normal use turns on neither kind.
+
+### To be confirmed by the owner
+
+1. **Two devices are needed** if they only become unavailable. With one plug on a circuit, a trip cannot be told from an unplugged plug, so the state is unknown. The alternative is to turn on anyway, with false alarms whenever that plug is unplugged or offline.
+2. **The name "No power"** instead of "Breaker tripped", because the readings cannot show which it was.
+3. **The times:** 1 minute and 10 seconds. These are our own choices.
+
 ## What the integration changes
 
 These are reflected in the [strategy](strategy.md) and `CLAUDE.md`:

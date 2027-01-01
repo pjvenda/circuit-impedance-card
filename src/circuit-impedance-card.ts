@@ -15,7 +15,7 @@ import { BOARD_TYPE, CircuitImpedanceBoardCard } from "./circuit-impedance-board
 import { CircuitImpedanceDiagram } from "./circuit-impedance-diagram";
 import { CircuitImpedanceTools } from "./circuit-impedance-tools";
 import { isRing, missingCable } from "./model";
-import { RADIUS, linkWidth, routePath, type PlacedNode } from "./layout";
+import { RADIUS, cableWidth, linkWidth, routePath, type PlacedNode } from "./layout";
 import { CircuitImpedanceCardEditor, CircuitImpedancePanel } from "./settings";
 import type { View } from "./types";
 
@@ -177,6 +177,17 @@ class CircuitImpedanceCard extends InstallationCard {
               </div>`
             : nothing
         }
+        ${
+          this._view === "impedance" && nodes.some(({ node: { config } }) => config?.cable ?? config?.size)
+            ? html`<div class="note">
+                <svg viewBox="0 0 24 8" aria-hidden="true">
+                  <path class="link none" stroke-width="1.5" d="M0,4 H11"></path>
+                  <path class="link none" stroke-width="6" d="M13,4 H24"></path>
+                </svg>
+                Line thickness: size of the line conductor. Thinnest if not known
+              </div>`
+            : nothing
+        }
         ${placed ? this._renderSelected(placed) : nothing}
       </ha-card>
     `;
@@ -200,9 +211,12 @@ class CircuitImpedanceCard extends InstallationCard {
 
   /** Stroke width of a link, and how far each leg of a ring sits from its centre */
   protected _linkSize(placed: PlacedNode): { width: number; offset: number } {
-    const width = linkWidth(this._viewOf(placed).size, this._maxLink);
-    if (!isRing(placed.node.config)) return { width, offset: 0 };
-    const leg = Math.max(1.5, width / 2);
+    const { config } = placed.node;
+    const isImpedance = this._view === "impedance";
+    const width = isImpedance ? cableWidth(config) : linkWidth(this._viewOf(placed).size, this._maxLink);
+    if (!isRing(config)) return { width, offset: 0 };
+    // Each leg of a ring is a whole cable, but carries half of the current
+    const leg = isImpedance ? width : Math.max(1.5, width / 2);
     return { width: leg, offset: leg / 2 + 1.5 };
   }
 

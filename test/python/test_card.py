@@ -53,6 +53,8 @@ class Card(unittest.TestCase):
         _, nodes = card(GRID, {"circuit": "A", "cable": "ring 2.5/1.5, 60 m"}, {"circuit": "B", "cable": "radial 2.5/1.5"})
         self.assertTrue(nodes["a"]["cable"]["ring"])
         self.assertNotIn("ring", nodes["b"])
+        self.assertEqual(nodes["b"]["size"], 2.5)
+        self.assertNotIn("size", nodes["a"])  # It is in the cable
 
     def test_breakers(self):
         config, nodes = card(

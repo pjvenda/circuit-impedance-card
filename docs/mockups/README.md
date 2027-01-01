@@ -16,7 +16,7 @@ Zs values come from `src/model.ts`. Current and voltage drop are rough illustrat
 
 ![Impedance view](impedance-light.svg)
 
-Round nodes show Zs, and the arc shows the share of the limit used. Links show the R1+R2 each one adds, with width following line conductor size. In the built view, width follows the R1+R2 instead. A ring final is drawn as a double line. Needs no sensors. [Dark](impedance-dark.svg).
+Round nodes show Zs, and the arc shows the share of the limit used. Links show the R1+R2 each one adds, with width following line conductor size. A ring final is drawn as a double line. Needs no sensors. [Dark](impedance-dark.svg).
 
 ### Load
 
