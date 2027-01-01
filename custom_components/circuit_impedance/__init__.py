@@ -19,8 +19,10 @@ from .collector import TICK, Collector, device_id, store
 from .const import CONF_INSTALLATION, DOMAIN
 from .estimates import Wiring, running
 from .migration import move_sensors
-from .saving import calibration_limits, learning_days, steps_needed, stored
+from .saving import calibration_limits, learning_days, steps_needed, stored, voltage_margin
 from .voltages import COMPARING, Comparing, compared, periods_store
+from .watch import Watched, watched
+from .watching import WATCHING, Watching
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -62,16 +64,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: CircuitImpedanceEntry) -
         home = stored(entry)
         return (
             running(home), steps_needed(entry), learning_days(entry),
-            compared(home), calibration_limits(entry),
+            compared(home), calibration_limits(entry), watched(home).measured,
         )
 
-    started = used, needed, days, pairs, limits = settings()
+    started = used, needed, days, pairs, limits, _ = settings()
+    what = watched(stored(entry), voltage_margin(entry))
 
     async def changed(hass: HomeAssistant, entry: ConfigEntry) -> None:
-        # A reload loses a step in progress, so only when an estimate or comparison changes
+        # A reload loses a step in progress, so only when something that is followed changes
         if settings() != started:
             await hass.config_entries.async_reload(entry.entry_id)
         else:
+            if watching := hass.data.get(WATCHING, {}).get(entry.entry_id):
+                watching.update(watched(stored(entry), voltage_margin(entry)))
             await _forget_removed(hass, entry)
 
     entry.async_on_unload(entry.add_update_listener(changed))
@@ -83,7 +88,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: CircuitImpedanceEntry) -
     entry.runtime_data = collectors
     if pairs:
         await _compare_voltages(hass, entry, pairs, limits)
-    if not collectors:
+    watching = Watching(hass, what) if what.items else None
+    if watching:
+        hass.data.setdefault(WATCHING, {})[entry.entry_id] = watching
+        entry.async_on_unload(lambda: hass.data[WATCHING].pop(entry.entry_id, None) and None)
+    if not collectors and not watching:
         return True
 
     for collector in collectors.values():
@@ -97,12 +106,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: CircuitImpedanceEntry) -
     def tick(now: datetime) -> None:
         for collector in collectors.values():
             collector.tick(now)
+        if watching:
+            watching.tick()
 
     entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, save))
-    _create_devices(hass, entry)
+    _create_devices(hass, entry, what)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     for collector in collectors.values():
         entry.async_on_unload(collector.async_start())
+    if watching:
+        entry.async_on_unload(watching.async_start())
     entry.async_on_unload(async_track_time_interval(hass, tick, TICK))
     return True
 
@@ -128,24 +141,27 @@ async def _compare_voltages(
     entry.async_on_unload(async_track_time_interval(hass, tick, TICK))
 
 
-def _create_devices(hass: HomeAssistant, entry: CircuitImpedanceEntry) -> None:
-    """One for the installation, and one linked to it for each item with an estimate."""
+def _create_devices(hass: HomeAssistant, entry: CircuitImpedanceEntry, what: Watched) -> None:
+    """One for the installation, and one linked to it for each item with entities."""
     registry = dr.async_get(hass)
+    estimate = "Line-neutral resistance estimate"
     common = {
         "config_entry_id": entry.entry_id,
-        "model": "Line-neutral resistance estimate",
         "entry_type": dr.DeviceEntryType.SERVICE,
     }
     # Also when the supply has no estimate
     whole = registry.async_get_or_create(
-        **common, identifiers={(DOMAIN, device_id(entry))}, name=entry.title
+        **common, identifiers={(DOMAIN, device_id(entry))}, name=entry.title, model=estimate
     )
-    for item, collector in entry.runtime_data.items():
-        if isinstance(collector.source, Wiring):
+    estimated = {id for id, each in entry.runtime_data.items() if isinstance(each.source, Wiring)}
+    home = stored(entry)
+    for item in home.items if home else ():
+        if item.id in estimated or item.id in what.items:
             registry.async_get_or_create(
                 **common,
-                identifiers={(DOMAIN, device_id(entry, item))},
-                name=f"{entry.title} {collector.source.name}",
+                identifiers={(DOMAIN, device_id(entry, item.id))},
+                name=f"{entry.title} {item.name}",
+                model=estimate if item.id in estimated else "Power and voltage",
                 via_device_id=whole.id,
             )
 
@@ -169,7 +185,7 @@ async def _forget_removed(hass: HomeAssistant, entry: ConfigEntry) -> None:
 async def async_unload_entry(hass: HomeAssistant, entry: CircuitImpedanceEntry) -> bool:
     if comparing := hass.data.get(COMPARING, {}).get(entry.entry_id):
         await comparing.async_save()
-    if not entry.runtime_data:
+    if not entry.runtime_data and entry.entry_id not in hass.data.get(WATCHING, {}):
         return True
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unloaded:

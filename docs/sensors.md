@@ -970,7 +970,7 @@ Noise, measured from 100 moments without a load change in 40 runs, with readings
 
 ## Specification: loss of power and unusual voltage
 
-Status: **confirmed by the owner, 2027-01-01, for 0.0.6. Not built.**
+Status: **confirmed by the owner and built for 0.0.6, 2027-01-01.** Checked in tests and with the simulator, not yet on real sensors. Item 4 under [Done when](#done-when-5) is open.
 
 **Goal:** two kinds of on/off entity, kept up to date by the integration, that later warnings can use:
 
@@ -981,7 +981,7 @@ Status: **confirmed by the owner, 2027-01-01, for 0.0.6. Not built.**
 
 ### Circuit without power
 
-One for each circuit that has a sensor beyond its breaker: a voltage sensor on an appliance, plug or spur, or a smart plug with any sensor.
+One for each circuit that has a sensor beyond its breaker: a voltage sensor on an appliance, plug or spur, or a smart plug with any sensor. Boards fed from another board have one too, where their own voltage also counts. There has to be a voltage sensor before the breaker: the nearest board's, or else the grid's. Without either there is no entity.
 
 **A smart plug without power does not report 0 V. It becomes unavailable,** as it also does when Wi-Fi fails or someone unplugs it. So the integration looks at everything on the circuit together, and at what is before the breaker:
 
@@ -997,9 +997,16 @@ One for each circuit that has a sensor beyond its breaker: a voltage sensor on a
 
 - It has to last for 1 minute before the entity turns on. It turns off as soon as there is power again.
 - **The circuit's own meter** is normally at the board, before or at the breaker, so its voltage says nothing about the circuit. A current of zero does not show a trip either, because the circuit may be idle. But any current through it shows that the breaker is on, so the state is then off.
-- Devices are told apart by their device in Home Assistant, so the power and voltage of one plug count once.
+- "Any power" is more than 10 W or 0.05 A, because meters can show a little while nothing flows. A smart plug that reports at all counts as having power, unless it says that its voltage is below 50 V.
+- Devices are told apart by their device in Home Assistant, and each item counts once at most, so the power and voltage of one plug are one device.
 - **It cannot tell why.** A breaker, RCD or fuse may have operated, or someone switched the circuit off. So it is named "No power", not "Breaker tripped", and its attributes say what it rests on.
 - It is not a safety device. Off or unknown does not show that a circuit is safe to work on, and neither does on.
+
+**What it gets wrong:**
+
+- **It depends on how soon Home Assistant notices** that a device is gone. Until then, the last reading still counts as power. For some Zigbee and Wi-Fi devices that takes many minutes, and if two are noticed more than 2 minutes apart, the state is unknown.
+- **If all the devices are on one circuit,** a network failure looks like a loss of power, because nothing elsewhere goes with it. If devices elsewhere go a little later, it can be on for up to a minute first.
+- **Some plugs report 0 V while switched off.** If nothing else on the circuit has power, that counts as no power.
 
 ### Voltage out of range
 
@@ -1008,7 +1015,7 @@ One for each item with a voltage sensor, including the grid and the consumer uni
 - **On** when the voltage is more than the margin above or below nominal: 20% to begin with (owner), so below 184 V or above 276 V for 230 V. Nominal is the `voltage` of the installation.
 - **The margin is a setting** on the page, from 5 to 30%.
 - It uses the voltage as shown, with its `voltage_offset`. With several sensors on an item, any one of them is enough.
-- It has to last for 10 seconds, or two readings if they come less often, so that one wrong reading does not count. It turns off when the voltage has been back in range for as long.
+- It has to last for 10 seconds and two readings, so that one wrong reading does not count. A single one counts if the sensor says nothing else for twice its update interval (60 seconds by default), because some only report changes. It turns off when the voltage has been back in range for as long.
 - **Unknown** while the sensor is unavailable. 0 V is out of range, so a circuit that is switched off can turn this on as well as the one above.
 - Attributes give the reading, the limits and since when.
 
@@ -1020,6 +1027,7 @@ One for each item with a voltage sensor, including the grid and the consumer uni
 - Off means that it was checked. Anything that cannot be checked is unknown.
 - They need no sensor that is not already entered, and no change to the installation format.
 - They are not stored. After a restart they start as unknown.
+- Changing the margin, a name or a correction does not start them again. Changing a sensor does.
 
 ### Code
 

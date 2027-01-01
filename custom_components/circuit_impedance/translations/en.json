@@ -22,6 +22,20 @@
           "off": "No lasting rise",
           "on": "Higher than the baseline"
         }
+      },
+      "no_power": {
+        "name": "No power",
+        "state": {
+          "off": "Has power",
+          "on": "No power"
+        }
+      },
+      "voltage_out_of_range": {
+        "name": "Voltage out of range",
+        "state": {
+          "off": "Within range",
+          "on": "Out of range"
+        }
       }
     },
     "sensor": {

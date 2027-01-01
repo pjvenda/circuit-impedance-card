@@ -49,7 +49,7 @@ Every calculated value is an estimate. None of this replaces inspection and test
 | Companion integration | Supply resistance, describing circuits, and the wiring to appliances, plugs and sub-boards **built** (test builds only). General circuits, a baseline, the change from it and a warning **built** (test builds only) |
 | Correcting a voltage probe by hand (`voltage_offset`) | **Built** (not released) |
 | Suggested calibration of voltage probes | **Built** (test builds only), with a check of sensor noise. Not tried on real sensors yet. See the [specification](sensors.md#specification-calibrating-voltage-sensors) |
-| Circuit without power, voltage out of range | Requested for 0.0.6 (owner, 2027-01-01). [Specification](sensors.md#specification-loss-of-power-and-unusual-voltage) confirmed, not built |
+| Circuit without power, voltage out of range | Requested for 0.0.6 (owner, 2027-01-01). [Specification](sensors.md#specification-loss-of-power-and-unusual-voltage) confirmed. **Built** (not released), without warnings |
 | Baseline and drift warnings | Required. [Specification](sensors.md#specification-baseline-and-drift) confirmed. **Built** (test builds only). Its limits are provisional until there are 4 weeks of real readings |
 | Pan and zoom | **Built** (test builds only): pinch the tree, or use the buttons below it |
 
@@ -249,7 +249,7 @@ As of 2027-01-01. Update this when it changes.
 - **Guess marks** (owner, 2026-12-28): built. The "?" on a circle belongs to impedance, so only the Impedance view shows it. In the Load and Voltage views, the details panel names the items whose guessed cable a cable loss, voltage or drop rests on.
 - **In 0.0.5:** [calibrating voltage sensors](sensors.md#specification-calibrating-voltage-sensors), with limits that can be changed on the page (owner, 2027-01-01). The installation format is now 2, which 0.0.4 and earlier cannot read.
 - **Next:** trying it, and [general circuits](sensors.md#stage-2-general-circuits) on real readings, with the owner's sensors. [Baseline and drift](sensors.md#specification-baseline-and-drift) is published in 0.0.3, with the warning. General circuits are in 0.0.4. The first release for general use comes after testing. The icon is accepted for now (owner, 2026-12-29).
-- **For 0.0.6** (owner, 2027-01-01): entities for [a circuit without power and a voltage out of range](sensors.md#specification-loss-of-power-and-unusual-voltage), without warnings for now. Specification confirmed, not built.
+- **Just built, for 0.0.6** (owner, 2027-01-01): entities for [a circuit without power and a voltage out of range](sensors.md#specification-loss-of-power-and-unusual-voltage), without warnings for now. Next for them: a week on the owner's system, then deciding what should warn.
 - **Rings** (owner, 2027-01-01): drawn as a double line on the cards and the setup diagram, also when the length is not known. In 0.0.5.
 - **Line thickness by cable size** (owner, 2027-01-01): in 0.0.5, on the setup diagram and in the Impedance view only. Load, Voltage and the Board card keep showing their own values. The width is 1.5 px × √CSA, in proportion to the conductor's diameter, so 1 to 35 mm² becomes 1.5 to 8.9 px. Neighbouring sizes such as 1.5 and 2.5 mm² are hard to tell apart, so the labels stay.
 - **Cable sizes** (owner, 2026-12-31): the editor offers flat twin and earth by its line size, such as "T&E 2.5 mm²" (owner, 2027-01-01). The earth size follows from the [published figures](reference.md). Separate sizes are for anything else.

@@ -36,6 +36,8 @@ interface Import {
   isSaved?: boolean;
 }
 
+type NumberSetting = "steps_needed" | "learning_days" | "voltage_margin" | CalibrationSetting;
+
 const CALIBRATION: Record<CalibrationSetting, { label: string; help: string }> = {
   idle_amps: {
     label: "No load (A)",
@@ -185,11 +187,13 @@ export class CircuitImpedanceTools extends LitElement {
     await this._loadVoltages();
   }
 
-  private _setting(name: "steps_needed" | "learning_days" | CalibrationSetting): Setting {
-    return name === "steps_needed" || name === "learning_days" ? this.data![name]! : this.data!.calibration![name];
+  private _setting(name: NumberSetting): Setting {
+    return name === "steps_needed" || name === "learning_days" || name === "voltage_margin"
+      ? this.data![name]!
+      : this.data!.calibration![name];
   }
 
-  private async _setNumber(name: "steps_needed" | "learning_days" | CalibrationSetting, event: Event): Promise<void> {
+  private async _setNumber(name: NumberSetting, event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
     this._error = undefined;
     if (input.reportValidity() && input.value) {
@@ -396,7 +400,7 @@ export class CircuitImpedanceTools extends LitElement {
             </ul>`
           : html`<p>No item has a voltage sensor.</p>`
       }
-      <div class="fields">${(Object.keys(CALIBRATION) as CalibrationSetting[]).map(field)}</div>
+      <div class="fields">${(Object.keys(CALIBRATION) as CalibrationSetting[]).map(field)} ${this._renderMargin()}</div>
       ${
         amps.value > amps.default
           ? html`<p class="ask">
@@ -412,6 +416,17 @@ export class CircuitImpedanceTools extends LitElement {
       }
       ${this._error ? html`<p class="ask problem" role="alert">${this._error}</p>` : nothing}
     </details>`;
+  }
+
+  private _renderMargin() {
+    if (!this.data?.voltage_margin) return nothing;
+    const { value, default: usual, limits } = this.data.voltage_margin;
+    return html`<label>Voltage out of range (±%)
+      <input type="number" required step="any" min=${limits[0]} max=${limits[1]}
+        .value=${String(value)} ?disabled=${this._isBusy} @change=${(e: Event) => this._setNumber("voltage_margin", e)} />
+      <small>From ${limits[0]} to ${limits[1]}, normally ${usual}. Further from the nominal voltage than this, the
+        entity "Voltage out of range" of that item turns on. Nothing else warns about it yet.</small>
+    </label>`;
   }
 
   private _renderBaseline(id: string | null, name: string) {

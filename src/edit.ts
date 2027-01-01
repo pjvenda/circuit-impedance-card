@@ -56,6 +56,8 @@ export interface Editable {
   /** Load steps before a resistance is shown. Missing after an update, until Home Assistant restarts */
   steps_needed?: Setting;
   learning_days?: Setting;
+  /** How far from nominal a voltage may be, %. Integrations before 0.0.6 do not watch it. */
+  voltage_margin?: Setting;
   /** When voltage sensors are compared. Integrations before 0.0.5 do not. */
   calibration?: Record<CalibrationSetting, Setting>;
   config: Omit<CardConfig, "type"> | null;

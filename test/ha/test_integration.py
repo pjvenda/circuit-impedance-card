@@ -252,7 +252,7 @@ async def test_adding_asks_only_for_a_name(hass):
     names = {e.entity_id for e in er.async_get(hass).entities.values() if e.platform == DOMAIN}
     assert names == {
         RESISTANCE, STATE, STEPS, "sensor.supply_last_accepted_step", "sensor.supply_resistance_change",
-        "binary_sensor.supply_resistance_high",
+        "binary_sensor.supply_resistance_high", "binary_sensor.supply_consumer_unit_voltage_out_of_range",
     }
 
 

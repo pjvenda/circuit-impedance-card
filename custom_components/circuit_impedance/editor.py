@@ -31,6 +31,7 @@ from .collector import (
 from .const import (
     CONF_LEARNING_DAYS,
     CONF_STEPS_NEEDED,
+    CONF_VOLTAGE_MARGIN,
     DEFAULT_STEPS_NEEDED,
     DOMAIN,
     STEPS_NEEDED_LIMITS,
@@ -49,8 +50,10 @@ from .saving import (
     steps_needed,
     stored,
     version_of,
+    voltage_margin,
 )
 from .voltages import comparison
+from .watch import DEFAULT_MARGIN, MARGIN_LIMITS
 from .websocket import card_message, find_entry, follow
 
 
@@ -85,6 +88,11 @@ def _edit_message(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
             "value": learning_days(entry),
             "default": DEFAULT_LEARNING_DAYS,
             "limits": LEARNING_DAYS_LIMITS,
+        },
+        "voltage_margin": {
+            "value": voltage_margin(entry),
+            "default": DEFAULT_MARGIN,
+            "limits": MARGIN_LIMITS,
         },
         "calibration": {
             key: {
@@ -366,6 +374,9 @@ async def baseline(
         probatio.Optional(CONF_LEARNING_DAYS): probatio.All(
             int, probatio.Range(*LEARNING_DAYS_LIMITS)
         ),
+        probatio.Optional(CONF_VOLTAGE_MARGIN): probatio.All(
+            probatio.Any(int, float), probatio.Range(*MARGIN_LIMITS)
+        ),
         **{
             probatio.Optional(key): probatio.All(
                 int if key == "idle_periods" else probatio.Any(int, float), probatio.Range(*limits)
@@ -381,7 +392,7 @@ def settings(
 ) -> None:
     """How the estimates work, apart from what describes the installation."""
     if (entry := find_entry(hass, connection, msg)) is not None:
-        keys = (CONF_STEPS_NEEDED, CONF_LEARNING_DAYS, *LIMITS)
+        keys = (CONF_STEPS_NEEDED, CONF_LEARNING_DAYS, CONF_VOLTAGE_MARGIN, *LIMITS)
         save_settings(hass, entry, {key: msg[key] for key in keys if key in msg})
         connection.send_result(msg["id"], {"saved": True})
 
