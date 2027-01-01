@@ -243,9 +243,13 @@ export function readLive(
     );
 
     const known = children.filter((c) => c.flow !== undefined);
-    const below = sum(known.map((c) => c.flow!));
-    const partial =
-      !!node.config?.own_load || children.some((c) => c.flow === undefined || c.partial);
+    const flows = known.map((c) => c.flow!);
+    // Loads add up, except several meters on one appliance, such as its plug and its own
+    const isSingle = !!node.config?.single_load && known.length > 0;
+    const below = isSingle ? Math.max(...flows) : sum(flows);
+    const partial = isSingle
+      ? known.every((c) => c.partial)
+      : !!node.config?.own_load || children.some((c) => c.flow === undefined || c.partial);
     const supplying = sources.every((s) => s.flow !== undefined)
       ? sum(sources.map((s) => s.flow!))
       : undefined;

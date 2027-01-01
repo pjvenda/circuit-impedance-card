@@ -119,7 +119,7 @@ All are optional unless stated.
 | `earthing` | `grid` | `TN-S`, `TN-C-S` or `TT`. Used only to guess a missing `ze` |
 | `backup` | Items that can supply | Whether it keeps running without the grid. See [Islanding switch](#islanding-switch) |
 | `load`, `supply` | See **Kinds** | Overrides the default |
-| `single_load` | `circuit` | `yes` if it feeds only one appliance. The circuit's meter can then be used for the [resistance estimate](sensors.md#which-items-get-an-estimate) of an appliance that measures only voltage |
+| `single_load` | `circuit` | `yes` if it feeds only one appliance. Meters on it are then not added up, because they measure the same load. The circuit's meter can then be used for the [resistance estimate](sensors.md#which-items-get-an-estimate) of an appliance that measures only voltage |
 | `estimate` | `appliance`, `plug`, and any `board` but the root | Whether to estimate the resistance of the wiring to here. The default is `no` for a plug, because it can be moved, and `yes` for the others |
 | `notes` | All | Free text |
 | `id` | All | Written by the software. See **Ids** |

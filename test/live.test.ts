@@ -74,6 +74,21 @@ describe("readLive", () => {
     const { at } = run();
     expect(at("garage")).toMatchObject({ flow: 1000, measured: false, partial: false });
   });
+  it("adds up plugs and appliances on a circuit, unless it feeds only one", () => {
+    const circuit = (flags: object, values = {}) => {
+      const nodes = config.nodes.map((n) => (n.id === "garage" ? { ...n, own_load: true, ...flags } : n));
+      return run({ "sensor.g1": 2000, "sensor.g2": 1990, ...values }, { ...config, nodes }).at("garage");
+    };
+    // Something without a meter may use power too
+    expect(circuit({})).toMatchObject({ flow: 3990, partial: true });
+    // Two meters on the same appliance
+    expect(circuit({ single_load: true })).toMatchObject({ flow: 2000, partial: false });
+    expect(circuit({ single_load: true }, { "sensor.g2": "unavailable" })).toMatchObject({ flow: 2000, partial: false });
+    const metered = circuit({ single_load: true, power: "sensor.kitchen" }, { "sensor.kitchen": 2005 });
+    expect(metered).toMatchObject({ load: 2005, measured: true, settling: false });
+    const none = circuit({ single_load: true }, { "sensor.g1": "unavailable", "sensor.g2": "unavailable" });
+    expect(none.flow).toBeUndefined();
+  });
   it("marks a total as a minimum when a reading is missing", () => {
     const { at } = run({ "sensor.g2": "unavailable" });
     expect(at("g2").flow).toBeUndefined();

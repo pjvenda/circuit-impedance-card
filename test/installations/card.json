@@ -35,7 +35,8 @@
       "type": "B",
       "rating": 16
      },
-     "own_load": true
+     "own_load": true,
+     "single_load": true
     },
     {
      "id": "immersion_heater",

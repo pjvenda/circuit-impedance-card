@@ -56,6 +56,13 @@ class Card(unittest.TestCase):
         self.assertEqual(nodes["b"]["size"], 2.5)
         self.assertNotIn("size", nodes["a"])  # It is in the cable
 
+    def test_a_circuit_for_one_appliance_says_so(self):
+        _, nodes = card(
+            GRID, {"circuit": "A", "single_load": True, "connected": [{"spur": "S"}]}, {"circuit": "B"}
+        )
+        self.assertTrue(nodes["a"]["single_load"] and nodes["s"]["single_load"])
+        self.assertNotIn("single_load", nodes["b"])
+
     def test_breakers(self):
         config, nodes = card(
             {**GRID, "breaker": {"device": "fuse", "rating": 80, "max_zs": 0.5}},

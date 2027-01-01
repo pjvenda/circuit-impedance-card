@@ -72,6 +72,7 @@ The card opens on this view when it has live sensors. Use the buttons at the top
 - Circles show the power each circuit uses, or what a source supplies.
 - Links show the current in the cable above the line, and the power the cable loses as heat below it. The colour and the arc show that current as a share of the breaker rating.
 - Dots move the way power flows. They go faster, and links get thicker, as current rises.
+- A circuit without a meter of its own shows the sum of everything on it. With the integration, a circuit marked as **Feeds only one appliance** shows the highest reading instead, because a smart plug and the appliance behind it measure the same load.
 - **≈** marks a total added up from other circuits. **≥** means some of those have no reading, so the real figure is higher.
 - "–" means there is no reading. It is never shown as zero.
 - "Updating" means the readings do not agree, usually because they were taken at different moments.

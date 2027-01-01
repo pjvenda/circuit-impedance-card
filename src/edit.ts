@@ -163,7 +163,7 @@ export const FIELDS: Record<string, Record<string, Field>> = {
     lighting: { label: "Lighting circuit", type: "yes" },
     single_load: {
       label: "Feeds only one appliance", type: "yes",
-      help: "Only for a circuit with nothing else on it. Its meter can then be used for an appliance that measures only voltage. Anything else on the circuit makes that result wrong.",
+      help: "Only for a circuit with nothing else on it. Its meter can then be used for an appliance that measures only voltage, and the meters of a plug and its appliance are not added up. Anything else on the circuit makes that result wrong.",
     },
     estimate: {
       label: "Estimate the resistance of the wiring to here", type: "yes",
