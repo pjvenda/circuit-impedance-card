@@ -144,16 +144,17 @@ These are choices made for this integration, not published limits. Corrections d
 
 ### Circuit without power, and unusual voltage
 
-The integration keeps two more kinds of on/off entity up to date. **They warn about nothing yet:** no message is sent and the cards do not show them. You can use them in your own automations.
+The integration keeps two more kinds of on/off entity up to date. The cards show a notice while a circuit has **No power**. No message is sent for either, but you can use them in your own automations.
 
 | Entity | On | Unknown |
 | --- | --- | --- |
 | **No power**, for a circuit or sub-board with sensors beyond its breaker | For a minute, nothing there has had power while the board still has voltage. Its breaker may have tripped, or someone switched it off | There is no way to tell. For example, the only plug there is offline, or devices elsewhere went at the same time |
-| **Voltage out of range**, for every item with a voltage sensor | The voltage is more than 20% from nominal: below 184 V or above 276 V for 230 V | The sensor does not report |
+| **Voltage out of range**, for every item with a voltage sensor | The voltage is more than 10% above or 6% below nominal: above 253 V or below 216.2 V for 230 V | The sensor does not report |
 
 - **No power** needs a voltage sensor on the board or the grid to compare with. Smart plugs without power become unavailable, just as when they are unplugged or offline. So at least two devices on the circuit have to go together, or a sensor there has to report that it has no voltage.
 - It only notices once Home Assistant shows the devices as unavailable, which can take many minutes.
-- **The margin** can be set from 5 to 30%, under **Voltage sensors** on the page. 20% finds faults and wrong sensors, not poor supply quality.
+- **The notice lists possible reasons,** because the readings cannot tell them apart: a breaker, RCD or fuse operated, somebody switched the circuit off, its devices are off, unplugged or offline, or a connection is loose or broken.
+- **The voltage limits** are those for the supply in Great Britain, from [regulation 27 of the ESQCR 2002](https://www.legislation.gov.uk/uksi/2002/2665/regulation/27). Each can be set from 1 to 30%, under **Voltage out of range** on the page. They apply at the supply terminals. Further along a loaded circuit the voltage is lower, so allow more below if sensors there turn the entity on.
 - **Neither is a safety device.** Never take a circuit to be dead, or safe to work on, because of them.
 
 ### When load steps are lost

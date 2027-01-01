@@ -113,6 +113,17 @@ From ENA ER P23/2:2018, which gives one set of figures for every type of earthin
 
 NICEIC says so in its answers on Amendment 4, about PNB supplies. It is not guaranteed for any one supply.
 
+## How far the voltage of a low voltage supply may be from the declared 230 V
+
+`supply_voltage` · **Published** · [ESQCR, 2002](https://www.legislation.gov.uk/uksi/2002/2665/regulation/27)
+
+| | Value (%) |
+| --- | --- |
+| above | 10 |
+| below | 6 |
+
+216.2 to 253 V, at the supply terminals. Further along a circuit, the voltage is lower while it is loaded. The regulation's page was offline on 2027-01-01, so the figures are from extracts of it in search results and still have to be checked against the page. The network operators have proposed a lower limit of 207 V, which was not in force as far as could be found.
+
 ## Whether the network operator has to state the maximum Ze in writing
 
 `ze_statement` · **Published** · [ESQCR, 2002](https://www.legislation.gov.uk/uksi/2002/2665/regulation/28)
@@ -185,6 +196,7 @@ The guide says that 16 mm² tails with a 100 A fuse could be adequate under cond
 - IET: [Wiring Matters 72, Earth fault loop impedance: revision of ENA Engineering Recommendation P23](https://electrical.theiet.org/wiring-matters/years/2018/72-september-2018/earth-fault-loop-impedance-revision-of-ena-engineering-recommendation-p23/), 2018
 - NICEIC: [Understanding BS 7671:2018 + Amendment 4:2026](https://niceic.com/amendment-four/), 2026
 - ESQCR: [Electricity Safety, Quality and Continuity Regulations 2002, regulation 28](https://www.legislation.gov.uk/uksi/2002/2665/regulation/28), 2002
+- ESQCR: [Electricity Safety, Quality and Continuity Regulations 2002, regulation 27](https://www.legislation.gov.uk/uksi/2002/2665/regulation/27), 2002
 - IET: [Wiring Matters 81, Amps per pound](https://electrical.theiet.org/media/2466/wiring-matters-issue-81-july-2020.pdf), 2020
 - IET: [Wiring Matters 89, Resistance readings for step 3 of the ring final circuit test](https://electrical.theiet.org/wiring-matters/years/2022/89-march-2022/resistance-readings-for-step-3-of-the-ring-final-circuit-test/), 2022
 - IET: [Wiring Matters 96, How voltage drop can affect EV charging point open PEN detection devices](https://electrical.theiet.org/wiring-matters/years/2023/96-july-2023/how-voltage-drop-can-affect-ev-charging-point-open-pen-detection-devices/), 2023

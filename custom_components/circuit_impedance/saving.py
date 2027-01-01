@@ -13,14 +13,13 @@ from .const import (
     CONF_INSTALLATION,
     CONF_LEARNING_DAYS,
     CONF_STEPS_NEEDED,
-    CONF_VOLTAGE_MARGIN,
     DEFAULT_STEPS_NEEDED,
     DOMAIN,
 )
 from .drift import DEFAULT_LEARNING_DAYS
 from .estimates import supply
 from .installation import Installation, InvalidInstallation, read, write
-from .watch import DEFAULT_MARGIN
+from .watch import MARGINS, Margins
 
 
 def stored(entry: ConfigEntry) -> Installation | None:
@@ -38,9 +37,9 @@ def learning_days(entry: ConfigEntry) -> int:
     return entry.options.get(CONF_LEARNING_DAYS, DEFAULT_LEARNING_DAYS)
 
 
-def voltage_margin(entry: ConfigEntry) -> float:
-    """How far from nominal a voltage may be, %."""
-    return entry.options.get(CONF_VOLTAGE_MARGIN, DEFAULT_MARGIN)
+def voltage_margins(entry: ConfigEntry) -> Margins:
+    """How far from nominal a voltage may be."""
+    return Margins(**{key: entry.options[key] for key in MARGINS if key in entry.options})
 
 
 def calibration_limits(entry: ConfigEntry) -> Limits:
@@ -54,7 +53,7 @@ def save_settings(hass: HomeAssistant, entry: ConfigEntry, changes: dict[str, fl
     usual = {
         CONF_STEPS_NEEDED: DEFAULT_STEPS_NEEDED,
         CONF_LEARNING_DAYS: DEFAULT_LEARNING_DAYS,
-        CONF_VOLTAGE_MARGIN: DEFAULT_MARGIN,
+        **{key: getattr(Margins, key) for key in MARGINS},
         **{key: getattr(Limits, key) for key in LIMITS},
     }
     options = {

@@ -79,6 +79,8 @@ export interface WorkedOut {
   appliance?: boolean;
   /** Can use power itself, so the circuits below it are not all of its load */
   own_load?: boolean;
+  /** Entity that is on while the circuit seems to have no power. Integrations before 0.0.6 have none. */
+  no_power?: string;
   /** Feeds only one appliance, so any meters below it measure the same load */
   single_load?: boolean;
   /** Separates the house, or part of it, from the grid */

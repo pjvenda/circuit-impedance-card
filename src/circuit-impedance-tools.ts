@@ -15,6 +15,7 @@ import {
   type Review,
   type Setting,
   type VoltageResult,
+  type VoltageSetting,
 } from "./edit";
 import { formStyles } from "./form-styles";
 import type { Hass } from "./installation";
@@ -36,7 +37,7 @@ interface Import {
   isSaved?: boolean;
 }
 
-type NumberSetting = "steps_needed" | "learning_days" | "voltage_margin" | CalibrationSetting;
+type NumberSetting = "steps_needed" | "learning_days" | VoltageSetting | CalibrationSetting;
 
 const CALIBRATION: Record<CalibrationSetting, { label: string; help: string }> = {
   idle_amps: {
@@ -188,9 +189,9 @@ export class CircuitImpedanceTools extends LitElement {
   }
 
   private _setting(name: NumberSetting): Setting {
-    return name === "steps_needed" || name === "learning_days" || name === "voltage_margin"
-      ? this.data![name]!
-      : this.data!.calibration![name];
+    if (name === "steps_needed" || name === "learning_days") return this.data![name]!;
+    if (name === "voltage_above" || name === "voltage_below") return this.data!.voltage_range![name];
+    return this.data!.calibration![name];
   }
 
   private async _setNumber(name: NumberSetting, event: Event): Promise<void> {
@@ -400,7 +401,8 @@ export class CircuitImpedanceTools extends LitElement {
             </ul>`
           : html`<p>No item has a voltage sensor.</p>`
       }
-      <div class="fields">${(Object.keys(CALIBRATION) as CalibrationSetting[]).map(field)} ${this._renderMargin()}</div>
+      <div class="fields">${(Object.keys(CALIBRATION) as CalibrationSetting[]).map(field)}</div>
+      ${this._renderRange()}
       ${
         amps.value > amps.default
           ? html`<p class="ask">
@@ -418,15 +420,28 @@ export class CircuitImpedanceTools extends LitElement {
     </details>`;
   }
 
-  private _renderMargin() {
-    if (!this.data?.voltage_margin) return nothing;
-    const { value, default: usual, limits } = this.data.voltage_margin;
-    return html`<label>Voltage out of range (±%)
-      <input type="number" required step="any" min=${limits[0]} max=${limits[1]}
-        .value=${String(value)} ?disabled=${this._isBusy} @change=${(e: Event) => this._setNumber("voltage_margin", e)} />
-      <small>From ${limits[0]} to ${limits[1]}, normally ${usual}. Further from the nominal voltage than this, the
-        entity "Voltage out of range" of that item turns on. Nothing else warns about it yet.</small>
-    </label>`;
+  private _renderRange() {
+    const range = this.data?.voltage_range;
+    if (!range) return nothing;
+    const nominal = this.data!.config?.supply?.voltage ?? 230;
+    const field = (name: VoltageSetting, label: string) => {
+      const { value, default: usual, limits } = range[name];
+      const volts = nominal * (1 + (name === "voltage_above" ? value : -value) / 100);
+      return html`<label>${label}
+        <input type="number" required step="any" min=${limits[0]} max=${limits[1]}
+          .value=${String(value)} ?disabled=${this._isBusy} @change=${(e: Event) => this._setNumber(name, e)} />
+        <small>Now ${volts.toFixed(1)} V. From ${limits[0]} to ${limits[1]}, normally ${usual}.</small>
+      </label>`;
+    };
+    return html`<h4>Voltage out of range</h4>
+      <p class="help">
+        Beyond these limits for 10 seconds, the entity <b>Voltage out of range</b> of an item turns on. The normal values
+        are what
+        <a href="https://www.legislation.gov.uk/uksi/2002/2665/regulation/27" target="_blank" rel="noreferrer">regulation 27 of the ESQCR 2002</a>
+        allows at the supply terminals in Great Britain. Further along a loaded circuit the voltage is lower, so allow
+        more below if sensors there turn it on.
+      </p>
+      <div class="fields">${field("voltage_above", "Above nominal (%)")} ${field("voltage_below", "Below nominal (%)")}</div>`;
   }
 
   private _renderBaseline(id: string | null, name: string) {

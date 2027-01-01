@@ -18,6 +18,7 @@ import {
   partialCable,
   type IslandResult,
 } from "./model";
+import { NO_POWER_REASONS, noPowerEntities, noPowerText } from "./power";
 import { resistanceEntities, resistanceText, riseText } from "./resistance";
 import { readVoltages, type Voltages } from "./voltage";
 import { subscribe, type Hass, type Update } from "./installation";
@@ -359,7 +360,7 @@ export abstract class InstallationCard extends LitElement {
     this._tree = tree;
     this._layout = layoutTree(tree);
     this._entities = configuredEntities(config);
-    this._results = resistanceEntities(config);
+    this._results = [...resistanceEntities(config), ...noPowerEntities(config)];
     if (!isUpdate) {
       this._view =
         config.default_view ?? (this._entities.length > 0 ? "load" : "impedance");
@@ -746,7 +747,21 @@ export abstract class InstallationCard extends LitElement {
     const disagreeing = this._layout!.nodes.filter(
       (n) => this._words(n.node).discrepancies?.length,
     );
+    const dead = this._layout!.nodes.filter((n) => this._noPowerOf(n.node));
     return html`
+      ${
+        dead.length > 0
+          ? html`<div class="notice" role="status">
+              ${dead.map(({ node }) => html`<div><b>${node.name}</b>: ${this._noPowerOf(node)}.</div>`)}
+              <div>Possible reasons:</div>
+              <ul>${NO_POWER_REASONS.map((reason) => html`<li>${reason}</li>`)}</ul>
+              <div>
+                The readings cannot tell which it is. Never take a circuit to be dead, or safe to work on, because of
+                this notice.
+              </div>
+            </div>`
+          : nothing
+      }
       ${
         this._entities.length === 0 && this._view !== "impedance" && !this._showsEveryView
           ? html`<p class="notice" role="status">${this._noSensors()}</p>`
@@ -795,9 +810,17 @@ export abstract class InstallationCard extends LitElement {
               ? this._renderIslandDetails(selected)
               : this._renderDetails(selected, [...upstreamOf(placed)].reverse())
       }
+      ${this._renderNoPower(selected)}
       ${this._renderResistance(selected)}
       ${this._renderWords(selected)}
     `;
+  }
+
+  protected _renderNoPower(node: TreeNode) {
+    const text = this._noPowerOf(node);
+    return text
+      ? html`<div class="details"><p class="rise" role="status">${text}. The notice on this card lists possible reasons.</p></div>`
+      : nothing;
   }
 
   /** What the integration says about a node */
@@ -808,6 +831,11 @@ export abstract class InstallationCard extends LitElement {
   /** The warning if the resistance of its wiring stays higher than the baseline */
   protected _riseOf(node: TreeNode): string | undefined {
     return riseText(this._words(node).resistance, this.hass?.states ?? {}, Date.now());
+  }
+
+  /** What was noticed, if the circuit seems to have no power */
+  protected _noPowerOf(node: TreeNode): string | undefined {
+    return noPowerText(node.config, this.hass?.states ?? {}, Date.now());
   }
 
   /** The live estimate from load steps. It says nothing about the earth path. */
@@ -1279,6 +1307,10 @@ export abstract class InstallationCard extends LitElement {
       padding: 8px 12px;
       font-size: 14px;
       border-left: 4px solid var(--warning-color, #ffa600);
+    }
+    .notice ul {
+      margin: 0;
+      padding-inline-start: 20px;
     }
     .details .rise {
       margin: 8px 0;

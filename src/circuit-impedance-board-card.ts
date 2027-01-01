@@ -382,6 +382,7 @@ export class CircuitImpedanceBoardCard extends InstallationCard {
       worst === "warn" || worst === "over"
         ? beyond.find((item) => this._statusOf(item) === worst)
         : undefined;
+    const dead = [node, ...beyond].find((item) => this._noPowerOf(item));
     const rising = [node, ...beyond].find((item) => this._riseOf(item));
     const breaker = isNarrow ? this._breakerOf(node) : undefined;
     const isFaded = this._cells!.load.get(node.id)?.faded;
@@ -397,6 +398,10 @@ export class CircuitImpedanceBoardCard extends InstallationCard {
         ${alert
           ? html`<button type="button" class="alert ${worst}" title=${`Further along: ${alert.name}`}
               @click=${() => this._choose(alert.id)}>${STATUS_MARK[worst]} ${alert.name}</button>`
+          : nothing}
+        ${dead
+          ? html`<button type="button" class="alert warn" title=${this._noPowerOf(dead)!}
+              @click=${() => this._choose(dead.id)}>! ${dead === node ? "" : `${dead.name}: `}no power</button>`
           : nothing}
         ${rising
           ? html`<button type="button" class="alert warn" title=${this._riseOf(rising)!}

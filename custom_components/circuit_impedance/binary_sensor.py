@@ -60,7 +60,7 @@ class ResistanceHigh(BinarySensorEntity):
 
 
 class _Watched(BinarySensorEntity):
-    """Only a state: nothing warns about it yet (owner, 2027-01-01)."""
+    """Only states, without notifications. The card shows a notice for a circuit without power."""
 
     _attr_has_entity_name = True
     _attr_should_poll = False

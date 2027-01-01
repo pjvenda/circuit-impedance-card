@@ -37,10 +37,20 @@ def card_message(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
     config, found = card_config(home, live_resistances(entry)), _resistances(hass, entry, home)
     if None in found and not config["supply"].get("off_grid"):
         config["supply"]["resistance"] = found[None]
+    for each in config["nodes"]:
+        if dead := _no_power(hass, entry, each["id"]):
+            each["no_power"] = dead
     for each in (*config["nodes"], *config["sources"]):
         if each["id"] in found:
             each["resistance"] = found[each["id"]]
     return {"entry": entry.entry_id, "config": config}
+
+
+def _no_power(hass: HomeAssistant, entry: ConfigEntry, item: str) -> str | None:
+    """The entity that says so, unless there is none or somebody turned it off."""
+    registry = er.async_get(hass)
+    entity = registry.async_get_entity_id("binary_sensor", DOMAIN, f"{device_id(entry, item)}_no_power")
+    return entity if entity and not registry.async_get(entity).disabled_by else None
 
 
 def _resistances(

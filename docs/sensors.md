@@ -972,12 +972,16 @@ Noise, measured from 100 moments without a load change in 40 runs, with readings
 
 Status: **confirmed by the owner and built for 0.0.6, 2027-01-01.** Checked in tests and with the simulator, not yet on real sensors. Item 4 under [Done when](#done-when-5) is open.
 
-**Goal:** two kinds of on/off entity, kept up to date by the integration, that later warnings can use:
+**Goal:** two kinds of on/off entity, kept up to date by the integration:
 
 1. **Circuit without power:** everything measured on a circuit has gone at once, so its breaker may have tripped.
-2. **Voltage out of range:** a voltage sensor reads outside a set margin around the nominal voltage.
+2. **Voltage out of range:** a voltage sensor reads outside set limits around the nominal voltage.
 
-**No warnings yet** (owner): no notification, and no mark on the cards or the page. An entity only changes its state.
+**What is shown** (owner, 2027-01-01):
+
+- **No power:** while it is on, both cards show a notice with the circuit, what was noticed and for how long, and the possible reasons. The circuit is marked with an amber **!**, or "no power" on the Board card, and its details panel repeats what was noticed. The reasons are always the same list, because the readings cannot tell them apart: a breaker, RCD or fuse operated, somebody switched it off, its devices are off or offline, or a connection is loose or broken. The notice says not to take the circuit to be dead.
+- **Voltage out of range:** only the entity. Nothing is shown on the cards.
+- **No notification is sent** for either. Use the entities in an automation for that.
 
 ### Circuit without power
 
@@ -1012,14 +1016,19 @@ One for each circuit that has a sensor beyond its breaker: a voltage sensor on a
 
 One for each item with a voltage sensor, including the grid and the consumer unit.
 
-- **On** when the voltage is more than the margin above or below nominal: 20% to begin with (owner), so below 184 V or above 276 V for 230 V. Nominal is the `voltage` of the installation.
-- **The margin is a setting** on the page, from 5 to 30%.
+- **On** when the voltage is more than 10% above or 6% below nominal, so above 253 V or below 216.2 V for 230 V. Nominal is the `voltage` of the installation. These are the limits for the supply in Great Britain (owner, 2027-01-01, instead of the 20% first planned), from [regulation 27 of the ESQCR 2002](https://www.legislation.gov.uk/uksi/2002/2665/regulation/27). Its page was offline, so the percentages come from extracts and are still to be checked against its text.
+- **Each limit is a setting** on the page, from 1 to 30%.
 - It uses the voltage as shown, with its `voltage_offset`. With several sensors on an item, any one of them is enough.
 - It has to last for 10 seconds and two readings, so that one wrong reading does not count. A single one counts if the sensor says nothing else for twice its update interval (60 seconds by default), because some only report changes. It turns off when the voltage has been back in range for as long.
 - **Unknown** while the sensor is unavailable. 0 V is out of range, so a circuit that is switched off can turn this on as well as the one above.
 - Attributes give the reading, the limits and since when.
 
-**20% is wide.** It finds faults and wrong sensors, not poor supply quality. The supply in Great Britain is normally held within +10% and −6% of 230 V, which is 216 to 253 V ([regulation 27 of the ESQCR 2002](https://www.legislation.gov.uk/uksi/2002/2665/regulation/27/made); the percentages are still to be checked against its text). A lost neutral or a badly loose one can push the voltage well outside that, in either direction.
+**What the limits mean:**
+
+- They apply at the supply terminals. Along a loaded circuit the voltage is lower, so a sensor at its far end can go below 216.2 V while the supply is within limits. Then allow more below nominal.
+- A supply can be close to 253 V for long periods, and a sensor can be a few volts wrong. So this entity turns on more often than with 20%, and does not show a fault by itself.
+- A lost neutral or a badly loose one can push the voltage well outside the limits, in either direction.
+- The network operators have proposed a lower limit of 207 V. No decision was found by 2027-01-01. If it changes, change `supply_voltage` in `reference.json`.
 
 ### Entities
 
@@ -1027,18 +1036,19 @@ One for each item with a voltage sensor, including the grid and the consumer uni
 - Off means that it was checked. Anything that cannot be checked is unknown.
 - They need no sensor that is not already entered, and no change to the installation format.
 - They are not stored. After a restart they start as unknown.
-- Changing the margin, a name or a correction does not start them again. Changing a sensor does.
+- Changing a limit, a name or a correction does not start them again. Changing a sensor does.
 
 ### Code
 
 - `watch.py`: both rules, without Home Assistant imports, and with tests on made-up sequences.
 - `watching.py`: feeds them from the sensors and tells the entities.
-- `binary_sensor.py`: the entities. `saving.py`, `editor.py` and the page: the margin.
+- `binary_sensor.py`: the entities. `saving.py`, `editor.py` and the page: the limits.
+- `src/power.ts`: the text and reasons of the notice. `websocket.py` tells the card which entity belongs to each circuit.
 
 ### Done when
 
 1. In tests, each row of the table gives its state, and so do a power cut, a network failure and a single unplugged plug.
-2. In tests, a voltage outside the margin turns its entity on after 10 seconds, and one wrong reading does not.
+2. In tests, a voltage outside the limits turns its entity on after 10 seconds, and one wrong reading does not.
 3. In the simulator, switching off a circuit turns on only that circuit's entity.
 4. On the owner's system, switching off one breaker does the same, and a week of normal use turns on neither kind.
 
@@ -1047,6 +1057,8 @@ One for each item with a voltage sensor, including the grid and the consumer uni
 1. **Two devices are needed** if they only become unavailable. With a single one the state is unknown, because a trip cannot be told from no information. A circuit without any sensor beyond its breaker has no such entity, for the same reason.
 2. **The name is "No power",** not "Breaker tripped", because the readings cannot show which it was.
 3. **The times are accepted:** 1 minute and 10 seconds. They are our own choices.
+4. **No power shows a notice** with the possible reasons. Before, neither entity was to be shown.
+5. **The voltage limits follow the regulations** by default, and can be changed by hand.
 
 ## What the integration changes
 

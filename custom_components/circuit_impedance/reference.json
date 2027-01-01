@@ -42,6 +42,13 @@
       "type": "legislation",
       "url": "https://www.legislation.gov.uk/uksi/2002/2665/regulation/28"
     },
+    "esqcr_2002_27": {
+      "publisher": "ESQCR",
+      "title": "Electricity Safety, Quality and Continuity Regulations 2002, regulation 27",
+      "year": 2002,
+      "type": "legislation",
+      "url": "https://www.legislation.gov.uk/uksi/2002/2665/regulation/27"
+    },
     "iet_2020_drop": {
       "publisher": "IET",
       "title": "Wiring Matters 81, Amps per pound",
@@ -168,6 +175,14 @@
       "values": {"TN-C-S": 0.35},
       "sources": ["niceic_2026_a4", "iet_2018_ze"],
       "note": "NICEIC says so in its answers on Amendment 4, about PNB supplies. It is not guaranteed for any one supply."
+    },
+    "supply_voltage": {
+      "title": "How far the voltage of a low voltage supply may be from the declared 230 V",
+      "unit": "%",
+      "status": "published",
+      "values": {"above": 10, "below": 6},
+      "sources": ["esqcr_2002_27"],
+      "note": "216.2 to 253 V, at the supply terminals. Further along a circuit, the voltage is lower while it is loaded. The regulation's page was offline on 2027-01-01, so the figures are from extracts of it in search results and still have to be checked against the page. The network operators have proposed a lower limit of 207 V, which was not in force as far as could be found."
     },
     "ze_statement": {
       "title": "Whether the network operator has to state the maximum Ze in writing",

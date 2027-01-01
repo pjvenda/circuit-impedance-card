@@ -9,6 +9,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry, async_
 from custom_components.circuit_impedance.const import DOMAIN
 from custom_components.circuit_impedance.installation import load_yaml
 from custom_components.circuit_impedance.watching import WATCHING
+from custom_components.circuit_impedance.websocket import card_message
 
 HOME = """
 board: Main
@@ -125,20 +126,38 @@ async def test_an_unusual_voltage(hass, house, entry, page):
     await house.wait(20)
     state = house.state("main_voltage_out_of_range")
     assert state.state == "on"
-    assert (state.attributes["reading"], state.attributes["lowest"], state.attributes["highest"]) == ("180.0 V", 184, 276)
+    assert (state.attributes["reading"], state.attributes["lowest"], state.attributes["highest"]) == ("180.0 V", 216.2, 253)
     assert house.state("heater_voltage_out_of_range").state == "off"
 
 
 async def test_the_margin_changes_without_starting_again(hass, house, entry, page):
-    assert (await page.load())["voltage_margin"] == {"value": 20, "default": 20, "limits": [5, 30]}
+    assert (await page.load())["voltage_range"] == {
+        "voltage_above": {"value": 10, "default": 10, "limits": [1, 30]},
+        "voltage_below": {"value": 6, "default": 6, "limits": [1, 30]},
+    }
     watching = hass.data[WATCHING][entry.entry_id]
-    for wrong in (4, 31, "20"):
-        assert (await page.call("settings", voltage_margin=wrong))["code"] == "invalid_format"
-    await page.call("settings", voltage_margin=10)
-    assert house.state("main_voltage_out_of_range").attributes["lowest"] == 207
+    for wrong in (0, 31, "20"):
+        assert (await page.call("settings", voltage_below=wrong))["code"] == "invalid_format"
+    await page.call("settings", voltage_below=10)
+    attributes = house.state("main_voltage_out_of_range").attributes
+    assert (attributes["lowest"], attributes["highest"]) == (207, 253)
     assert hass.data[WATCHING][entry.entry_id] is watching
-    await page.call("settings", voltage_margin=20)
-    assert "voltage_margin" not in entry.options
+    await page.call("settings", voltage_below=6)
+    assert "voltage_below" not in entry.options
+
+
+async def test_the_card_finds_the_entity(hass, entry):
+    def found():
+        return {n["id"]: n.get("no_power") for n in card_message(hass, entry)["config"]["nodes"]}
+
+    assert found() == {
+        "main": None, "kettle": None, "fridge": None, "heater": None,
+        "kitchen": "binary_sensor.home_kitchen_no_power", "water": "binary_sensor.home_water_no_power",
+    }
+    er.async_get(hass).async_update_entity(
+        "binary_sensor.home_water_no_power", disabled_by=er.RegistryEntryDisabler.USER
+    )
+    assert found()["water"] is None
 
 
 async def test_unloading_and_removing(hass, house, entry):

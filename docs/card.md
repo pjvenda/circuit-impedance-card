@@ -63,6 +63,7 @@ With the [integration](integration.md), select the grid, an appliance, a smart p
 - **≥** means the least that the resistance can be. This is for a plug that measures only voltage, using [the meter of its circuit](integration.md#your-installation). It can be far too low.
 - **Baseline** and **Change** compare it with an earlier result, once you [set a baseline](integration.md#baseline-and-change). "No clear change" means that the difference is no more than scatter.
 - An amber **!** at the lower left of a circle, in every view, means that the resistance [stays higher](integration.md#warning-of-a-lasting-rise) than its baseline. The Board card says "resistance higher" beside the circuit's name.
+- The same **!**, or "no power" on the Board card, marks a circuit that [seems to have no power](integration.md#circuit-without-power-and-unusual-voltage). A notice above the circuits then lists the possible reasons. This needs the integration.
 - There is no value until there are 20 load steps, unless you [chose fewer](integration.md#your-installation) for a trial, or while the status says it cannot be relied on. If an appliance or board has no estimate, the reason is shown.
 
 ### Load view

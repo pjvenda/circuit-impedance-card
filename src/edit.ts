@@ -46,6 +46,8 @@ export interface VoltageResult {
   correction: number | null;
 }
 
+export type VoltageSetting = "voltage_above" | "voltage_below";
+
 /** An installation as the integration sends it for editing */
 export interface Editable {
   entry: string;
@@ -57,7 +59,7 @@ export interface Editable {
   steps_needed?: Setting;
   learning_days?: Setting;
   /** How far from nominal a voltage may be, %. Integrations before 0.0.6 do not watch it. */
-  voltage_margin?: Setting;
+  voltage_range?: Record<VoltageSetting, Setting>;
   /** When voltage sensors are compared. Integrations before 0.0.5 do not. */
   calibration?: Record<CalibrationSetting, Setting>;
   config: Omit<CardConfig, "type"> | null;

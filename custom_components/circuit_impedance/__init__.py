@@ -19,7 +19,7 @@ from .collector import TICK, Collector, device_id, store
 from .const import CONF_INSTALLATION, DOMAIN
 from .estimates import Wiring, running
 from .migration import move_sensors
-from .saving import calibration_limits, learning_days, steps_needed, stored, voltage_margin
+from .saving import calibration_limits, learning_days, steps_needed, stored, voltage_margins
 from .voltages import COMPARING, Comparing, compared, periods_store
 from .watch import Watched, watched
 from .watching import WATCHING, Watching
@@ -68,7 +68,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: CircuitImpedanceEntry) -
         )
 
     started = used, needed, days, pairs, limits, _ = settings()
-    what = watched(stored(entry), voltage_margin(entry))
+    what = watched(stored(entry), voltage_margins(entry))
 
     async def changed(hass: HomeAssistant, entry: ConfigEntry) -> None:
         # A reload loses a step in progress, so only when something that is followed changes
@@ -76,7 +76,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: CircuitImpedanceEntry) -
             await hass.config_entries.async_reload(entry.entry_id)
         else:
             if watching := hass.data.get(WATCHING, {}).get(entry.entry_id):
-                watching.update(watched(stored(entry), voltage_margin(entry)))
+                watching.update(watched(stored(entry), voltage_margins(entry)))
             await _forget_removed(hass, entry)
 
     entry.async_on_unload(entry.add_update_listener(changed))

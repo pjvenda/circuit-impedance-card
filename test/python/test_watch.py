@@ -33,9 +33,9 @@ HOME = {"board": "Main", "id": "main", "sensors": {"voltage": "sensor.main_v"}, 
 class House:
     """Each value is sent every 5 s, unless it is silent."""
 
-    def __init__(self, home=HOME, margin=20, devices=None):
+    def __init__(self, home=HOME, margins=(), devices=None):
         self.watch = watch.Watch(
-            watch.watched(installation.read(home), margin),
+            watch.watched(installation.read(home), watch.Margins(*margins)),
             devices,
         )
         self.time = 0
@@ -198,7 +198,7 @@ class OutOfRange(unittest.TestCase):
         self.house.wait(30)
 
     def test_outside_the_margin(self):
-        for wrong in (183.0, 277.0, 0.0):
+        for wrong in (216.1, 253.1, 0.0):
             house = House()
             house.wait(30)
             self.assertIs(house.voltage("main"), False)
@@ -215,16 +215,17 @@ class OutOfRange(unittest.TestCase):
             self.assertIsNone(house.watch.out_of_range["main"].reason)
 
     def test_within_the_margin(self):
-        for right in (185.0, 275.0):
+        for right in (216.3, 252.9):
             self.house.volts("main", right)
             self.house.wait(60)
             self.assertIs(self.house.voltage("main"), False)
 
-    def test_the_margin_can_be_changed(self):
-        house = House(margin=5)
-        house.volts("main", 242.0)
-        house.wait(60)
-        self.assertIs(house.voltage("main"), True)
+    def test_each_limit_can_be_changed(self):
+        for volts, expected in ((185.0, False), (183.0, True), (241.0, False), (242.0, True)):
+            house = House(margins=(5, 20))
+            house.volts("main", volts)
+            house.wait(60)
+            self.assertIs(house.voltage("main"), expected, volts)
 
     def test_one_wrong_reading_does_not_count(self):
         signal = ("voltage", "sensor.main_v")
@@ -246,10 +247,10 @@ class OutOfRange(unittest.TestCase):
     def test_uses_the_correction_and_every_sensor(self):
         house = House({"board": "Main", "id": "main", "connected": [{"grid": "Grid"}], "sensors": {
             "voltage": ["sensor.a_v", "sensor.b_v"], "voltage_offset": 10}})
-        house.volts("a", 180.0)  # Shown as 190
+        house.volts("a", 210.0)  # Shown as 220
         house.wait(60)
         self.assertIs(house.voltage("main"), False)
-        house.volts("b", 270.0)  # Shown as 280
+        house.volts("b", 245.0)  # Shown as 255
         house.wait(60)
         self.assertIs(house.voltage("main"), True)
 

@@ -322,8 +322,8 @@ class CircuitImpedanceCard extends InstallationCard {
   protected _renderNode(placed: PlacedNode) {
     const { node, x, y } = placed;
     const view = this._viewOf(placed);
-    const rise = this._riseOf(node);
-    const label = [`${node.name}, ${view.description}`, view.guess, rise].filter(Boolean).join(". ");
+    const warning = [this._noPowerOf(node), this._riseOf(node)].filter(Boolean).join(". ");
+    const label = [`${node.name}, ${view.description}`, view.guess, warning].filter(Boolean).join(". ");
     const mark = STATUS_MARK[view.status];
     const offset = RADIUS * 0.75;
     const isSelected = node.id === this._selected;
@@ -357,7 +357,7 @@ class CircuitImpedanceCard extends InstallationCard {
         ${view.badge ? this._renderBadge(x - offset, y - offset, "measured", view.badge) : nothing}
         ${mark ? this._renderBadge(x + offset, y - offset, "status", mark) : nothing}
         ${view.guess ? this._renderBadge(x + offset + 4, y + offset + 3, "guess", "?", view.guess) : nothing}
-        ${rise ? this._renderBadge(x - offset - 4, y + offset + 3, "rising", "!", rise) : nothing}
+        ${warning ? this._renderBadge(x - offset - 4, y + offset + 3, "rising", "!", warning) : nothing}
         <text class="name" x=${x} y=${y + RADIUS + 19}>${truncate(node.name, 24)}</text>
       </g>
     `;

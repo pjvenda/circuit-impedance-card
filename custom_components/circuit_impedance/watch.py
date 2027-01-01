@@ -1,6 +1,6 @@
 """Notices a circuit without power, and a voltage far from nominal.
 
-Only the state is worked out. Nothing warns about it yet. See docs/sensors.md,
+Only the states are worked out here. The card shows a notice for the first. See docs/sensors.md,
 "Loss of power and unusual voltage". No Home Assistant code belongs here.
 """
 
@@ -14,17 +14,28 @@ from .const import CONF_CURRENT, CONF_POWER, CONF_UPDATE_INTERVAL, CONF_VOLTAGE,
 from .estimates import grid_of
 from .estimator import DEAD_VOLTS
 from .installation import Installation, Item
+from .reference import values
 
 # Our own choices, which the owner accepted
-DEFAULT_MARGIN = 20
-MARGIN_LIMITS = (5, 30)
-"""How far from nominal a voltage may be, %."""
 NO_POWER_AFTER = 60.0
 TOGETHER = 120.0
 """Devices that go within this time of each other went together, s."""
 OUT_AFTER = 10.0
 SOME_POWER = {CONF_POWER: 10.0, CONF_CURRENT: 0.05}
 """More than a meter shows by itself while nothing flows, W and A."""
+
+
+
+@dataclass(frozen=True)
+class Margins:
+    """How far from nominal a voltage may be, %. By default what the law allows at the supply terminals."""
+
+    voltage_above: float = values("supply_voltage")["above"]
+    voltage_below: float = values("supply_voltage")["below"]
+
+
+# The lowest and highest of each
+MARGINS = {"voltage_above": (1, 30), "voltage_below": (1, 30)}
 
 type Signal = tuple[str, str]
 """What is measured (voltage, power or current), and the entity."""
@@ -92,7 +103,7 @@ def signals_of(item: Item, *fields: str) -> tuple[Signal, ...]:
     return tuple(found)
 
 
-def watched(home: Installation | None, margin: float = DEFAULT_MARGIN) -> Watched:
+def watched(home: Installation | None, margins: Margins = Margins()) -> Watched:
     if home is None:
         return Watched()
     return Watched(
@@ -102,8 +113,8 @@ def watched(home: Installation | None, margin: float = DEFAULT_MARGIN) -> Watche
                 item.id,
                 signals,
                 item.sensors.get("voltage_offset") or 0,
-                home.voltage * (1 - margin / 100),
-                home.voltage * (1 + margin / 100),
+                home.voltage * (1 - margins.voltage_below / 100),
+                home.voltage * (1 + margins.voltage_above / 100),
                 2 * (item.sensors.get(CONF_UPDATE_INTERVAL) or DEFAULT_UPDATE_INTERVAL),
             )
             for item in home.items
@@ -263,12 +274,12 @@ class Watch:
 
     def _check_voltage(self, voltage: Voltage, time: float, is_new: bool) -> None:
         state = self.out_of_range[voltage.item]
-        values = [self._corrected(voltage, s) for s in voltage.signals if s in self._values]
-        if not values:
+        read = [self._corrected(voltage, s) for s in voltage.signals if s in self._values]
+        if not read:
             self._changing.pop(voltage.item, None)
             state.is_on = state.reason = state.since = None
             return
-        wrong = [v for v in values if not voltage.lowest <= v <= voltage.highest]
+        wrong = [v for v in read if not voltage.lowest <= v <= voltage.highest]
         if state.is_on is None and not wrong:
             state.is_on = False
         if bool(wrong) == bool(state.is_on):

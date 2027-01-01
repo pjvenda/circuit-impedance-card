@@ -39,7 +39,8 @@ const AT_LEAST_TEXT =
   "gives too little. It can be far too low, so a small value does not show that the wiring is good";
 const HAS_VALUE = ["ok", "inconsistent", "grid_disconnected"];
 
-function duration(milliseconds: number): string {
+/** In words, such as "3 h" */
+export function duration(milliseconds: number): string {
   const minutes = Math.max(0, Math.round(milliseconds / 60_000));
   if (minutes < 60) return `${minutes} min`;
   const hours = Math.round(minutes / 60);
