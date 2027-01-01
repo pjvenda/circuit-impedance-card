@@ -19,6 +19,9 @@
       "loop_resistance": {
         "name": "Line-neutral resistance"
       },
+      "resistance_change": {
+        "name": "Resistance change"
+      },
       "resistance_status": {
         "name": "Resistance status",
         "state": {

@@ -17,7 +17,7 @@ from .collector import TICK, Collector, device_id, store
 from .const import CONF_INSTALLATION, DOMAIN
 from .estimates import Wiring, running
 from .migration import move_sensors
-from .saving import steps_needed, stored
+from .saving import learning_days, steps_needed, stored
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -55,11 +55,11 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: CircuitImpedanceEntry) -> bool:
-    used, needed = running(stored(entry)), steps_needed(entry)
+    used, needed, days = running(stored(entry)), steps_needed(entry), learning_days(entry)
 
     async def changed(hass: HomeAssistant, entry: ConfigEntry) -> None:
         # A reload loses a step in progress, so only when an estimate changes
-        if (running(stored(entry)), steps_needed(entry)) != (used, needed):
+        if (running(stored(entry)), steps_needed(entry), learning_days(entry)) != (used, needed, days):
             await hass.config_entries.async_reload(entry.entry_id)
         else:
             await _forget_removed(hass, entry)
@@ -67,7 +67,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: CircuitImpedanceEntry) -
     entry.async_on_unload(entry.add_update_listener(changed))
     await _forget_removed(hass, entry)
     collectors = {
-        id: Collector(hass, entry.entry_id, id, source, needed) for id, source in used.items()
+        id: Collector(hass, entry.entry_id, id, source, needed, days)
+        for id, source in used.items()
     }
     entry.runtime_data = collectors
     if not collectors:

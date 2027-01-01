@@ -1,6 +1,6 @@
 # The integration
 
-The integration lets you describe your installation on a page of its own, for the card to show. It also estimates the line-neutral resistance of your supply, and of the wiring to appliances and boards that have their own sensors, from how far the voltage moves when loads switch. A rising value over time can mean a deteriorating connection. It has no alerts yet. Select an item on the card to see its estimate: see [Resistance on the card](card.md#resistance-on-the-card).
+The integration lets you describe your installation on a page of its own, for the card to show. It also estimates the line-neutral resistance of your supply, and of the wiring to appliances and boards that have their own sensors, from how far the voltage moves when loads switch. A rising value over time can mean a deteriorating connection. You can set a baseline to compare later results with. It has no alerts yet. Select an item on the card to see its estimate: see [Resistance on the card](card.md#resistance-on-the-card).
 
 > The resistance is an estimate. It is not Zs or Ze, says nothing about the earth path, and does not replace inspection and testing.
 
@@ -16,6 +16,7 @@ The resistance entities of the supply appear once these sensors are set. Until t
 | --- | --- |
 | Line-neutral resistance | The estimate in Ω, from the latest 50 load steps. Unknown until there are 20, which can take several days |
 | Resistance status | Whether to trust it. Attributes give the standard error, and how many load changes were rejected and why |
+| Resistance change | How far the resistance is from its [baseline](#baseline-and-change), in %. Unknown without a baseline, a result or enough recent load steps |
 | Accepted steps | Load steps used since the start |
 | Last accepted step | When the latest one happened |
 
@@ -47,7 +48,7 @@ The **Configure** button of the integration opens one page with everything about
 
 - **The diagram,** to add, change, move and remove circuits. It is also below the options of either card when you edit it on a dashboard.
 - **Overview:** every item in words, with calculated Zs (L-E) and what does not usually go together.
-- **Resistance estimates:** what each one uses, or why there is none. **Start again** deletes the load steps of one estimate. **Load steps needed for a result** is normally 20. Choose fewer, down to 5, to see results sooner while trying it out. They are less reliable, and the card points that out.
+- **Resistance estimates:** what each one uses, or why there is none. **Start again** deletes the load steps of one estimate. **Load steps needed for a result** is normally 20. Choose fewer, down to 5, to see results sooner while trying it out. They are less reliable, and the card points that out. This is also where a [baseline](#baseline-and-change) is set.
 - **Import** and **Export** the installation, or part of it, as text. An import shows what it changes before you save it. Exports say which version of the format they use, so that later versions can still read them: see [Format versions](schema.md#format-versions).
 
 If the page cannot open, the button says why and what to do. What you entered is kept.
@@ -78,4 +79,18 @@ Each change is saved as you make it, for every card that shows the installation.
 - **If you move a smart plug to another socket,** choose **Start again** under **Resistance estimates**. The integration cannot tell, and the result would shift as if the wiring had changed. A different appliance in the same plug and socket does not matter.
 - A meter on the circuit, if there is one, is used to leave out moments when something else on the circuit switched too.
 
-Changing a sensor or its direction, or what is between the two ends, clears the steps collected so far. You are asked first. The diagnostics download contains readings from your home, so do not post it publicly.
+### Baseline and change
+
+A baseline is the resistance that later results are compared with. It says what was normal when it was set, **not that the wiring was sound.**
+
+1. Wait for the learning period, normally 28 days, and at least 50 load steps. Those already collected count. **Resistance estimates** shows how far it is.
+2. When it says **Ready to set**, check the value and choose **Set as the baseline**. Nothing is set by itself, and a baseline never changes by itself.
+3. After a repair, or if something about the loads or sensors has changed for good, choose **Set a new baseline**. Learning starts again, and the old one stays in use until you set the next.
+
+"No clear change" means that the difference is no more than the scatter of the load steps. A clear change can have several causes: a connection that has changed, a warmer or colder cable, or a change in the sensors or in how loads are used. Copper gains about 0.4% per °C ([source](reference.md)), so seasons alone can show as several percent.
+
+**Learning period for a baseline** can be 1 to 90 days. A short one is for testing, and is pointed out wherever the baseline is shown.
+
+### When load steps are lost
+
+Changing a sensor or its direction, or what is between the two ends, clears the steps collected so far, and the baseline. You are asked first. The diagnostics download contains readings from your home, so do not post it publicly.

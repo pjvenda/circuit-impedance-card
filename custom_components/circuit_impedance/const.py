@@ -15,6 +15,7 @@ CONF_INSTALLATION = "installation"
 # Beside it in the options, because it is not about the installation, so exports
 # leave it out. Only there if it is not the default
 CONF_STEPS_NEEDED = "steps_needed"
+CONF_LEARNING_DAYS = "learning_days"
 
 DEFAULT_UPDATE_INTERVAL = 30
 DEFAULT_MIN_STEP = 4

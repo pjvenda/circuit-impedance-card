@@ -13,7 +13,7 @@ from homeassistant.components.sensor import (
     SensorEntityDescription,
     SensorStateClass,
 )
-from homeassistant.const import EntityCategory
+from homeassistant.const import PERCENTAGE, EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
@@ -41,6 +41,15 @@ SENSORS = (
         suggested_display_precision=3,
         state_class=SensorStateClass.MEASUREMENT,
         value=lambda c: None if (r := c.estimate.resistance) is None else round(r, 4),
+    ),
+    Description(
+        key="resistance_change",
+        translation_key="resistance_change",
+        icon="mdi:delta",
+        native_unit_of_measurement=PERCENTAGE,
+        suggested_display_precision=1,
+        state_class=SensorStateClass.MEASUREMENT,
+        value=lambda c: c.change_percent,
     ),
     Description(
         key="resistance_status",
@@ -88,7 +97,9 @@ class EstimateSensor(SensorEntity):
     _attr_has_entity_name = True
     _attr_should_poll = False
     _unrecorded_attributes = frozenset({
-        "rejected_steps", "standard_error", "collected_steps", "used_steps", "steps_needed", "last_step"
+        "rejected_steps", "standard_error", "collected_steps", "used_steps", "steps_needed", "last_step",
+        "margin", "learning", "baseline_error", "baseline_set", "baseline_steps", "baseline_days",
+        "baseline_other_settings",
     })
     entity_description: Description
 
@@ -118,6 +129,8 @@ class EstimateSensor(SensorEntity):
         source = self._collector.source
         if self.entity_description.key == "loop_resistance" and isinstance(source, Wiring):
             return {"from": source.upstream_name, "to": source.name}
+        if self.entity_description.key == "resistance_change":
+            return self._collector.drift
         if self.entity_description.key != "resistance_status":
             return None
         estimate = self._collector.estimate

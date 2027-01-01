@@ -15,6 +15,7 @@ import {
 } from "./edit";
 import { formStyles } from "./form-styles";
 import type { Hass } from "./installation";
+import { baselineText, changeText, learningText, type Drift } from "./resistance";
 
 /** One import, from its text to the review. It is only saved after that. */
 interface Import {
@@ -46,6 +47,7 @@ export class CircuitImpedanceTools extends LitElement {
     _import: { state: true },
     _export: { state: true },
     _steps: { state: true },
+    _baselines: { state: true },
     _restarting: { state: true },
     _isBusy: { state: true },
     _error: { state: true },
@@ -57,6 +59,8 @@ export class CircuitImpedanceTools extends LitElement {
   declare _export: { item?: string; sensors: boolean; text?: string; note?: string };
   /** The estimates with load steps. The supply is null. */
   declare _steps: (string | null)[];
+  /** Their baselines. Empty with an older integration. */
+  declare _baselines: (Drift & { item: string | null; change: number | null })[];
   /** The estimate that is about to lose them */
   declare _restarting?: string | null;
   declare _isBusy: boolean;
@@ -68,6 +72,7 @@ export class CircuitImpedanceTools extends LitElement {
     this._import = NEW;
     this._export = { sensors: false };
     this._steps = [];
+    this._baselines = [];
     this._isBusy = false;
   }
 
@@ -103,9 +108,15 @@ export class CircuitImpedanceTools extends LitElement {
 
   private async _loadSteps(): Promise<void> {
     try {
-      this._steps = (await this._call<{ items: (string | null)[] }>("steps")).items;
+      const { items, baselines = [] } = await this._call<{
+        items: (string | null)[];
+        baselines?: CircuitImpedanceTools["_baselines"];
+      }>("steps");
+      this._steps = items;
+      this._baselines = baselines;
     } catch {
       this._steps = [];
+      this._baselines = [];
     }
   }
 
@@ -119,14 +130,23 @@ export class CircuitImpedanceTools extends LitElement {
     await this._loadSteps();
   }
 
-  private async _setStepsNeeded(event: Event): Promise<void> {
+  private async _setBaseline(item: string | null, action: "confirm" | "renew"): Promise<void> {
+    this._error = undefined;
+    const fail = (reason: string) => (this._error = reason);
+    const answer = await this._run<Answer>("baseline", { item, action }, fail);
+    if (answer?.problems) fail(answer.problems.join(". "));
+    await this._loadSteps();
+  }
+
+  private async _setNumber(name: "steps_needed" | "learning_days", event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
     this._error = undefined;
     if (input.reportValidity() && input.value) {
-      await this._run<Answer>("settings", { steps_needed: input.valueAsNumber }, (reason) => (this._error = reason));
+      await this._run<Answer>("settings", { [name]: input.valueAsNumber }, (reason) => (this._error = reason));
     }
     // What is saved, if this was not
-    input.value = String(this.data!.steps_needed!.value);
+    input.value = String(this.data![name]!.value);
+    await this._loadSteps();
   }
 
   // Import
@@ -247,12 +267,20 @@ export class CircuitImpedanceTools extends LitElement {
   }
 
   private _renderEstimates({ estimates }: Overview) {
-    return html`<details>
+    return html`<details @toggle=${(e: Event) => (e.target as HTMLDetailsElement).open && this._loadSteps()}>
       <summary>Resistance estimates</summary>
       <p class="help">
         Line and neutral only, from voltage changes when loads switch. They say nothing about the earth. Start one again
         after moving a plug or appliance, or when its wiring was repaired or changed.
       </p>
+      ${
+        this._baselines.length > 0
+          ? html`<p class="help">
+              A baseline is what later results are compared with. It says what was normal when it was set, not that the
+              wiring was sound. It never changes by itself.
+            </p>`
+          : nothing
+      }
       <ul class="tree">
         ${estimates.map(({ id, name, text }) => html`<li>
           <b>${name}</b> · ${text}
@@ -263,36 +291,81 @@ export class CircuitImpedanceTools extends LitElement {
           ${this._restarting === id
             ? html`<div class="ask" role="alert">
                 <p>
-                  The load steps collected for ${name} will be deleted, and its resistance is unknown until there are
+                  The load steps collected for ${name} will be deleted, with its baseline if it has one, and its resistance is unknown until there are
                   enough new ones. The history in Home Assistant stays.
                 </p>
                 <button type="button" class="danger" ?disabled=${this._isBusy} @click=${() => this._restart(id)}>Delete them and start again</button>
                 <button type="button" @click=${() => (this._restarting = undefined)}>Keep them</button>
               </div>`
-            : nothing}
+            : this._renderBaseline(id, name)}
         </li>`)}
       </ul>
-      ${this._renderStepsNeeded()}
+      <div class="fields">${this._renderStepsNeeded()} ${this._renderLearningDays()}</div>
+      ${this._renderTrialNote()}
       ${this._error ? html`<p class="ask problem" role="alert">${this._error}</p>` : nothing}
     </details>`;
+  }
+
+  private _renderBaseline(id: string | null, name: string) {
+    const drift = this._baselines.find(({ item }) => item === id);
+    if (!drift) return nothing;
+    const baseline = baselineText(drift);
+    const learning = learningText(drift);
+    const button = (action: "confirm" | "renew", text: string) => html`<button type="button" ?disabled=${this._isBusy}
+      aria-label="${text}: ${name}" @click=${() => this._setBaseline(id, action)}>${text}</button>`;
+    return html`<div class="baseline">
+      ${baseline
+        ? html`<div>
+            Baseline (L-N): ${baseline}. Change: ${changeText(drift, drift.change)}.
+            ${drift.learning ? nothing : button("renew", "Set a new baseline")}
+          </div>`
+        : nothing}
+      ${learning
+        ? html`<div>
+            ${baseline ? "Next baseline" : "Baseline (L-N)"}: ${learning}.
+            ${drift.learning!.state === "ready" ? button("confirm", "Set as the baseline") : nothing}
+            ${drift.learning!.state === "unsteady" ? button("renew", "Learn again from now") : nothing}
+          </div>`
+        : nothing}
+    </div>`;
   }
 
   private _renderStepsNeeded() {
     if (!this.data?.steps_needed) return nothing;
     const { value, default: usual, limits } = this.data.steps_needed;
+    return html`<label>Load steps needed for a result
+      <input type="number" required step="1" min=${limits[0]} max=${limits[1]} .value=${String(value)}
+        ?disabled=${this._isBusy} @change=${(e: Event) => this._setNumber("steps_needed", e)} />
+      <small>From ${limits[0]} to ${limits[1]}, normally ${usual}. Steps already collected are kept.</small>
+    </label>`;
+  }
+
+  private _renderLearningDays() {
+    if (!this.data?.learning_days) return nothing;
+    const { value, default: usual, limits } = this.data.learning_days;
+    return html`<label>Learning period for a baseline (days)
+      <input type="number" required step="1" min=${limits[0]} max=${limits[1]} .value=${String(value)}
+        ?disabled=${this._isBusy} @change=${(e: Event) => this._setNumber("learning_days", e)} />
+      <small>From ${limits[0]} to ${limits[1]}, normally ${usual}. Load steps already collected count. Baselines already set stay.</small>
+    </label>`;
+  }
+
+  private _renderTrialNote() {
+    const { steps_needed: steps, learning_days: days } = this.data!;
     return html`
-      <div class="fields">
-        <label>Load steps needed for a result
-          <input type="number" required step="1" min=${limits[0]} max=${limits[1]} .value=${String(value)}
-            ?disabled=${this._isBusy} @change=${this._setStepsNeeded} />
-          <small>From ${limits[0]} to ${limits[1]}, normally ${usual}. Steps already collected are kept.</small>
-        </label>
-      </div>
       ${
-        value < usual
+        steps && steps.value < steps.default
           ? html`<p class="ask">
-              Fewer than ${usual} is for trying it out. Results come sooner, but can be further out than the ± shows, and
+              Fewer than ${steps.default} load steps is for trying it out. Results come sooner, but can be further out than the ± shows, and
               some problems with a sensor are not noticed.
+            </p>`
+          : nothing
+      }
+      ${
+        days && days.value < days.default
+          ? html`<p class="ask">
+              Fewer than ${days.default} days is for testing. Such a baseline covers less of how the loads and temperature
+              normally vary, so a later change is more likely to come from those.
             </p>`
           : nothing
       }
@@ -513,6 +586,13 @@ export class CircuitImpedanceTools extends LitElement {
       .tree button {
         margin-left: 8px;
         padding: 4px 12px;
+      }
+      .baseline {
+        margin-top: 4px;
+        color: var(--secondary-text-color, #666);
+      }
+      .baseline div + div {
+        margin-top: 4px;
       }
       .tree + .help {
         margin-top: 12px;

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Any
@@ -37,6 +37,16 @@ from homeassistant.util.unit_conversion import (
 )
 
 from .const import CONF_CURRENT, CONF_POWER, CONF_VOLTAGE, DEFAULT_STEPS_NEEDED, DOMAIN
+from .drift import (
+    BASELINE_STEPS,
+    DEFAULT_LEARNING_DAYS,
+    Baseline,
+    Change,
+    Learning,
+    LearningState,
+    change,
+    learn,
+)
 from .estimates import TURNED_OFF, Source, Wiring, estimates, grid_connected
 from .estimator import (
     BREAKER,
@@ -202,28 +212,42 @@ class Collector:
         item: str | None,
         source: Source,
         steps_needed: int = DEFAULT_STEPS_NEEDED,
+        learning_days: int = DEFAULT_LEARNING_DAYS,
     ) -> None:
         self._hass = hass
         self.source = source
         self._store = store(hass, entry_id, item)
         self._settings = settings_for(source, steps_needed)
         self._inputs = _inputs(source)
+        self._learning_days = learning_days
+        self.baseline: Baseline | None = None
+        # When learning started again. Otherwise it starts at the first step
+        self._learning_since: float | None = None
         self.estimator = self._new_estimator()
         self._latest = 0.0
         self._grid_on = True
         self._saved = 0
         self._listeners: list[CALLBACK_TYPE] = []
         self.estimate: Estimate = self.estimator.estimate()
+        self.learning: Learning | None = None
+        self.change: Change | None = None
 
     def _new_estimator(self) -> Estimator:
         used = {each.signal: each.field for each in self._inputs.values()}
-        return Estimator(
+        estimator = Estimator(
             self._settings,
             upstream=UPSTREAM in used,
             breaker=BREAKER in used,
             grid=GRID in used,
             watts=[signal for signal, field in used.items() if field == CONF_POWER],
         )
+        if self._is_learning:
+            estimator.keep_days_since = self._learning_since or 0.0
+        return estimator
+
+    @property
+    def _is_learning(self) -> bool:
+        return self.baseline is None or self._learning_since is not None
 
     @property
     def status(self) -> Status:
@@ -253,10 +277,81 @@ class Collector:
             "last_step": last and dt_util.utc_from_timestamp(last).isoformat(),
         }
 
+    @property
+    def drift(self) -> dict[str, Any]:
+        """The baseline and what is being learned, for the card and the page."""
+        found: dict[str, Any] = {"baseline": None, "margin": None, "learning": None}
+        if (base := self.baseline) is not None:
+            found |= {
+                "baseline": round(base.resistance, 4),
+                "baseline_error": round(base.error, 4),
+                "baseline_set": _iso(base.time),
+                "baseline_steps": base.steps,
+                "baseline_days": base.days,
+                "baseline_other_settings": (base.update_interval, base.min_step)
+                != (self.source.update_interval, self.source.min_step),
+            }
+        if self.change:
+            found["margin"] = round(100 * self.change.margin, 1)
+        if (now := self.learning) is not None:
+            found["learning"] = {
+                "state": str(now.state),
+                "day": now.day,
+                "days": now.days,
+                "steps": now.steps,
+                "steps_needed": BASELINE_STEPS,
+            }
+            if now.state is LearningState.READY:
+                found["learning"] |= {
+                    "resistance": round(now.resistance, 4),
+                    "error": round(now.error, 4),
+                    "first": _iso(now.first),
+                    "last": _iso(now.last),
+                }
+        return found
+
+    @property
+    def change_percent(self) -> float | None:
+        return round(100 * self.change.share, 1) if self.change else None
+
+    async def async_confirm_baseline(self) -> bool:
+        """Sets what was learned as the baseline. False if it is not ready."""
+        self._update()
+        if (found := self.learning) is None or found.state is not LearningState.READY:
+            return False
+        self.baseline = Baseline(
+            resistance=found.resistance,
+            error=found.error,
+            steps=found.steps,
+            first=found.first,
+            last=found.last,
+            days=found.days,
+            time=dt_util.utcnow().timestamp(),
+            update_interval=self.source.update_interval,
+            min_step=self.source.min_step,
+        )
+        await self._async_learn(None)
+        return True
+
+    async def async_renew_baseline(self) -> None:
+        """Learns again from now. An earlier baseline stays until the next is set."""
+        await self._async_learn(dt_util.utcnow().timestamp())
+
+    async def _async_learn(self, since: float | None) -> None:
+        self._learning_since = since
+        self.estimator.keep_days_since = (since or 0.0) if self._is_learning else None
+        self._update()
+        await self.async_save()
+
     async def async_load(self) -> None:
         stored = await self._store.async_load()
         # Steps from other sensors, or with the other sign, no longer apply
         if stored and stored["measured"] == self.source.measured:
+            # Files from 0.0.1 have no baseline
+            if baseline := stored.get("baseline"):
+                self.baseline = Baseline(**baseline)
+            self._learning_since = stored.get("learning_since")
+            self.estimator = self._new_estimator()
             self.estimator.restore(stored["estimator"])
         self._saved = self.estimator.estimate().steps
 
@@ -264,14 +359,20 @@ class Collector:
         await self._store.async_save(self._to_store())
 
     async def async_clear(self) -> None:
-        """Forgets the steps and starts again."""
+        """Forgets the steps and baseline, and starts again."""
+        self.baseline = self._learning_since = None
         self.estimator = self._new_estimator()
         self._read_all()
         self._update()
         await self.async_save()
 
     def _to_store(self) -> dict[str, Any]:
-        return {"measured": self.source.measured, "estimator": self.estimator.dump()}
+        return {
+            "measured": self.source.measured,
+            "estimator": self.estimator.dump(),
+            "baseline": asdict(self.baseline) if self.baseline else None,
+            "learning_since": self._learning_since,
+        }
 
     @callback
     def async_start(self) -> CALLBACK_TYPE:
@@ -344,11 +445,28 @@ class Collector:
     @callback
     def _update(self) -> None:
         self.estimate = self.estimator.estimate()
+        now = dt_util.utcnow().timestamp()
+        self.change = change(self.baseline, self.estimate, self.estimator.latest, now)
+        self.learning = (
+            learn(
+                self.estimator.steps,
+                self._learning_since,
+                now,
+                self._learning_days,
+                self.status is Status.OK,
+            )
+            if self._is_learning
+            else None
+        )
         if self.estimate.steps != self._saved:
             self._saved = self.estimate.steps
             self._store.async_delay_save(self._to_store, SAVE_DELAY)
         for listener in self._listeners:
             listener()
+
+
+def _iso(time: float) -> str:
+    return dt_util.utc_from_timestamp(time).isoformat()
 
 
 def _value(used: _Input, state: State | None) -> float | None:

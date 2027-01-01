@@ -19,7 +19,7 @@ const all = (config: CardConfig): ResistanceInfo[] =>
 
 /** Their entities. Not live sensors: they do not decide which view opens. */
 export const resistanceEntities = (config: CardConfig): string[] =>
-  all(config).flatMap(({ entity, status }) => [entity, status].filter((id) => id !== undefined));
+  all(config).flatMap(({ entity, status, change }) => [entity, status, change].filter((id) => id !== undefined));
 
 const STATUS_TEXT: Record<string, string> = {
   sensor_unavailable: "A sensor does not report. Check the sensors chosen in the integration",
@@ -39,6 +39,92 @@ function ago(milliseconds: number): string {
   if (minutes < 60) return `${minutes} min ago`;
   const hours = Math.round(minutes / 60);
   return hours < 48 ? `${hours} h ago` : `${Math.round(hours / 24)} days ago`;
+}
+
+/** The integration's default. Its users can choose fewer while testing. */
+const USUAL_DAYS = 28;
+
+/** The baseline of an estimate, and what is being learned for the next one */
+export interface Drift {
+  baseline: number | null;
+  baseline_error?: number;
+  baseline_set?: string;
+  baseline_steps?: number;
+  /** The learning period it was set with */
+  baseline_days?: number;
+  /** The estimate had other timing settings then */
+  baseline_other_settings?: boolean;
+  /** Changes up to this are no more than noise, % */
+  margin: number | null;
+  learning: {
+    state: string;
+    day: number;
+    days: number;
+    steps: number;
+    steps_needed: number;
+    resistance?: number;
+    error?: number;
+    first?: string;
+    last?: string;
+  } | null;
+}
+
+const ohmsText = (value: number, error = 0) => `${value.toFixed(3)} Ω ± ${Math.max(error, 0.001).toFixed(3)}`;
+const dateText = (time?: string) =>
+  new Date(time ?? "").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+
+/** How far learning a baseline is */
+export function learningText({ learning }: Drift): string | undefined {
+  if (!learning) return undefined;
+  const { state, day, days, steps, steps_needed: needed } = learning;
+  switch (state) {
+    case "ready":
+      return `Ready to set: ${ohmsText(learning.resistance!, learning.error)}, from ${steps} load steps between ${dateText(learning.first)} and ${dateText(learning.last)}`;
+    case "unsteady":
+      return "Not ready, because the earlier and later load steps disagree. Something may have changed meanwhile";
+    case "not_ok":
+      return "Not ready, because the estimate has a problem. See its status";
+    default:
+      return `Learning: day ${day} of ${days}, ${steps}${steps < needed ? ` of ${needed}` : ""} load steps`;
+  }
+}
+
+/** The baseline that is set, with anything that makes it less reliable */
+export function baselineText(drift: Drift): string | undefined {
+  if (drift.baseline === null) return undefined;
+  const days = drift.baseline_days ?? USUAL_DAYS;
+  return [
+    `${ohmsText(drift.baseline, drift.baseline_error)}, set ${dateText(drift.baseline_set)} from ${drift.baseline_steps} load steps`,
+    days < USUAL_DAYS && `From ${days} ${days === 1 ? "day" : "days"}, for testing. ${USUAL_DAYS} are normal`,
+    drift.baseline_other_settings && "Set with another sensor delay or smallest load change, which can shift the result",
+  ].filter(Boolean).join(". ");
+}
+
+/** How far the resistance is from its baseline. Never 0% when that is not known. */
+export function changeText(drift: Drift, change: number | null): string | undefined {
+  if (drift.baseline === null) return undefined;
+  if (change === null || !Number.isFinite(change) || drift.margin === null) {
+    return "Not known. It needs a result, and at least 20 load steps in the last 28 days";
+  }
+  const size = `${change > 0 ? "+" : ""}${change.toFixed(1)}%`;
+  if (Math.abs(change) <= drift.margin) return `${size}, no clear change`;
+  return `${size}, ${change > 0 ? "higher" : "lower"} than the baseline`;
+}
+
+/** The same from the attributes of the integration's entity */
+function driftRows(entity: string | undefined, states: States): [string, string][] {
+  const state = states[entity ?? ""];
+  if (state?.attributes?.["baseline"] === undefined) return [];
+  const drift = state.attributes as unknown as Drift;
+  const isReady = drift.learning?.state === "ready";
+  const learning = `${learningText(drift) ?? ""}${isReady ? ". Set it on the integration's page" : ""}` || undefined;
+  const change = changeText(drift, state.state.trim() ? Number(state.state) : null);
+  const rows: [string, string | undefined][] = [
+    ["Baseline", baselineText(drift) ?? learning],
+    ["Change", change],
+    ["Next baseline", change ? learning : undefined],
+  ];
+  return rows.filter((row): row is [string, string] => row[1] !== undefined);
 }
 
 export function resistanceText(info: ResistanceInfo, states: States, now: number): ResistanceText {
@@ -61,6 +147,7 @@ export function resistanceText(info: ResistanceInfo, states: States, now: number
   }
   const time = Date.parse(String(last ?? ""));
   if (Number.isFinite(time)) rows.push(["Last step", ago(now - time)]);
+  rows.push(...driftRows(info.change, states));
 
   const raw = states[info.entity ?? ""]?.state;
   const ohms = raw?.trim() ? Number(raw) : NaN;

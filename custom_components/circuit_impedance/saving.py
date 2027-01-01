@@ -8,7 +8,14 @@ import json
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 
-from .const import CONF_INSTALLATION, CONF_STEPS_NEEDED, DEFAULT_STEPS_NEEDED, DOMAIN
+from .const import (
+    CONF_INSTALLATION,
+    CONF_LEARNING_DAYS,
+    CONF_STEPS_NEEDED,
+    DEFAULT_STEPS_NEEDED,
+    DOMAIN,
+)
+from .drift import DEFAULT_LEARNING_DAYS
 from .estimates import supply
 from .installation import Installation, InvalidInstallation, read, write
 
@@ -23,11 +30,20 @@ def steps_needed(entry: ConfigEntry) -> int:
     return entry.options.get(CONF_STEPS_NEEDED, DEFAULT_STEPS_NEEDED)
 
 
+def learning_days(entry: ConfigEntry) -> int:
+    """Days before a baseline can be set."""
+    return entry.options.get(CONF_LEARNING_DAYS, DEFAULT_LEARNING_DAYS)
+
+
 @callback
-def save_steps_needed(hass: HomeAssistant, entry: ConfigEntry, count: int) -> None:
-    options = {key: value for key, value in entry.options.items() if key != CONF_STEPS_NEEDED}
-    if count != DEFAULT_STEPS_NEEDED:
-        options[CONF_STEPS_NEEDED] = count
+def save_settings(hass: HomeAssistant, entry: ConfigEntry, changes: dict[str, int]) -> None:
+    """Stores only what is not the default, so that the rest follows it."""
+    usual = {CONF_STEPS_NEEDED: DEFAULT_STEPS_NEEDED, CONF_LEARNING_DAYS: DEFAULT_LEARNING_DAYS}
+    options = {
+        key: value
+        for key, value in {**entry.options, **changes}.items()
+        if key not in usual or value != usual[key]
+    }
     hass.config_entries.async_update_entry(entry, options=options)
 
 

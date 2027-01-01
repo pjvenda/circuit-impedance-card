@@ -13,6 +13,7 @@ import {
   MEASURED_LIMIT_FACTOR,
   buildTree,
   islandResults,
+  missingCable,
   type IslandResult,
 } from "./model";
 import { resistanceEntities, resistanceText } from "./resistance";
@@ -162,7 +163,7 @@ export function cableText(config?: NodeConfig): string | undefined {
   if (!cable || (config.r1_r2 !== undefined && !config.inferred)) {
     const resistance =
       config?.r1_r2 !== undefined && (config.guess ? "R1+R2 ≈" : "R1+R2 entered");
-    return [config?.known && `${config.known}, part known`, resistance].filter(Boolean).join(" · ") || undefined;
+    return [config?.known && `${config.known}, no ${missingCable(config.known)}`, resistance].filter(Boolean).join(" · ") || undefined;
   }
   const { live, length } = guessMarks(config!);
   return `${live}${cable.live} mm² · ${length}${metres(cable.length)}${cable.ring ? " ring" : ""}`;
@@ -495,7 +496,7 @@ export abstract class InstallationCard extends LitElement {
     const incomplete = !isMeasured && node.missing.length > 0;
     return {
       value: `${prefix}${isPart ? "+" : ""}${value.toFixed(2)}`,
-      sub: percent ?? (incomplete ? "part known" : isPart ? "no Ze" : undefined),
+      sub: percent ?? (incomplete ? "minimum" : isPart ? "no Ze" : undefined),
       ratio,
       status,
       badge: isMeasured ? "M" : undefined,
@@ -532,7 +533,7 @@ export abstract class InstallationCard extends LitElement {
     // The first item is still worth showing: its Zs is at least Ze.
     const isFirst = this._tree!.children.includes(node);
     return node.isMissing && node.measured === undefined && !isFirst
-      ? { short: "no cable", text: "Its cable is not known, so Zs is not shown" }
+      ? { short: "no Zs", text: `No ${missingCable(node.config.known)} here, so Zs is not shown` }
       : undefined;
   }
 
@@ -572,7 +573,7 @@ export abstract class InstallationCard extends LitElement {
     return {
       ...common,
       value: `${prefixOf(result.isGuess, result.missing)}${result.zs.toFixed(2)}`,
-      sub: result.missing.length > 0 ? "part known" : undefined,
+      sub: result.missing.length > 0 ? "minimum" : undefined,
       guess: result.route.some((s) => s.link === node.id) ? guessText(node.config.guess) : undefined,
       status: "none",
       description: `estimated Zs (L-E) from ${result.source.name} ${prefixOf(result.isGuess, result.missing)}${ohms(result.zs)}`,

@@ -250,7 +250,9 @@ async def test_adding_asks_only_for_a_name(hass):
     # Naming the sensors starts the estimate
     await change(hass, entry, described())
     names = {e.entity_id for e in er.async_get(hass).entities.values() if e.platform == DOMAIN}
-    assert names == {RESISTANCE, STATE, STEPS, "sensor.supply_last_accepted_step"}
+    assert names == {
+        RESISTANCE, STATE, STEPS, "sensor.supply_last_accepted_step", "sensor.supply_resistance_change"
+    }
 
 
 async def test_only_changes_to_the_estimate_reload_it(hass, supply):

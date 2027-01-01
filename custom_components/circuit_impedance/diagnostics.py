@@ -42,5 +42,6 @@ def _describe(collector: Collector) -> dict[str, Any]:
         **more,
         "settings": asdict(collector.estimator.settings),
         "status": str(collector.status),
+        "drift": {"change": collector.change_percent, **collector.drift},
         "results": collector.estimator.dump(),
     }

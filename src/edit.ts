@@ -35,6 +35,7 @@ export interface Editable {
   version: string;
   /** Load steps before a resistance is shown. Missing after an update, until Home Assistant restarts */
   steps_needed?: { value: number; default: number; limits: [number, number] };
+  learning_days?: { value: number; default: number; limits: [number, number] };
   config: Omit<CardConfig, "type"> | null;
   kinds: Record<string, KindInfo>;
   items: EditItem[];

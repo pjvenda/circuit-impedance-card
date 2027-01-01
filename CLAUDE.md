@@ -49,6 +49,7 @@ This repo is public. `README.md` is a short introduction (owner, 2026-12-31): ke
 - `src/types.ts`: config and tree types.
 - `custom_components/circuit_impedance/estimator.py`: line-neutral resistance from load steps. No Home Assistant imports.
 - `custom_components/circuit_impedance/collector.py`: feeds live readings to the estimator, stores its steps and works out the status. There is one collector for the supply and one for each item with an estimate. The other files there are the commands behind the page, sensors and diagnostics.
+- `custom_components/circuit_impedance/drift.py`: learning a baseline, and the change from it. No Home Assistant imports.
 - `custom_components/circuit_impedance/installation.py`: reads, checks and writes the format in `docs/schema.md`. No Home Assistant imports. `editing.py` (import, connect, remove), `matching.py` (sensors named in an import), `estimates.py` (which resistances can be estimated, from which sensors, and why others cannot), `inference.py` (works out what is missing) and `overview.py` (describes it in words) build on it, also without Home Assistant.
 - `custom_components/circuit_impedance/card.py`: turns an installation into the config the card draws, with guesses marked. No Home Assistant imports. `websocket.py` sends it.
 - `custom_components/circuit_impedance/reference.json`: published figures with their sources, read through `reference.py`. Add or change figures there, then run `python3 dev/reference.py` to update `docs/reference.md`. A test keeps the constants in `src/model.ts` the same. BS 7671 itself has not been available, so use these until the owner has a copy.
@@ -118,7 +119,7 @@ Monitoring resistance over time and alerting when it drifts is a core purpose, b
 
 ## Status
 
-0.0.1 is published as a pre-release, an incomplete test build (2026-12-30). There is no release for general use yet. The Impedance, Load and Voltage views and the Board card are built, with sources and live sensors. The integration describes the installation, which the card shows. It also estimates the resistance of the supply and of the wiring to appliances, sub-boards and chosen plugs, which the card shows in its details panel. Circuits can be edited on a diagram. Releases contain the card inside the integration.
+0.0.1 is published as a pre-release, an incomplete test build (2026-12-30). There is no release for general use yet. The Impedance, Load and Voltage views and the Board card are built, with sources and live sensors. The integration describes the installation, which the card shows. It also estimates the resistance of the supply and of the wiring to appliances, sub-boards and chosen plugs, which the card shows in its details panel. A baseline can be set for each, and the change from it is shown. Circuits can be edited on a diagram. Releases contain the card inside the integration.
 
 ## Next
 

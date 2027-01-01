@@ -154,7 +154,7 @@ async def test_status_of_the_check_meter(hass, house, entry):
 async def test_entities_and_devices(hass, entry):
     found = {e.unique_id.removeprefix(entry.entry_id + "_"): e for e in er.async_get(hass).entities.values()
              if e.platform == DOMAIN}
-    assert len(found) == 12  # None for the supply, which has no sensors
+    assert len(found) == 15  # None for the supply, which has no sensors
     assert found["kettle_accepted_steps"].disabled_by and found["kettle_last_accepted_step"].disabled_by
     assert not found["kettle_loop_resistance"].disabled_by
     devices = dr.async_get(hass)
@@ -233,14 +233,14 @@ async def test_turning_off_and_on_again(hass, entry, collected, hass_storage):
 
 async def test_start_an_estimate_again(hass, entry, collected):
     before = steps(entry)
-    assert await collected.call("steps") == {"items": list(before)}
+    assert (await collected.call("steps"))["items"] == list(before)
     version = version_of(entry)
     assert await collected.call("restart", version="old", item="garage") == {"stale": True}
     assert (await collected.call("restart", version=version, item="kitchen"))["problems"]
     assert steps(entry) == before
     assert await collected.call("restart", version=version, item="garage") == {"saved": True}
     assert steps(entry) == before | {"garage": 0}
-    assert await collected.call("steps") == {"items": [id for id in before if id != "garage"]}
+    assert (await collected.call("steps"))["items"] == [id for id in before if id != "garage"]
     # And it carries on collecting
     assert entry.runtime_data["garage"].status == "collecting"
 
@@ -323,6 +323,7 @@ async def test_the_card_is_told_where_to_find_each_estimate(hass, entry, hass_ws
     assert found["kettle"] == {
         "entity": "sensor.home_kettle_line_neutral_resistance",
         "status": "sensor.home_kettle_resistance_status",
+        "change": "sensor.home_kettle_resistance_change",
         "from": "Main",
         "to": "Kettle",
     }

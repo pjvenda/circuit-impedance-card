@@ -12,20 +12,34 @@ from typing import Any
 import probatio
 
 from homeassistant.components import websocket_api
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
 
 from . import editing
-from .collector import async_clear, async_with_steps, async_would_clear, async_would_resume
-from .const import DEFAULT_STEPS_NEEDED, DOMAIN, STEPS_NEEDED_LIMITS
+from .collector import (
+    Collector,
+    async_clear,
+    async_with_steps,
+    async_would_clear,
+    async_would_resume,
+)
+from .const import (
+    CONF_LEARNING_DAYS,
+    CONF_STEPS_NEEDED,
+    DEFAULT_STEPS_NEEDED,
+    DOMAIN,
+    STEPS_NEEDED_LIMITS,
+)
+from .drift import DEFAULT_LEARNING_DAYS, LEARNING_DAYS_LIMITS
 from .forms import changed, check_place, form_fields, other_kinds, shown_values
 from .inference import infer
 from .installation import KINDS, Installation, InvalidInstallation, Item
 from .overview import calculated, explain, overview
 from .saving import (
+    learning_days,
     refuse_shared_voltage,
     save,
-    save_steps_needed,
+    save_settings,
     steps_needed,
     stored,
     version_of,
@@ -39,6 +53,7 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, change)
     websocket_api.async_register_command(hass, steps)
     websocket_api.async_register_command(hass, restart)
+    websocket_api.async_register_command(hass, baseline)
     websocket_api.async_register_command(hass, settings)
 
 
@@ -53,6 +68,11 @@ def _edit_message(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
             "value": steps_needed(entry),
             "default": DEFAULT_STEPS_NEEDED,
             "limits": STEPS_NEEDED_LIMITS,
+        },
+        "learning_days": {
+            "value": learning_days(entry),
+            "default": DEFAULT_LEARNING_DAYS,
+            "limits": LEARNING_DAYS_LIMITS,
         },
         # What the form of a new item has. Its place decides nothing but the root's.
         "kinds": {
@@ -96,6 +116,11 @@ def edit(
 ) -> None:
     """Sends every item with the values of its form, and again after each change."""
     follow(hass, connection, msg, _edit_message)
+
+
+def _collectors(entry: ConfigEntry) -> dict[str | None, Collector]:
+    """The estimates that are running."""
+    return entry.runtime_data if entry.state is ConfigEntryState.LOADED else {}
 
 
 def _find(home: Installation, id: str) -> Item:
@@ -231,10 +256,17 @@ async def change(
 async def steps(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """Which estimates have load steps, and so can be started again. Null is the supply."""
+    """Which estimates have load steps, and so can be started again, and their baselines.
+
+    Null is the supply.
+    """
     if (entry := find_entry(hass, connection, msg)) is not None:
         found = await async_with_steps(hass, entry, stored(entry))
-        connection.send_result(msg["id"], {"items": list(found)})
+        baselines = [
+            {"item": id, "change": each.change_percent, **each.drift}
+            for id, each in _collectors(entry).items()
+        ]
+        connection.send_result(msg["id"], {"items": list(found), "baselines": baselines})
 
 
 @websocket_api.websocket_command(
@@ -265,10 +297,41 @@ async def restart(
 
 @websocket_api.websocket_command(
     {
+        probatio.Required("type"): f"{DOMAIN}/baseline",
+        probatio.Optional("entry"): str,
+        probatio.Required("item"): probatio.Any(str, None),
+        probatio.Required("action"): probatio.In(["confirm", "renew"]),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def baseline(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Sets the baseline of one estimate, or starts learning a new one."""
+    if (entry := find_entry(hass, connection, msg)) is None:
+        return
+    collector = _collectors(entry).get(msg["item"])
+    if collector is None:
+        connection.send_result(msg["id"], {"problems": ["It is not being estimated"]})
+    elif msg["action"] == "renew":
+        await collector.async_renew_baseline()
+        connection.send_result(msg["id"], {"saved": True})
+    elif await collector.async_confirm_baseline():
+        connection.send_result(msg["id"], {"saved": True})
+    else:
+        connection.send_result(msg["id"], {"problems": ["It is no longer ready for a baseline"]})
+
+
+@websocket_api.websocket_command(
+    {
         probatio.Required("type"): f"{DOMAIN}/settings",
         probatio.Optional("entry"): str,
-        probatio.Required("steps_needed"): probatio.All(
+        probatio.Optional(CONF_STEPS_NEEDED): probatio.All(
             int, probatio.Range(*STEPS_NEEDED_LIMITS)
+        ),
+        probatio.Optional(CONF_LEARNING_DAYS): probatio.All(
+            int, probatio.Range(*LEARNING_DAYS_LIMITS)
         ),
     }
 )
@@ -279,5 +342,6 @@ def settings(
 ) -> None:
     """How the estimates work, apart from what describes the installation."""
     if (entry := find_entry(hass, connection, msg)) is not None:
-        save_steps_needed(hass, entry, msg["steps_needed"])
+        keys = (CONF_STEPS_NEEDED, CONF_LEARNING_DAYS)
+        save_settings(hass, entry, {key: msg[key] for key in keys if key in msg})
         connection.send_result(msg["id"], {"saved": True})

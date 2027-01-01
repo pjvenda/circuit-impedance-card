@@ -14,6 +14,7 @@ import {
 import { BOARD_TYPE, CircuitImpedanceBoardCard } from "./circuit-impedance-board-card";
 import { CircuitImpedanceDiagram } from "./circuit-impedance-diagram";
 import { CircuitImpedanceTools } from "./circuit-impedance-tools";
+import { missingCable } from "./model";
 import { RADIUS, linkWidth, routePath, type PlacedNode } from "./layout";
 import { CircuitImpedanceCardEditor, CircuitImpedancePanel } from "./settings";
 import type { View } from "./types";
@@ -152,7 +153,7 @@ class CircuitImpedanceCard extends InstallationCard {
         ${view.under ? svg`<text class="label strong" x=${labelX} y=${y + 19}>${view.under}</text>` : nothing}
         ${
           !isOff && !view.unprobed && !hasLinkData(placed.node) && !(isOnRoute && view.bottom)
-            ? svg`<text class="label" x=${labelX} y=${y + 19}>${placed.node.config?.known ? "cable part known" : "no cable data"}</text>`
+            ? svg`<text class="label" x=${labelX} y=${y + 19}>no ${missingCable(placed.node.config?.known)}</text>`
             : nothing
         }
         ${isOnRoute && view.bottom ? svg`<text class="label" x=${labelX} y=${y + (view.under ? 33 : 19)}>${view.bottom}</text>` : nothing}
@@ -247,6 +248,10 @@ class CircuitImpedanceCard extends InstallationCard {
     InstallationCard.styles,
     flowStyles,
     css`
+    /* On a phone, fingers scroll the page and the tree, but do not zoom */
+    ha-card {
+      touch-action: pan-x pan-y;
+    }
     .scroll {
       overflow-x: auto;
       padding: 8px;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildTree, cableResistance, maxZs } from "../src/model";
+import { buildTree, cableResistance, maxZs, missingCable } from "../src/model";
 import type { CardConfig, NodeConfig } from "../src/types";
 
 const config = (nodes: NodeConfig[]): CardConfig => ({
@@ -85,4 +85,16 @@ describe("tree", () => {
   ] as [string, NodeConfig[], RegExp][])("rejects %s", (_, nodes, message) => {
     expect(() => buildTree(config(nodes))).toThrow(message);
   });
+});
+
+describe("an incomplete cable", () => {
+  it.each([
+    [undefined, "cable data"],
+    ["ring", "cable data"],
+    ["6 m", "cable size"],
+    ["ring 60 m", "cable size"],
+    ["ring 2.5/1.5", "cable length"],
+    ["25 mm²", "cable length"],
+    ["25 mm², 3 m", "earth size"],
+  ])("with %s is missing its %s", (known, missing) => expect(missingCable(known)).toBe(missing));
 });

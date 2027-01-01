@@ -65,6 +65,10 @@ def _resistances(
         if None in ids.values():
             continue  # Not created yet. The registry says when they are
         info: dict[str, Any] = dict(ids)
+        # Somebody may have turned off only this one
+        change = registry.async_get_entity_id("sensor", DOMAIN, f"{device_id(entry, id)}_resistance_change")
+        if change and not registry.async_get(change).disabled_by:
+            info["change"] = change
         if any(registry.async_get(entity).disabled_by for entity in ids.values()):
             info["disabled"] = True
         if isinstance(source, Wiring):

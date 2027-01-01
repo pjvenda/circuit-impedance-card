@@ -1,0 +1,102 @@
+"""Baselines of the estimates, from load steps that 0.0.1 stored."""
+
+import pytest
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+from test_wiring import HOME, House, with_ids
+
+from custom_components.circuit_impedance.const import DOMAIN
+from custom_components.circuit_impedance.estimates import running
+from custom_components.circuit_impedance.installation import load_yaml, read
+from custom_components.circuit_impedance.saving import version_of
+
+from page import Page
+
+CHANGE = "sensor.home_kettle_resistance_change"
+
+
+@pytest.fixture
+async def entry(hass, freezer, hass_storage):
+    """60 steps of the kettle over 3 days, as 0.0.1 wrote them, without a baseline."""
+    House(hass, freezer)
+    installation = load_yaml(with_ids(HOME))
+    entry = MockConfigEntry(
+        domain=DOMAIN, title="Home", version=2, options={"installation": installation, "learning_days": 2}
+    )
+    now = dt_util.utcnow().timestamp()
+    steps = [
+        [now - (60 - n) * 4320, 0.0, 10.0 + n % 3, (10.0 + n % 3) * (0.30 + 0.002 * (n % 5 - 2))]
+        for n in range(60)
+    ]
+    hass_storage[f"{DOMAIN}.{entry.entry_id}.kettle"] = {
+        "version": 1, "minor_version": 1, "key": f"{DOMAIN}.{entry.entry_id}.kettle",
+        "data": {
+            "measured": running(read(installation))["kettle"].measured,
+            "estimator": {"steps": steps, "accepted": 60, "rejected": {}, "resolution": {}},
+        },
+    }
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    return entry
+
+
+@pytest.fixture
+def page(hass, hass_ws_client, entry):
+    return Page(hass, hass_ws_client, entry)
+
+
+async def kettle(page):
+    return next(b for b in (await page.call("steps"))["baselines"] if b["item"] == "kettle")
+
+
+async def test_set_and_compare(hass, entry, page):
+    found = await kettle(page)
+    assert (found["baseline"], found["change"]) == (None, None)
+    assert found["learning"]["state"] == "ready"
+    assert found["learning"]["resistance"] == pytest.approx(0.30, abs=0.002)
+    assert hass.states.get(CHANGE).state == "unknown"  # Never 0% without a baseline
+    assert await page.call("baseline", item="kettle", action="confirm") == {"saved": True}
+    state = hass.states.get(CHANGE)
+    assert float(state.state) == pytest.approx(0, abs=1)
+    assert state.attributes["baseline"] == found["learning"]["resistance"]
+    assert (state.attributes["baseline_days"], state.attributes["learning"]) == (2, None)
+    # Not twice, and not before there is enough
+    for item in ("kettle", "garage"):
+        assert (await page.call("baseline", item=item, action="confirm"))["problems"]
+    assert (await page.call("baseline", item="kitchen", action="confirm"))["problems"]
+
+
+async def test_survives_a_reload_and_other_settings(hass, entry, page):
+    await page.call("baseline", item="kettle", action="confirm")
+    before = entry.runtime_data["kettle"].baseline
+    assert await page.call("settings", learning_days=5) == {"saved": True}
+    assert entry.runtime_data["kettle"].baseline == before
+    assert (await page.load())["learning_days"] == {"value": 5, "default": 28, "limits": [1, 90]}
+    assert (await page.edit("kettle", {"min_step": 3.0}))["saved"]
+    assert entry.runtime_data["kettle"].baseline == before
+    assert (await kettle(page))["baseline_other_settings"] is True
+    for wrong in (0, 91, 2.5):
+        assert (await page.call("settings", learning_days=wrong))["code"] == "invalid_format"
+    # The usual period is not stored, and the other setting is left alone
+    assert await page.call("settings", learning_days=28) == {"saved": True}
+    assert not {"learning_days", "steps_needed"} & entry.options.keys()
+
+
+async def test_a_new_one_replaces_it_only_when_set(hass, entry, page):
+    await page.call("baseline", item="kettle", action="confirm")
+    before = entry.runtime_data["kettle"].baseline
+    assert await page.call("baseline", item="kettle", action="renew") == {"saved": True}
+    await hass.config_entries.async_reload(entry.entry_id)
+    found = await kettle(page)
+    assert entry.runtime_data["kettle"].baseline == before and found["change"] is not None
+    assert (found["learning"]["state"], found["learning"]["day"], found["learning"]["steps"]) == ("learning", 1, 0)
+
+
+async def test_is_cleared_with_the_steps(hass, entry, page):
+    await page.call("baseline", item="kettle", action="confirm")
+    assert await page.call("restart", version=version_of(entry), item="kettle") == {"saved": True}
+    assert entry.runtime_data["kettle"].baseline is None
+    await hass.config_entries.async_reload(entry.entry_id)
+    assert entry.runtime_data["kettle"].baseline is None
+    assert hass.states.get(CHANGE).state == "unknown"

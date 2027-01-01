@@ -440,3 +440,13 @@ export function islandResults(root: TreeNode): Map<string, IslandResult> {
   }
   return results;
 }
+
+/**
+ * What is missing from a cable whose details do not add up to a resistance.
+ * `known` is the part that was entered, as the integration writes it.
+ */
+export function missingCable(known: string | undefined): string {
+  if (!known) return "cable data";
+  if (!/mm²|\d\/\d/.test(known)) return / m$/.test(known) ? "cable size" : "cable data";
+  return / m$/.test(known) ? "earth size" : "cable length";
+}

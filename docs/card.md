@@ -49,7 +49,7 @@ See [Options](#options). To use the cards without the integration, copy `circuit
 - **!** means close to the limit and **✕** means over it.
 - Each link shows the R1+R2 it adds at operating temperature. Links get thicker as the resistance they add rises, compared with the largest in the tree. A double line is a ring final, whose cable goes out and back as two legs.
 - **≈** marks a value that rests on a guess made by the integration, and **≥** one that leaves out a cable that is not known. Neither is compared with a limit, except that a Zs already over the limit without the missing cable is still shown as over it. **?**, in this view only, marks the item where a guess was made. Point at it to see what the guess was based on, or select the circle for the details and sources. In the other views, the details name the items whose guessed cable a voltage drop or cable loss rests on.
-- "no cable data" means neither `cable` nor `r1_r2` is set for that link, so what it adds or loses is unknown and its Zs is not shown. If a link really adds nothing, set `r1_r2: 0`. For the link from the supply, set `cable` on the consumer unit, but only if your `ze` does not already include that cable.
+- "no cable data" means neither `cable` nor `r1_r2` is set for that link, so what it adds or loses is unknown and its Zs is not shown. If a link really adds nothing, set `r1_r2: 0`. "no cable length", "no cable size" and "no earth size" mean that the integration has the rest of that cable, and only this is missing. A Zs marked "minimum" leaves out such a cable on the way, so the real one is higher. For the link from the supply, set `cable` on the consumer unit, but only if your `ze` does not already include that cable.
 - Select a circle, or the link feeding it, for details. The links back to the supply are highlighted and labelled with their breaker and cable, by line conductor size. The details give every conductor size, and a table shows what each step adds.
 
 ### Resistance on the card
@@ -58,6 +58,7 @@ With the [integration](integration.md), select the grid, an appliance, a smart p
 
 - It names both ends of the wiring measured, and shows the status, the load steps used and when the last one was. Select the value for its history.
 - **±** covers scatter only, not the accuracy of the sensors or temperature.
+- **Baseline** and **Change** compare it with an earlier result, once you [set a baseline](integration.md#baseline-and-change). "No clear change" means that the difference is no more than scatter.
 - There is no value until there are 20 load steps, unless you [chose fewer](integration.md#your-installation) for a trial, or while the status says it cannot be relied on. If an appliance or board has no estimate, the reason is shown.
 
 ### Load view

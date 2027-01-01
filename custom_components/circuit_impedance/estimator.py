@@ -16,6 +16,7 @@ from collections import Counter, deque
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from enum import StrEnum
+from itertools import pairwise
 from math import isfinite, sqrt
 from statistics import median
 from typing import Any
@@ -228,6 +229,9 @@ class Estimator:
         self._level: float | None = None
         self._change: _Change | None = None
         self._steps: deque[Step] = deque(maxlen=self.settings.keep_steps)
+        self.keep_days_since: float | None = None
+        """Set while a baseline is learned. When there are too many steps, those
+        since this time are then thinned out, instead of losing the first days."""
         self._accepted = 0
         self._rejected: Counter[Reject] = Counter()
 
@@ -277,7 +281,7 @@ class Estimator:
         if self._change and time > self._change.last + s.guard + s.window:
             change, self._change = self._change, None
             try:
-                self._steps.append(self._measure(change))
+                self._keep(self._measure(change))
                 self._accepted += 1
             except _Rejected as rejected:
                 self._rejected[rejected.reason] += 1
@@ -288,11 +292,11 @@ class Estimator:
             signal.prune(oldest - s.guard - s.window)
 
     def estimate(self) -> Estimate:
-        steps = list(self._steps)[-self.settings.use_steps :]
+        steps = self.latest
         result = error = None
         too_coarse = backwards = False
         if len(steps) >= self.settings.min_steps and self._present(self._voltages):
-            middle, spread = _summary(steps)
+            middle, spread = summary(steps)
             typical = abs(middle) * median(abs(s.after - s.before) for s in steps)
             too_coarse = typical < self._resolution()
             backwards = not too_coarse and middle < -3 * spread
@@ -312,6 +316,27 @@ class Estimator:
             last_step=steps[-1].time if steps else None,
             rejected=dict(self._rejected),
         )
+
+    @property
+    def latest(self) -> list[Step]:
+        """The steps behind the estimate."""
+        return list(self._steps)[-self.settings.use_steps :]
+
+    def _keep(self, step: Step) -> None:
+        since = self.keep_days_since
+        if len(self._steps) == self._steps.maxlen and since is not None and self._steps[0].time >= since:
+            # Drops the step closest after another one, from the day with the most
+            older = list(self._steps)[: -self.settings.use_steps]
+            days = Counter(each.time // 86400 for each in older)
+            fullest = max(days, key=days.__getitem__, default=None)
+            gaps = [
+                (each.time - previous.time, index)
+                for index, (previous, each) in enumerate(pairwise(older), 1)
+                if each.time // 86400 == fullest
+            ]
+            if gaps:
+                del self._steps[min(gaps)[1]]
+        self._steps.append(step)
 
     def _mark_silent(self, time: float) -> list[str]:
         """Ends the last reading of each sensor that has stopped reporting."""
@@ -443,7 +468,7 @@ class Estimator:
         return median(values)
 
 
-def _summary(steps: list[Step]) -> tuple[float, float]:
+def summary(steps: list[Step]) -> tuple[float, float]:
     """Median resistance and its approximate standard error."""
     values = [step.resistance for step in steps]
     middle = median(values)
@@ -461,6 +486,6 @@ def _proportional(steps: list[Step]) -> bool | None:
     size = [median(abs(s.after - s.before) for s in group) for group in (small, large)]
     if size[1] < 1.5 * size[0]:
         return None
-    (low, low_error), (high, high_error) = _summary(small), _summary(large)
+    (low, low_error), (high, high_error) = summary(small), summary(large)
     allowed = max(0.2 * abs(high), 3 * sqrt(low_error**2 + high_error**2))
     return abs(low - high) <= allowed

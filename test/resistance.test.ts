@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { configuredEntities, type States } from "../src/live";
-import { resistanceEntities, resistanceText } from "../src/resistance";
+import { baselineText, changeText, learningText, resistanceEntities, resistanceText, type Drift } from "../src/resistance";
 import type { CardConfig } from "../src/types";
 
 const NOW = Date.parse("2026-05-10T12:00:00Z");
@@ -74,5 +74,50 @@ describe("estimated resistance", () => {
     } as CardConfig;
     expect(resistanceEntities(config)).toEqual(["sensor.a", "sensor.b", "sensor.r", "sensor.s"]);
     expect(configuredEntities(config)).toEqual([]);
+  });
+});
+
+describe("baseline", () => {
+  const learning = { state: "learning", day: 5, days: 28, steps: 34, steps_needed: 50 };
+  const set: Drift = {
+    baseline: 0.333, baseline_error: 0.002, baseline_set: "2026-04-10T12:00:00+00:00", baseline_steps: 212,
+    baseline_days: 28, baseline_other_settings: false, margin: 3, learning: null,
+  };
+  const rows = (drift: Drift, change = "unknown") =>
+    resistanceText({ ...INFO, change: "sensor.c" }, { ...states("ok"), "sensor.c": { state: change, attributes: { ...drift } } }, NOW).rows.slice(3);
+
+  it("shows how far learning is", () => {
+    const drift = { baseline: null, margin: null, learning };
+    expect(rows(drift)).toEqual([["Baseline", "Learning: day 5 of 28, 34 of 50 load steps"]]);
+    expect(learningText({ ...drift, learning: { ...learning, steps: 80 } })).toBe("Learning: day 5 of 28, 80 load steps");
+    const ready = { ...learning, state: "ready", resistance: 0.333, error: 0.002, first: "2026-04-01T12:00:00Z", last: "2026-04-29T12:00:00Z" };
+    expect(rows({ ...drift, learning: ready })[0]![1]).toBe(
+      "Ready to set: 0.333 Ω ± 0.002, from 34 load steps between 1 Apr 2026 and 29 Apr 2026. Set it on the integration's page",
+    );
+    for (const state of ["unsteady", "not_ok"]) expect(learningText({ ...drift, learning: { ...learning, state } })).toMatch(/^Not ready/);
+  });
+
+  it("compares with the baseline, and says when nothing clear changed", () => {
+    expect(rows(set, "2.1")).toEqual([
+      ["Baseline", "0.333 Ω ± 0.002, set 10 Apr 2026 from 212 load steps"],
+      ["Change", "+2.1%, no clear change"],
+    ]);
+    expect(changeText(set, 24)).toBe("+24.0%, higher than the baseline");
+    expect(changeText(set, -24)).toBe("-24.0%, lower than the baseline");
+    expect(rows({ ...set, learning }, "2.1")[2]).toEqual(["Next baseline", "Learning: day 5 of 28, 34 of 50 load steps"]);
+  });
+
+  it("never shows an unknown change as 0%", () => {
+    for (const state of ["unknown", "unavailable", ""]) expect(rows({ ...set, margin: null }, state)[1]![1]).toMatch(/^Not known/);
+  });
+
+  it("points out a short learning period and other settings", () => {
+    expect(baselineText({ ...set, baseline_days: 2 })).toContain("From 2 days, for testing. 28 are normal");
+    expect(baselineText({ ...set, baseline_other_settings: true })).toContain("can shift the result");
+  });
+
+  it("does without it while an older integration runs", () => {
+    expect(rows({} as Drift)).toEqual([]);
+    expect(show("ok").rows).toHaveLength(3);
   });
 });

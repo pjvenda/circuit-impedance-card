@@ -248,8 +248,9 @@ Every result is an estimate and does not replace inspection and testing.
   - `review`, what would change. Send all of it again with `save`, set to the review's `clears`, to go ahead
   - `saved`
 - `circuit_impedance/export` gives the `text` of an `item` and everything connected through it, with `sensors: true` to include those.
-- `circuit_impedance/steps` lists the estimates that have load steps, and `circuit_impedance/restart` deletes those of one `item`. The supply is `null`.
-- `circuit_impedance/settings` saves `steps_needed`, the load steps before a resistance is shown. It is kept beside the installation in the entry's options, so exports leave it out.
+- `circuit_impedance/steps` lists the estimates that have load steps, and the `baselines` of those that are running. `circuit_impedance/restart` deletes the steps and baseline of one `item`. The supply is `null`.
+- `circuit_impedance/baseline` with the action `confirm` sets what was learned for one `item` as its baseline, and `renew` starts learning again. The answer is `saved` or `problems`.
+- `circuit_impedance/settings` saves `steps_needed`, the load steps before a resistance is shown, and `learning_days`, the days before a baseline can be set. They are kept beside the installation in the entry's options, so exports leave them out.
 - Nothing is saved with any answer but `saved`.
 
 ## Step 4 specification: incomer only
@@ -677,7 +678,7 @@ Owner, 2026-12-28:
 
 ## Specification: baseline and drift
 
-Status: **proposed 2026-12-31, for the owner to confirm. Not built.** It comes before general circuits (owner, 2026-12-31). Last part of step 6 in the [strategy](strategy.md#order-of-work). Points marked "owner" are decided. The rest is a recommendation.
+Status: **confirmed by the owner, 2027-01-01. Part A is built, part B is not.** Part A has been checked in tests and on a simulator with made-up load steps, not yet on real meters. It comes before general circuits (owner, 2026-12-31). Last part of step 6 in the [strategy](strategy.md#order-of-work).
 
 **Goal:** notice when the line-neutral resistance of a stretch of wiring rises and stays higher, because that can mean a deteriorating connection. It works for every estimate there is: the supply, boards, appliances and chosen plugs.
 
@@ -762,16 +763,16 @@ Each estimate gets two more, on the same device:
 
 ### On the page and the cards
 
-- **Page, under Resistance estimates:** each estimate shows "Learning: day 5 of 28, 34 of 50 steps", "Ready to confirm" with a button, or its baseline and change with **Set a new baseline**. The learning period is set beside **Load steps needed for a result**.
-- **Cards:** the details panel adds the baseline and the change, such as "+4%, no clear change" or "+24%, higher for 3 days". An estimate with a warning is marked in the views as well as in its details, using **!** and the amber already used for "close to the limit", with its own text. Red stays for a limit that is exceeded, and this is not one.
-- **A short learning period is pointed out** in both places: "Baseline from 2 days, for testing. 28 are normal." The setting stays after an update.
+- **Page, under Resistance estimates:** each estimate shows "Learning: day 5 of 28, 34 of 50 steps", "Ready to set" with a button, or its baseline and change with **Set a new baseline**. The learning period is set beside **Load steps needed for a result**.
+- **Cards:** the details panel adds the baseline and the change, such as "+4.0%, no clear change" or "+24.0%, higher than the baseline". With part B, an estimate with a warning is marked in the views as well as in its details, using **!** and the amber already used for "close to the limit", with its own text. Red stays for a limit that is exceeded, and this is not one.
+- **A short learning period is pointed out** in both places: "From 2 days, for testing. 28 are normal." The setting stays after an update.
 - As elsewhere, everything is labelled line-neutral (L-N) and an estimate.
 
 ### Code
 
-- `drift.py`: the baseline, change and warning. No Home Assistant imports, so it can be tested alone, and `dev/trial.py` can run it on exported history.
-- `collector.py` keeps the baseline with the steps and calls it. The stored file gets a new minor version. Files from 0.0.1 can be read without converting them.
-- 1000 steps are kept for each estimate. At more than about 35 a day, the first ones would be gone before 28 days have passed. While a baseline is being learned, the limit then applies to each day (1000 ÷ learning period) instead of to all of them.
+- `drift.py`: the baseline, change and warning. No Home Assistant imports, so it can be tested alone. With part B, `dev/trial.py` should run it on exported history.
+- `collector.py` keeps the baseline with the steps and calls it. Files from 0.0.1 are read without converting them, and keep the same version, so that going back to 0.0.1 only loses the baseline.
+- 1000 steps are kept for each estimate. At more than about 35 a day, the first ones would be gone before 28 days have passed. While a baseline is being learned, steps are then dropped from the day that has the most, so that every day stays represented. The 50 behind the estimate are never dropped.
 - Commands: `circuit_impedance/baseline` with `confirm` or `renew` for one item, and `learning_days` in `circuit_impedance/settings`. For administrators only.
 - The defaults are constants, the same in every build. A test checks that the learning period is 28 days, so a period for testing cannot end up in a release.
 
@@ -782,7 +783,7 @@ Each estimate gets two more, on the same device:
 1. In tests, steps from a made-up house give a baseline after 28 days and not before, and not with too few steps, a poor status, or halves that disagree.
 2. The baseline survives a restart, an update from 0.0.1 and a change of the learning period, and is cleared with the steps.
 3. The change is unknown, never 0%, without a baseline or recent steps.
-4. The simulator gives a baseline with a short learning period, in a separate Home Assistant.
+4. A separate Home Assistant gives a baseline with a short learning period. Checked with made-up load steps in the format of 0.0.1, because the shortest period is a day.
 
 **Part B**
 
@@ -790,11 +791,11 @@ Each estimate gets two more, on the same device:
 6. The warning is unknown in the cases above, and does not flicker around the limit.
 7. On the owner's system, at least 4 weeks of readings give no false warning. The limits are then reviewed against the real spread between days.
 
-### Questions for the owner
+### Decided by the owner, 2027-01-01
 
-1. **Is 12% right to start with?** Recommended: yes. 6% finds smaller rises, but had false warnings in up to 4% of the simulated years.
-2. **Should the supply give a warning too?** Recommended: yes. The rise may be on the network operator's side, and the text then says "up to the voltage sensor".
-3. **Should part A be published for testing before part B is built?** Recommended: yes, as soon as it works, so that real baselines start early.
+1. **12% to start with.** 6% finds smaller rises, but had false warnings in up to 4% of the simulated years.
+2. **The supply gives a warning too.** The rise may be on the network operator's side, and the text then says "up to the voltage sensor".
+3. **Part A is published for testing before part B is built,** so that real baselines start early.
 
 ## What the integration changes
 
