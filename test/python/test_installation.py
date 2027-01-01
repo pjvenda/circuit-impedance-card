@@ -214,7 +214,7 @@ def listed(*items):
 class Refused(unittest.TestCase):
     CASES = [
         ("Start with a board", []),
-        ("format 2, but only 1", {"format": 2, "board": "A"}),
+        ("format 3, but only 2", {"format": 3, "board": "A"}),
         ("format must be a whole number", {"format": "one", "board": "A"}),
         ("start with a board, islanding switch or junction, not a circuit", {"circuit": "A"}),
         ("cable does not apply to the first item", {"board": "A", "cable": "25/16"}),

@@ -128,7 +128,7 @@ These go beside the root item and describe the whole installation:
 
 | Field | Default | Meaning |
 | --- | --- | --- |
-| `format` | `1` | Version of this format, always written by exports. See [Format versions](#format-versions) |
+| `format` | `2` | Version of this format, always written by exports. See [Format versions](#format-versions) |
 | `voltage` | `230` | Nominal voltage to earth |
 | `temperature_factor` | `1.2` | Conductor resistance multiplier from 20 °C to operating temperature |
 
@@ -206,6 +206,7 @@ Sensors are kept apart from the design, because they belong to one Home Assistan
 | `power`, `current` | All but the root | What flows through the item's own cable, or through the plug. One entity, or a list to add up |
 | `voltage` | All | Measured at the item. One entity, or a list to use the lowest |
 | `voltage_offset` | With `voltage` | Volts to add, to correct a sensor that reads low |
+| `voltage_trusted` | With `voltage` | The sensor is known to be right, so others are [compared with it](sensors.md#specification-calibrating-voltage-sensors). Since format 2 |
 | `invert` | With `power` or `current` | Reverses the sign |
 | `grid_status` | `islanding_switch`, `grid` | Entity that is off while the grid is disconnected |
 | `update_interval` | With any sensor | How long the slowest sensor takes to show a change. 5 to 60 s, default 30 |
@@ -301,11 +302,11 @@ If a file has sensor references, the import has a step to match them to the sens
 - A sensor with the same name here is already chosen, so importing your own export only needs confirming.
 - One that is not matched is left out, and the item is imported without it. The review lists these.
 - Items without sensors in the file keep the ones they have here.
-- A `voltage_offset` corrects one particular sensor, so it is dropped if a different one is chosen. `invert` is kept and pointed out, because another meter may have the opposite sign.
+- `voltage_offset` and `voltage_trusted` belong to one particular sensor, so they are dropped if a different one is chosen. `invert` is kept and pointed out, because another meter may have the opposite sign.
 
 ## Format versions
 
-`format` is the version of this format. It is a whole number, apart from the version of the integration, and goes up only when the format changes. It is `1` now.
+`format` is the version of this format. It is a whole number, apart from the version of the integration, and goes up only when the format changes. It is `2` now (from 0.0.5), which added `voltage_trusted`. 0.0.1 to 0.0.4 use 1, and cannot read 2.
 
 - **Exports** always start with it. The installation stored in Home Assistant has it too.
 - **An older format** is converted step by step to the current one when it is read, whether it is a file, part of an installation or what is stored. Exports and saves always use the current one.
@@ -348,10 +349,10 @@ One item is one form. Its sections match the layers, so a form never mixes desig
 | Breaker | Type, rating, device, RCD | Design |
 | Supply | `ze`, earthing, `backup`, `load`, `supply` | Design |
 | Tests | Date and Zs | Design |
-| Sensors | Power, current, voltage, offset, sign, timing | Sensors |
+| Sensors | Power, current, voltage, offset, trusted, sign, timing | Sensors |
 
 - Only the sections that apply to the kind are shown.
-- `voltage_offset`, and the timing (`update_interval`, `min_step`) of anything without a resistance estimate, are not on the forms yet. Importing them works, and the forms keep them. Choosing another voltage sensor removes the offset.
+- The timing (`update_interval`, `min_step`) of anything without a resistance estimate is not on the forms yet. Importing it works, and the forms keep it. Choosing another voltage sensor removes `voltage_offset` and `voltage_trusted`, unless they are entered for the new one.
 - The forms are on the [diagram](strategy.md#setting-up-circuits), with import and export below it for larger changes. `form_fields` in `forms.py` says which fields apply, and a test checks that the diagram has them all.
 
 ## Storage in Home Assistant

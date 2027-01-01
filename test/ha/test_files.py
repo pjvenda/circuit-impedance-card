@@ -63,7 +63,7 @@ async def test_import_part_and_export_it(hass, page):
     for place in ("grid", "gone"):
         assert (await page.read_text("- X", connected_to=place))["problems"]
     text = (await page.call("export", item="shed"))["text"]
-    assert text.startswith("format: 1\nboard: Shed\n")
+    assert text.startswith("format: 2\nboard: Shed\n")
     assert (await page.call("export", item="gone"))["problems"]
     await page.edit("lights", {"power": ["sensor.lights"]})
     assert "sensor.lights" not in (await page.call("export", item="consumer_unit"))["text"]

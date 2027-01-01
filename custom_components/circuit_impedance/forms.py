@@ -63,7 +63,7 @@ def form_fields(item: Item) -> dict[str, list[str]]:
     if kind.passes or is_circuit:
         found["test"] = ["date", "zs"]
     found["sensors"] = [] if is_root else ["power", "current", "invert"]
-    found["sensors"].append("voltage")
+    found["sensors"] += ["voltage", "voltage_offset", "voltage_trusted"]
     if item.kind in ("grid", "islanding_switch"):
         found["sensors"].append("grid_status")
     if has_timing(item):
@@ -163,7 +163,7 @@ def changed(item: Item, form: dict[str, Any]) -> Item:
             others = tuple(t for t in item.tests if t.date != test.date)
             new["tests"] = (*others, test)
     if (entered := form.get("sensors")) is not None:
-        shown = ("power", "current", "invert", "voltage", "grid_status")
+        shown = ("power", "current", "invert", "voltage", "voltage_offset", "voltage_trusted", "grid_status")
         if has_timing(item):
             shown += ("update_interval", "min_step")
         sensors = {k: v for k, v in item.sensors.items() if k not in shown}
@@ -173,11 +173,15 @@ def changed(item: Item, form: dict[str, Any]) -> Item:
                 value = value[0] if len(value) == 1 else value or None
             elif isinstance(value, float):
                 value = _tidy(value)
-            if value is not None and value is not False:
+            # A correction of 0 V is none
+            if value is not None and value is not False and (key, value) != ("voltage_offset", 0):
                 sensors[key] = value
         before = item.sensors.get("voltage")
         if sensors.get("voltage") != (single(before) or before):
-            sensors.pop("voltage_offset", None)  # It corrects one particular sensor
+            # They belong to one particular sensor, unless just entered for the new one
+            for key in ("voltage_offset", "voltage_trusted"):
+                if sensors.get(key) == item.sensors.get(key):
+                    sensors.pop(key, None)
         new["sensors"] = sensors
     return replace(item, **new)
 

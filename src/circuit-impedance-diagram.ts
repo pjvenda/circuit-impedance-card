@@ -562,7 +562,7 @@ export class CircuitImpedanceDiagram extends LitElement {
         type=${field.type}
         data-field=${key}
         step=${isNumber ? "any" : nothing}
-        min=${isNumber ? "0" : nothing}
+        min=${isNumber && !field.signed ? "0" : nothing}
         ?required=${key === "name"}
         .value=${String(value ?? "")}
         @input=${(e: Event) => {

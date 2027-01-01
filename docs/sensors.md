@@ -46,9 +46,9 @@ Example with made-up figures: a 0.37 Ω circuit at 5 A loses 1.85 V. If the down
 - An offset that changes must not raise a drift alert. Only a change in the resistance found from load steps may do that.
 - Using changes removes a fixed offset but not a scale error. A probe that reads 1% high still makes its changes 1% too large.
 
-**Suggesting a calibration** (requested by the owner, 2026-12-26; not built, see the [proposed specification](#specification-calibrating-voltage-sensors))
+**Suggesting a calibration** (requested by the owner, 2026-12-26; built from idle readings, see the [specification](#specification-calibrating-voltage-sensors))
 
-The correction itself is built: `voltage_offset` is set by hand, following [these steps](card.md#correcting-voltage-sensors).
+The correction is `voltage_offset`. It can also be set by hand, following [these steps](card.md#correcting-voltage-sensors).
 
 **Idle readings are enough to calibrate** (owner, 2026-12-26). With no current in the segment there is no drop, so the difference between the probes is the offset, and no resistance is needed. At mains voltage this also takes in nearly all of a scale error, because the voltage only varies by a few percent. It needs near-zero current through the whole segment, readings taken close together, and several of them.
 
@@ -604,7 +604,7 @@ A circuit with a power meter at the board and one or more voltage probes along i
 
 - These are typical results of 80 runs with 200 steps each. None was more than 10% too high. With 50 steps, up to 2% were.
 - **It can be far too low** if few loads are beyond the probe, and nothing in the readings shows that. So it must never be used to say that a cable is short or a connection good.
-- **Noise makes it read too high.** With twice the noise, up to 5% of runs were more than 10% too high, or 12% with 50 steps. A sensor that reports only every 30 s [has about that much](#trial-on-made-up-data-1). With four times the noise, it was up to half of them. Check the noise of real sensors first.
+- **Noise makes it read too high.** With twice the noise, up to 5% of runs were more than 10% too high, or 12% with 50 steps. A sensor that reports only every 30 s [has about that much](#trial-on-made-up-data-1). With four times the noise, it was up to half of them. Since 0.0.5 the [measured noise](#noise) is used if it is more than assumed, which [lowers this](#trial-on-made-up-data-1).
 - On a ring, an earlier version of the same rule typically gave half of the most that the probe can show, which is itself at most a quarter of the loop.
 
 #### Specification
@@ -834,13 +834,13 @@ Each estimate gets two more, on the same device:
 
 ## Specification: calibrating voltage sensors
 
-Status: **proposed, 2027-01-01. Not built.** To be confirmed by the owner, with the [open points](#to-be-confirmed-by-the-owner) below. It builds on the rules already decided under [Suggesting a calibration](#what-was-worked-out).
+Status: **confirmed by the owner and built, 2027-01-01.** Checked in tests and in a separate Home Assistant with made-up readings, not yet on real sensors. Items 5 and 6 under [Done when](#done-when-4) are open. It builds on the rules already decided under [Suggesting a calibration](#what-was-worked-out).
 
 **Goal:** suggest how far each voltage sensor is off against one that is trusted, and show how noisy each one is.
 
 - **The Voltage view gets better,** because an offset now looks like a drop or rise that is not there.
 - **Resistance estimates do not use the offset.** They use only how much each sensor changes, never one reading against another. Accepting a correction clears no load steps and moves no baseline.
-- **The noise does matter to them,** mainly to the "≥" results, which now assume it.
+- **The noise does matter to them,** mainly to the "≥" results.
 
 **Not in this part:** circuits that are never idle, which need their resistance first, correcting by a percentage, and anything about power or current sensors.
 
@@ -848,9 +848,9 @@ Status: **proposed, 2027-01-01. Not built.** To be confirmed by the owner, with 
 
 - An administrator marks it with a new tick box under its sensors: **I trust this voltage sensor**, for example after a competent person has checked it with a calibrated tester. None is marked by default, not even at the consumer unit.
 - Its own `voltage_offset`, if it has one, counts as part of its reading.
-- Without one, the page shows how far sensors differ, and suggests nothing.
-- If two are marked and disagree by more than the limit below, the page says so and suggests nothing until one is unmarked or corrected.
-- It is saved as `voltage_trusted: yes` with the item's sensors. It belongs to one sensor, so choosing another one removes it, as for `voltage_offset`. This is a new field, so the [format](schema.md#format-versions) becomes 2, and versions before this feature cannot read such an export.
+- Without one, sensors are compared on the way to the first one in the installation. The page shows how far they differ, and suggests nothing.
+- If several are marked, they are compared only with each other. If they disagree by more than the limit below, the page says so and suggests nothing until one is unmarked or corrected.
+- It is saved as `voltage_trusted: yes` with the item's sensors. It belongs to one sensor, so choosing another one removes it, as for `voltage_offset`. This is a new field, so the [format](schema.md#format-versions) is 2, and versions before this feature cannot read such an export.
 
 ### When readings are compared
 
@@ -866,21 +866,37 @@ One idle period is used per hour at most, so that one quiet night does not decid
 
 **No current in a cable means no voltage drop in it,** so what is left comes from the sensors. A poor connection cannot be hidden this way, as long as the meters show every load. A load that no meter sees could be, so the page says to switch off what it can while collecting.
 
+### Settings
+
+On the page, under **Voltage sensors** (owner, 2027-01-01). They are not part of the installation, so exports leave them out.
+
+| Setting | Default | Range |
+| --- | --- | --- |
+| No load | 0.2 A | 0.05 to 2 A |
+| Idle periods needed | 24 | 5 to 100 |
+| Smallest correction | 0.3 V | 0.1 to 2 V |
+| Largest correction | 5 V | 2 to 20 V |
+
+- **The days follow the idle periods:** one for every 8, rounded up. So 24 need 3 days, and 5 need one.
+- Allowing more current than the default, or fewer periods, is pointed out on the page. At 2 A, a real drop of 0.7 V over 0.37 Ω would be taken for a sensor error.
+- Periods already collected are kept. Those with more current than is now allowed do not count.
+- Below, the defaults are given.
+
 ### The suggestion
 
-It is shown when there are at least **24 idle periods, on at least 3 days,** and the earlier and later half differ by no more than 0.3 V. The correction is the median, rounded to 0.1 V.
+It is shown when there are at least **24 idle periods, on at least 3 days,** and the earlier and later half differ by no more than the smallest correction, 0.3 V. The correction is the median, rounded to 0.1 V.
 
 | Difference from what is set now | What the page shows |
 | --- | --- |
 | Less than 0.3 V | "Agrees with Consumer unit", and no suggestion |
-| 0.3 to 5 V | "Reads 1.8 V low against Consumer unit, from 31 idle periods over 4 days", with the button **Correct by +1.8 V** |
-| More than 5 V | The difference, with "Too far apart to correct. Check the sensors and where they are connected". No button |
+| 0.3 to 5 V | "Reads 1.8 V low against Consumer unit, from 31 idle periods over 4 days", with the button **Set correction to +1.8 V** |
+| The whole correction would be more than 5 V | The difference, with "Too far apart to correct. Check the sensors and where they are connected". No button |
 | The halves disagree | "Not steady", and no button |
 
 - **Nothing is corrected until an administrator presses the button.** It sets `voltage_offset` on that item, which can also be typed in or removed on its form from then on. The cards already show a correction that is in use.
 - The suggestion is the whole correction, and not something to add to the one that is set.
 - Comparing goes on afterwards. The page suggests a new correction only when the last 24 idle periods differ from the one in use by 0.3 V or more.
-- Collecting starts when a sensor is marked as trusted. It starts again for a sensor when that sensor, the one it is compared with, or the wiring between them changes.
+- Collecting does not wait for a trusted sensor. It starts again for a sensor when that sensor, the one it is compared with, or the meters between them change. Accepting a correction does not restart it.
 
 ### Noise
 
@@ -905,7 +921,7 @@ Most of the error of a load step is the noise of the two voltage sensors. It can
 - So 0.3 V is the smallest difference worth correcting, even with readings in whole volts.
 - 12 idle periods were nearly as good. 24 over 3 days allows for real sensors drifting with temperature, which the trial leaves out.
 
-Noise, measured from 100 moments without a load change in 40 runs, with readings in 0.1 V. The "≥" results now assume 0.22 V:
+Noise, measured from 100 moments without a load change in 40 runs, with readings in 0.1 V. The "≥" results assume at least 0.22 V:
 
 | Noise of one reading | A reading every 5 s | Every 30 s |
 | --- | --- | --- |
@@ -913,13 +929,25 @@ Noise, measured from 100 moments without a load change in 40 runs, with readings
 | 0.3 V | 0.26–0.31 V | 0.55–0.67 V |
 | 0.6 V | 0.51–0.61 V | 1.09–1.33 V |
 
-**How often a sensor reports matters as much as its noise.** One that reports every 30 s has more error than is assumed now even when it is quiet, so "≥" results from it can come out too high until this is built.
+**How often a sensor reports matters as much as its noise.** One that reports every 30 s has more error than is assumed even when it is quiet, so "≥" results from it came out too high before the noise was measured.
+
+**What measuring the noise does to the "≥" results,** for the [same made-up radial](#trial-on-made-up-data), 200 steps and 100 runs, with all loads at or beyond the probe, which is the worst case. The share of runs more than 10% too high:
+
+| Noise against what was assumed | Before, 0.1 V | Now, 0.1 V | Before, 1 V | Now, 1 V |
+| --- | --- | --- | --- | --- |
+| As assumed | 0% | 0% | 0% | 0% |
+| Twice | 2% | 0% | 4% | 5% |
+| Four times | 54% | 13% | 20% | 16% |
+
+- With 60% or fewer of the loads beyond the probe, it is now at most 4% in all cases.
+- **Four times the noise still misses the 10% aimed for.** What is left is the scatter of few usable steps. Withholding results until they are more precise was tried: it removed most results before it removed the high ones. So the page points out noise above 0.6 V instead.
 
 ### Code
 
 - `calibration.py`: idle periods, the suggestion and its words. No Home Assistant imports.
 - `estimator.py`: the measurement without a load change, and the measured noise in place of `NOISE_VOLTS`.
-- `collector.py`: feeds them, and stores the idle periods in a file of their own. The noise goes with the load steps, in a field that earlier versions ignore.
+- `voltages.py`: feeds the idle periods, and stores them in a file of their own.
+- `collector.py`: the noise goes with the load steps, in a field that earlier versions ignore.
 - `installation.py`, `forms.py` and `src/edit.ts`: `voltage_trusted`, and `voltage_offset` on the form.
 - The page gets a part of its own, **Voltage sensors**, for administrators only. A new command accepts a suggestion, and refuses if it changed meanwhile.
 
@@ -929,14 +957,16 @@ Noise, measured from 100 moments without a load change in 40 runs, with readings
 2. There is none while a load is on, without a meter for every cable on the way, without a trusted sensor, or with two that disagree.
 3. Accepting it changes the Voltage view and the export, and no load step, baseline or resistance.
 4. A sensor that starts to drift gets a new suggestion, and no resistance warning.
-5. The "≥" results with four times the assumed noise are more than 10% too high in fewer than 10% of runs. Now it is up to half.
+5. The "≥" results with four times the assumed noise are more than 10% too high in fewer than 10% of runs. **Not fully met:** up to 16% in the worst case, from up to 54%. See the [trial](#trial-on-made-up-data-1).
 6. On the owner's system, the corrected sensors agree within 0.3 V while idle, a week later.
 
-### To be confirmed by the owner
+### Decided by the owner
 
-1. **Marking the trusted sensor** with a tick box that is saved with the installation, so the format becomes 2. Recommended, because an import then brings it along with the corrections that depend on it.
-2. **The limits:** 0.2 A, 24 idle periods over 3 days, corrections from 0.3 to 5 V. These are our own choices from the trial, not published figures.
-3. **Using the measured noise in the "≥" results** without asking. Recommended, because it only makes them more careful. They can come out lower, or need more steps.
+2027-01-01:
+
+1. **The trusted sensor is marked with a tick box** and saved with the installation, so the format is 2. An import then brings it along with the corrections that depend on it.
+2. **The limits are accepted as defaults,** and the no-load threshold, the number of idle periods and the range of corrections are [settings](#settings). The defaults are our own choices from the trial, not published figures.
+3. **The measured noise is used in the "≥" results** without asking. They can come out lower, or need more steps.
 
 ## What the integration changes
 

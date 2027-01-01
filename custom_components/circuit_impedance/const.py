@@ -16,6 +16,7 @@ CONF_INSTALLATION = "installation"
 # leave it out. Only there if it is not the default
 CONF_STEPS_NEEDED = "steps_needed"
 CONF_LEARNING_DAYS = "learning_days"
+# The limits for comparing voltage sensors have the names in calibration.py
 
 DEFAULT_UPDATE_INTERVAL = 30
 DEFAULT_MIN_STEP = 4

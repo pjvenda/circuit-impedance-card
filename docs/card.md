@@ -147,6 +147,8 @@ A meter covering several circuits goes on a node with those circuits below it.
 
 #### Correcting voltage sensors
 
+With the integration, its page can [suggest the correction](integration.md#correcting-voltage-sensors). To work it out yourself:
+
 Two voltage sensors rarely agree exactly. With no current in a circuit there is no voltage drop, so any difference that remains comes from the sensors.
 
 Start from one sensor you know is reliable, because comparing sensors does not show which one is wrong. These steps correct a circuit against the consumer unit, so make sure the consumer unit's sensor is right first. If a competent person has checked it with a calibrated tester, set its `voltage_offset` from that.

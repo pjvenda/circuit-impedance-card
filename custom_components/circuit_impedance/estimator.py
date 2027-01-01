@@ -36,6 +36,14 @@ GROUP_STEPS = 10
 LOWEST_PEAK = 0.15
 """A lower peak than this share of the highest is noise."""
 
+# For measuring the noise
+NOISE_EVERY = 3600.0
+"""At most once in this time, s."""
+NOISE_NEEDED = 50
+NOISE_KEPT = 200
+QUIET_AMPS = 0.1
+"""The current may change by this much meanwhile, A."""
+
 CURRENT = "current"
 VOLTAGE = "voltage"
 UPSTREAM = "upstream"
@@ -253,6 +261,10 @@ class Estimator:
         since this time are then thinned out, instead of losing the first days."""
         self._accepted = 0
         self._rejected: Counter[Reject] = Counter()
+        self._noise: deque[tuple[float, float]] = deque(maxlen=NOISE_KEPT)
+        """Times without a load change, and the voltage change found then."""
+        self._moved: float | None = None
+        """When the current last changed, or was first known."""
         self._found: tuple[tuple[Any, ...], Group | None] | None = None
         """The last group that was found, and what it was found from."""
 
@@ -267,6 +279,8 @@ class Estimator:
             "accepted": self._accepted,
             "rejected": {str(reason): count for reason, count in self._rejected.items()},
             "resolution": {n: self._signals[n].resolution for n in self._voltages},
+            # Versions before 0.0.5 ignore this
+            "noise": [list(each) for each in self._noise],
         }
 
     def restore(self, data: dict[str, Any]) -> None:
@@ -275,6 +289,8 @@ class Estimator:
         self._steps.extend(Step(*values) for values in data["steps"])
         self._accepted = data["accepted"]
         self._rejected = Counter({Reject(r): count for r, count in data["rejected"].items()})
+        self._noise.clear()
+        self._noise.extend((time, drop) for time, drop in data.get("noise", ()))
         for name, resolution in data["resolution"].items():
             if name in self._voltages:
                 self._signals[name].resolution = resolution
@@ -308,7 +324,9 @@ class Estimator:
                 self._rejected[rejected.reason] += 1
         if CURRENT in silent:
             self._follow(time, None)
-        oldest = min(self._change.first, time) if self._change else time
+        self._measure_noise(time)
+        # Measuring the noise looks back as far as a step that has just settled
+        oldest = min(self._change.first if self._change else time, time - s.guard - s.window)
         for signal in self._signals.values():
             signal.prune(oldest - s.guard - s.window)
 
@@ -366,14 +384,39 @@ class Estimator:
             agreeing=group.steps if group else 0,
         )
 
-    def _drop_error(self) -> float:
-        """Standard error of the voltage change across the segment, V.
+    @property
+    def noise(self) -> tuple[float | None, int]:
+        """Standard error of the voltage change across the segment, V, and how
+        often it was measured. None until that is often enough."""
+        found = [drop for _, drop in self._noise]
+        error = sqrt(sum(drop**2 for drop in found) / len(found)) if found else None
+        return (error if len(found) >= NOISE_NEEDED else None), len(found)
 
-        Each sensor is read before and after a step, and adds its noise and
-        rounding both times.
-        """
+    def _drop_error(self) -> float:
+        """The same as far as it is known. Never less than is assumed, because
+        steps that seem too exact make the result too high."""
         rounding = sum((self._signals[n].resolution or 0.0) ** 2 / 6 for n in self._voltages)
-        return sqrt(rounding + len(self._voltages) * NOISE_VOLTS**2)
+        assumed = sqrt(rounding + len(self._voltages) * NOISE_VOLTS**2)
+        return max(assumed, self.noise[0] or 0.0)
+
+    def _measure_noise(self, time: float) -> None:
+        """Measures as if a load had switched, at a time when none did."""
+        s = self.settings
+        if UPSTREAM not in self._voltages or self._change or self._moved is None:
+            return  # The supply always moves, so one sensor does not show its noise
+        if self._noise and 0 <= time - self._noise[-1][0] < NOISE_EVERY:
+            return
+        middle = time - s.guard - s.window
+        before = (middle - s.guard - s.window, middle - s.guard)
+        after = (middle + s.guard, time)
+        if self._moved >= before[0]:
+            return
+        try:
+            amps = [self._steady(CURRENT, each, Reject.NOT_SETTLED) for each in (before, after)]
+            if abs(amps[1] - amps[0]) <= QUIET_AMPS:
+                self._noise.append((time, self._drop(before, after, middle)[0]))
+        except _Rejected:
+            return
 
     @property
     def latest(self) -> list[Step]:
@@ -423,14 +466,18 @@ class Estimator:
 
     def _follow(self, time: float, value: float | None) -> None:
         if value is None:
+            self._moved = None
             if self._change:
                 self._rejected[Reject.MISSING] += 1
             self._level = self._change = None
             return
         amps = self._amps(CURRENT, value)
         level, self._level = self._level, amps
+        if level is None:
+            self._moved = time
         if level is None or abs(amps - level) <= self._band(level):
             return
+        self._moved = time
         if self._change is None:
             self._change = _Change(time, time)
         elif time <= self._change.last + self.settings.guard:
@@ -459,22 +506,29 @@ class Estimator:
         self._check_breaker(before, after, delta)
         self._check_sources(before, after, delta)
 
-        volts_before = {n: self._volts(n, before, before[0]) for n in self._voltages}
-        volts_after = {n: self._volts(n, after, change.last) for n in self._voltages}
+        drop, volts_before, volts_after = self._drop(before, after, change.last)
         if self._signals[CURRENT].watts:
             # Active power over the voltage at the same meter
             amps_before *= NOMINAL_VOLTS / volts_before[VOLTAGE]
             amps_after *= NOMINAL_VOLTS / volts_after[VOLTAGE]
 
-        drop = volts_before[VOLTAGE] - volts_after[VOLTAGE]
-        if UPSTREAM in self._voltages:
-            drop -= volts_before[UPSTREAM] - volts_after[UPSTREAM]
         step = Step(change.first, amps_before, amps_after, drop)
         # The limit is the same both ways. Noise makes some small steps come out
         # negative, and dropping only those would push the median up.
         if abs(step.resistance) > s.max_resistance:
             raise _Rejected(Reject.IMPLAUSIBLE)
         return step
+
+    def _drop(
+        self, before: tuple[float, float], after: tuple[float, float], since: float
+    ) -> tuple[float, dict[str, float], dict[str, float]]:
+        """How much the voltage across the segment fell, and the voltages."""
+        first = {n: self._volts(n, before, before[0]) for n in self._voltages}
+        then = {n: self._volts(n, after, since) for n in self._voltages}
+        drop = first[VOLTAGE] - then[VOLTAGE]
+        if UPSTREAM in self._voltages:
+            drop -= first[UPSTREAM] - then[UPSTREAM]
+        return drop, first, then
 
     def _steady(self, name: str, window: tuple[float, float], reason: Reject) -> float:
         """The current in a window, in amps, if it did not move."""

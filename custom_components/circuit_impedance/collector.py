@@ -55,6 +55,7 @@ from .estimator import (
     BREAKER,
     CURRENT,
     GRID,
+    NOISE_NEEDED,
     UPSTREAM,
     VOLTAGE,
     Estimate,
@@ -79,6 +80,9 @@ KEEP_WITHIN = 0.05
 # 50), and how many of the latest are compared
 MORE_STEPS = 2.5
 COMPARED_STEPS = 200
+
+# Our own choice: above this the result for such a plug says little, V
+HIGH_NOISE = 0.6
 
 UNITS = {
     CONF_VOLTAGE: (ElectricPotentialConverter, UnitOfElectricPotential.VOLT),
@@ -212,7 +216,7 @@ def settings_for(source: Source, steps_needed: int = DEFAULT_STEPS_NEEDED) -> Se
 
 
 @dataclass(frozen=True)
-class _Input:
+class Input:
     """What one sensor is used for."""
 
     signal: str
@@ -220,20 +224,20 @@ class _Input:
     sign: int = 1
 
 
-def _inputs(source: Source) -> dict[str, _Input]:
-    def flow(signal: str, is_power: bool, invert: bool) -> _Input:
-        return _Input(signal, CONF_POWER if is_power else CONF_CURRENT, -1 if invert else 1)
+def _inputs(source: Source) -> dict[str, Input]:
+    def flow(signal: str, is_power: bool, invert: bool) -> Input:
+        return Input(signal, CONF_POWER if is_power else CONF_CURRENT, -1 if invert else 1)
 
     inputs = {
-        source.voltage: _Input(VOLTAGE, CONF_VOLTAGE),
+        source.voltage: Input(VOLTAGE, CONF_VOLTAGE),
         source.flow: flow(CURRENT, source.is_power, source.invert),
     }
     if isinstance(source, Wiring):
-        inputs[source.upstream] = _Input(UPSTREAM, CONF_VOLTAGE)
+        inputs[source.upstream] = Input(UPSTREAM, CONF_VOLTAGE)
         if check := source.check:
             inputs[check.entity] = flow(BREAKER, check.is_power, check.invert)
     elif source.grid_status:
-        inputs[source.grid_status] = _Input(GRID, GRID)
+        inputs[source.grid_status] = Input(GRID, GRID)
     return inputs
 
 
@@ -359,6 +363,22 @@ class Collector:
                     "last": _iso(now.last),
                 }
         return found
+
+    @property
+    def noise_text(self) -> str | None:
+        """How noisy the voltage sensors are, in words. None if it is not measured."""
+        error, count = self.estimator.noise
+        if not isinstance(self.source, Wiring) or not count:
+            return None
+        if error is None:
+            return f"Voltage noise: {count} of {NOISE_NEEDED} measurements"
+        text = f"Voltage noise: {error:.2f} V, from {count} measurements"
+        if is_at_least(self.source) and error > HIGH_NOISE:
+            text += (
+                ". That is a lot for this estimate, so it can be too high or need many more load steps. "
+                "A sensor that reports more often, or in finer steps, would help"
+            )
+        return text
 
     @property
     def change_percent(self) -> float | None:
@@ -487,7 +507,7 @@ class Collector:
 
     def _add(self, entity: str, state: State | None, time: float) -> None:
         used = self._inputs[entity]
-        name, value = used.signal, _value(used, state)
+        name, value = used.signal, reading(used, state)
         time = self._in_order(time)  # May replace the estimator
         self.estimator.add(name, time, value)
         if name == GRID:
@@ -559,7 +579,7 @@ def _iso(time: float) -> str:
     return dt_util.utc_from_timestamp(time).isoformat()
 
 
-def _value(used: _Input, state: State | None) -> float | None:
+def reading(used: Input, state: State | None) -> float | None:
     """A reading in volts, amps or watts. None when there is none."""
     if state is None:
         return None

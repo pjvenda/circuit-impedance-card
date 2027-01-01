@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 import logging
+from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP, Platform
@@ -13,11 +14,13 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.typing import ConfigType
 
 from . import editor, files, panel, websocket
+from .calibration import Limits, Pair
 from .collector import TICK, Collector, device_id, store
 from .const import CONF_INSTALLATION, DOMAIN
 from .estimates import Wiring, running
 from .migration import move_sensors
-from .saving import learning_days, steps_needed, stored
+from .saving import calibration_limits, learning_days, steps_needed, stored
+from .voltages import COMPARING, Comparing, compared, periods_store
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -55,11 +58,18 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: CircuitImpedanceEntry) -> bool:
-    used, needed, days = running(stored(entry)), steps_needed(entry), learning_days(entry)
+    def settings() -> tuple[Any, ...]:
+        home = stored(entry)
+        return (
+            running(home), steps_needed(entry), learning_days(entry),
+            compared(home), calibration_limits(entry),
+        )
+
+    started = used, needed, days, pairs, limits = settings()
 
     async def changed(hass: HomeAssistant, entry: ConfigEntry) -> None:
-        # A reload loses a step in progress, so only when an estimate changes
-        if (running(stored(entry)), steps_needed(entry), learning_days(entry)) != (used, needed, days):
+        # A reload loses a step in progress, so only when an estimate or comparison changes
+        if settings() != started:
             await hass.config_entries.async_reload(entry.entry_id)
         else:
             await _forget_removed(hass, entry)
@@ -71,6 +81,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: CircuitImpedanceEntry) -
         for id, source in used.items()
     }
     entry.runtime_data = collectors
+    if pairs:
+        await _compare_voltages(hass, entry, pairs, limits)
     if not collectors:
         return True
 
@@ -93,6 +105,27 @@ async def async_setup_entry(hass: HomeAssistant, entry: CircuitImpedanceEntry) -
         entry.async_on_unload(collector.async_start())
     entry.async_on_unload(async_track_time_interval(hass, tick, TICK))
     return True
+
+
+async def _compare_voltages(
+    hass: HomeAssistant, entry: ConfigEntry, pairs: dict[str, Pair], limits: Limits
+) -> None:
+    """Apart from the estimates, because either can be there without the other."""
+    comparing = Comparing(hass, entry.entry_id, pairs, limits)
+    await comparing.async_load()
+    hass.data.setdefault(COMPARING, {})[entry.entry_id] = comparing
+
+    async def save(event: Event) -> None:
+        await comparing.async_save()
+
+    @callback
+    def tick(now: datetime) -> None:
+        comparing.tick()
+
+    entry.async_on_unload(lambda: hass.data[COMPARING].pop(entry.entry_id, None) and None)
+    entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, save))
+    entry.async_on_unload(comparing.async_start())
+    entry.async_on_unload(async_track_time_interval(hass, tick, TICK))
 
 
 def _create_devices(hass: HomeAssistant, entry: CircuitImpedanceEntry) -> None:
@@ -134,6 +167,8 @@ async def _forget_removed(hass: HomeAssistant, entry: ConfigEntry) -> None:
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: CircuitImpedanceEntry) -> bool:
+    if comparing := hass.data.get(COMPARING, {}).get(entry.entry_id):
+        await comparing.async_save()
     if not entry.runtime_data:
         return True
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
@@ -145,6 +180,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: CircuitImpedanceEntry) 
 
 async def async_remove_entry(hass: HomeAssistant, entry: CircuitImpedanceEntry) -> None:
     await store(hass, entry.entry_id).async_remove()
+    await periods_store(hass, entry.entry_id).async_remove()
     home = stored(entry)
     for item in home.items if home else ():
         await store(hass, entry.entry_id, item.id).async_remove()

@@ -8,6 +8,7 @@ import json
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 
+from .calibration import LIMITS, Limits
 from .const import (
     CONF_INSTALLATION,
     CONF_LEARNING_DAYS,
@@ -35,10 +36,19 @@ def learning_days(entry: ConfigEntry) -> int:
     return entry.options.get(CONF_LEARNING_DAYS, DEFAULT_LEARNING_DAYS)
 
 
+def calibration_limits(entry: ConfigEntry) -> Limits:
+    """When voltage sensors are compared, and which corrections are suggested."""
+    return Limits(**{key: entry.options[key] for key in LIMITS if key in entry.options})
+
+
 @callback
-def save_settings(hass: HomeAssistant, entry: ConfigEntry, changes: dict[str, int]) -> None:
+def save_settings(hass: HomeAssistant, entry: ConfigEntry, changes: dict[str, float]) -> None:
     """Stores only what is not the default, so that the rest follows it."""
-    usual = {CONF_STEPS_NEEDED: DEFAULT_STEPS_NEEDED, CONF_LEARNING_DAYS: DEFAULT_LEARNING_DAYS}
+    usual = {
+        CONF_STEPS_NEEDED: DEFAULT_STEPS_NEEDED,
+        CONF_LEARNING_DAYS: DEFAULT_LEARNING_DAYS,
+        **{key: getattr(Limits, key) for key in LIMITS},
+    }
     options = {
         key: value
         for key, value in {**entry.options, **changes}.items()

@@ -53,6 +53,7 @@ The **Configure** button of the integration opens one page with everything about
 - **The diagram,** to add, change, move and remove circuits. It is also below the options of either card when you edit it on a dashboard.
 - **Overview:** every item in words, with calculated Zs (L-E) and what does not usually go together.
 - **Resistance estimates:** what each one uses, or why there is none. **Start again** deletes the load steps of one estimate. **Load steps needed for a result** is normally 20. Choose fewer, down to 5, to see results sooner while trying it out. They are less reliable, and the card points that out. This is also where a [baseline](#baseline-and-change) is set.
+- **Voltage sensors:** how far each one is off against one you trust, and a button to [correct it](#correcting-voltage-sensors).
 - **Import** and **Export** the installation, or part of it, as text. An import shows what it changes before you save it. Exports say which version of the format they use, so that later versions can still read them: see [Format versions](schema.md#format-versions).
 
 The bottom of the page shows the versions of the card and the integration. They are installed together, so if they differ, it says whether to restart Home Assistant or to reset the cache on this device.
@@ -118,6 +119,27 @@ A baseline is the resistance that later results are compared with. It says what 
 - **It is not a safety device.** It cannot see a fault that develops within hours, a loose earth, or anything while no load switches. It misses small rises, and can take one to two weeks to notice a clear one.
 - **It cannot tell why** a resistance rose. Besides a connection that has changed, a warmer cable, another sensor or different loads can explain it.
 - **No message is sent.** For one, make an automation in Home Assistant that starts when **Resistance high** turns on. To hear of missing readings too, add a trigger for when it has been unknown for some days.
+
+### Correcting voltage sensors
+
+Voltage sensors rarely agree exactly, which the Voltage view shows as a drop or rise that is not there. While almost no current flows in a cable, its two ends have the same voltage, so what two sensors then differ by comes from the sensors.
+
+1. On the diagram, tick **I trust this voltage sensor** for one that is known to be right, for example because a competent person checked it with a calibrated tester. Nobody can tell from the readings alone which sensor is wrong.
+2. Wait for 24 idle periods over at least 3 days. Each is 5 minutes with at most 0.2 A in the cables between the two sensors, and at most one an hour counts. Every cable between them needs a power or current sensor of its own. **Voltage sensors** on the page shows how far it is, or what is missing.
+3. Choose **Set correction to …** if you agree. Nothing is corrected by itself. To change or remove a correction, use **Voltage correction** on the item's form.
+
+Switch off what you can meanwhile. A load that no meter shows causes a real drop, which would be taken for a sensor error and could hide a poor connection.
+
+| Setting | Normally | Range |
+| --- | --- | --- |
+| No load | 0.2 A | 0.05 to 2 A |
+| Idle periods needed | 24 | 5 to 100. They have to be spread over at least a day for every 8 |
+| Smallest correction | 0.3 V | 0.1 to 2 V. Smaller differences count as agreeing |
+| Largest correction | 5 V | 2 to 20 V. Nothing is suggested beyond this |
+
+These are choices made for this integration, not published limits. Corrections do not affect resistance estimates, their load steps or baselines.
+
+**Voltage noise** is shown with each resistance estimate after 50 measurements, which take two days or more. The "≥" results allow for it. Above 0.6 V they can still be too high or take many more load steps, and a sensor that reports more often or in finer steps would help.
 
 ### When load steps are lost
 

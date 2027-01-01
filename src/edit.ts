@@ -28,6 +28,24 @@ export interface KindInfo {
   fields: Record<string, string[]>;
 }
 
+/** A number that people can change on the page */
+export interface Setting {
+  value: number;
+  default: number;
+  limits: [number, number];
+}
+
+export type CalibrationSetting = "idle_amps" | "idle_periods" | "correction_min" | "correction_max";
+
+/** What was found about a voltage sensor */
+export interface VoltageResult {
+  item: string;
+  name: string;
+  text: string;
+  /** The whole correction to use, V. Only if it can be accepted. */
+  correction: number | null;
+}
+
 /** An installation as the integration sends it for editing */
 export interface Editable {
   entry: string;
@@ -36,8 +54,10 @@ export interface Editable {
   title: string;
   version: string;
   /** Load steps before a resistance is shown. Missing after an update, until Home Assistant restarts */
-  steps_needed?: { value: number; default: number; limits: [number, number] };
-  learning_days?: { value: number; default: number; limits: [number, number] };
+  steps_needed?: Setting;
+  learning_days?: Setting;
+  /** When voltage sensors are compared. Integrations before 0.0.5 do not. */
+  calibration?: Record<CalibrationSetting, Setting>;
   config: Omit<CardConfig, "type"> | null;
   kinds: Record<string, KindInfo>;
   items: EditItem[];
@@ -123,6 +143,8 @@ export interface Field {
   unit?: string;
   options?: Option[];
   help?: string;
+  /** Can be below zero */
+  signed?: boolean;
 }
 
 const same = (values: string[]): Option[] => values.map((value) => [value, value]);
@@ -180,6 +202,8 @@ export const FIELDS: Record<string, Record<string, Field>> = {
     current: { label: "Current", type: "entities", help: "Signed in the same way as power." },
     invert: { label: "Reverse the sign", type: "yes", help: "For a sensor with the opposite sign." },
     voltage: { label: "Voltage", type: "entities", help: "Measured at this item. On the grid, only needed for a sensor at the meter when the first item has a different one. A plug on a circuit is not suitable for the supply, because it adds that circuit's wiring. A meter at the breaker measures the board's voltage, not the circuit's." },
+    voltage_offset: { label: "Voltage correction", type: "number", signed: true, unit: "V", help: "Added to the reading wherever it is shown. Positive for a sensor that reads low. The page of the integration can suggest it. Resistance estimates do not use it." },
+    voltage_trusted: { label: "I trust this voltage sensor", type: "yes", help: "The others are compared with it. Tick this only for a sensor known to be right, for example after a competent person has checked it with a calibrated tester. Being at the consumer unit does not make it right." },
     grid_status: { label: "Grid connected", type: "entity", help: "On while the grid is connected." },
     update_interval: { label: "Slowest sensor", type: "number", unit: "s", help: "How long the slowest sensor used for the resistance estimate takes to show a change, including the voltage sensor of the board and any meter on the circuit. 30 seconds if left empty. Too short makes the resistance read low." },
     min_step: { label: "Smallest load change", type: "number", unit: "A", help: "Smaller changes are ignored by the resistance estimate. If empty, 4 A for the grid and 2 A for anything else." },

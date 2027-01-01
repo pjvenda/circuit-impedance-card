@@ -38,6 +38,45 @@ def circuit(seed=1, count=60, r=lambda t: CIRCUIT, offset=0.0, other=None, load=
     return estimator, feed(estimator, **signals)
 
 
+class Noise(unittest.TestCase):
+    """What the voltage sensors show while nothing changes."""
+
+    def quiet(self, noise=0.3, hours=60, load=lambda t: 1.0, **settings):
+        random = rng(4)
+        estimator = Estimator(Settings(guard=5, **settings), upstream=True)
+        for time in range(0, hours * 3600, 10):
+            supply = 240 + random.uniform(-0.5, 0.5)
+            estimator.add("current", time, load(time))
+            estimator.add("upstream", time, round(supply + random.gauss(0, noise), 1))
+            estimator.add("voltage", time, round(supply - 2 - CIRCUIT * load(time) + random.gauss(0, noise), 1))
+        return estimator
+
+    def test_measured_once_an_hour(self):
+        error, count = self.quiet().noise
+        self.assertGreaterEqual(count, 58)
+        self.assertLessEqual(count, 60)
+        # The median of 3 readings, before and after, from two sensors
+        self.assertAlmostEqual(error, 0.3 * 0.67 * 2, delta=0.08)
+        self.assertEqual(self.quiet(hours=40).noise[0], None)
+
+    def test_not_while_loads_switch(self):
+        self.assertEqual(self.quiet(hours=10, load=lambda t: 5.0 if t % 120 < 60 else 1.0).noise[1], 0)
+        self.assertEqual(self.quiet(hours=10, load=lambda t: 1 + t / 3600 * 15).noise[1], 0)
+
+    def test_it_is_stored_and_replaces_what_is_assumed(self):
+        noisy, calm = self.quiet(noise=0.5), self.quiet(noise=0.01)
+        again = Estimator(noisy.settings, upstream=True)
+        again.restore(json.loads(json.dumps(noisy.dump())))
+        self.assertEqual(again.noise, noisy.noise)
+        self.assertEqual(again._drop_error(), noisy.noise[0])
+        self.assertLess(calm.noise[0], 0.1)
+        self.assertGreater(calm._drop_error(), 0.2)  # Never less than is assumed
+        old = noisy.dump()
+        del old["noise"]  # As stored before 0.0.5
+        again.restore(old)
+        self.assertEqual(again.noise, (None, 0))
+
+
 class WholeCircuit(unittest.TestCase):
     """The circuit's meter shows that a load switched, but not where."""
 

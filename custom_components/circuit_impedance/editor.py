@@ -7,6 +7,7 @@ for import and export. The format is in docs/sensors.md.
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import asdict, replace
 from typing import Any
 
 import probatio
@@ -17,6 +18,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.loader import async_get_loaded_integration
 
 from . import editing
+from .calibration import LIMITS, OFFSET, Limits
 from .collector import (
     Collector,
     async_clear,
@@ -39,6 +41,7 @@ from .inference import infer
 from .installation import KINDS, Installation, InvalidInstallation, Item
 from .overview import calculated, explain, overview
 from .saving import (
+    calibration_limits,
     learning_days,
     refuse_shared_voltage,
     save,
@@ -47,6 +50,7 @@ from .saving import (
     stored,
     version_of,
 )
+from .voltages import comparison
 from .websocket import card_message, find_entry, follow
 
 
@@ -58,6 +62,8 @@ def async_register(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, restart)
     websocket_api.async_register_command(hass, baseline)
     websocket_api.async_register_command(hass, settings)
+    websocket_api.async_register_command(hass, voltages)
+    websocket_api.async_register_command(hass, correct)
 
 
 def _edit_message(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
@@ -79,6 +85,14 @@ def _edit_message(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:
             "value": learning_days(entry),
             "default": DEFAULT_LEARNING_DAYS,
             "limits": LEARNING_DAYS_LIMITS,
+        },
+        "calibration": {
+            key: {
+                "value": getattr(calibration_limits(entry), key),
+                "default": getattr(Limits, key),
+                "limits": limits,
+            }
+            for key, limits in LIMITS.items()
         },
         # What the form of a new item has. Its place decides nothing but the root's.
         "kinds": {
@@ -266,14 +280,23 @@ async def steps(
 
     Null is the supply.
     """
-    if (entry := find_entry(hass, connection, msg)) is not None:
+    if (entry := find_entry(hass, connection, msg)) is None:
+        return
+    async with entry.setup_lock:  # A change of the settings may still be reloading it
         found = await async_with_steps(hass, entry, stored(entry))
         baselines = [
             {"item": id, "change": each.change_percent, **each.drift}
             for id, each in _collectors(entry).items()
             if not is_at_least(each.source)
         ]
-        connection.send_result(msg["id"], {"items": list(found), "baselines": baselines})
+        noise = [
+            {"item": id, "text": text}
+            for id, each in _collectors(entry).items()
+            if (text := each.noise_text)
+        ]
+        connection.send_result(
+            msg["id"], {"items": list(found), "baselines": baselines, "noise": noise}
+        )
 
 
 @websocket_api.websocket_command(
@@ -343,6 +366,12 @@ async def baseline(
         probatio.Optional(CONF_LEARNING_DAYS): probatio.All(
             int, probatio.Range(*LEARNING_DAYS_LIMITS)
         ),
+        **{
+            probatio.Optional(key): probatio.All(
+                int if key == "idle_periods" else probatio.Any(int, float), probatio.Range(*limits)
+            )
+            for key, limits in LIMITS.items()
+        },
     }
 )
 @websocket_api.require_admin
@@ -352,6 +381,59 @@ def settings(
 ) -> None:
     """How the estimates work, apart from what describes the installation."""
     if (entry := find_entry(hass, connection, msg)) is not None:
-        keys = (CONF_STEPS_NEEDED, CONF_LEARNING_DAYS)
+        keys = (CONF_STEPS_NEEDED, CONF_LEARNING_DAYS, *LIMITS)
         save_settings(hass, entry, {key: msg[key] for key in keys if key in msg})
         connection.send_result(msg["id"], {"saved": True})
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required("type"): f"{DOMAIN}/voltages",
+        probatio.Optional("entry"): str,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def voltages(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """How each voltage sensor compares with the next one, and what would correct it."""
+    if (entry := find_entry(hass, connection, msg)) is None:
+        return
+    async with entry.setup_lock:  # A change of the settings may still be reloading it
+        found = comparison(hass, entry, stored(entry))
+        connection.send_result(msg["id"], {"items": [asdict(each) for each in found]})
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required("type"): f"{DOMAIN}/correct",
+        probatio.Optional("entry"): str,
+        probatio.Required("version"): str,
+        probatio.Required("item"): str,
+        # What was shown, so that nobody accepts something else
+        probatio.Required("correction"): probatio.Any(int, float),
+    }
+)
+@websocket_api.require_admin
+@callback
+def correct(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Accepts the correction suggested for one voltage sensor."""
+    if (entry := find_entry(hass, connection, msg)) is None:
+        return
+    if version_of(entry) != msg["version"]:
+        connection.send_result(msg["id"], {"stale": True})
+        return
+    home = stored(entry)
+    found = next((r for r in comparison(hass, entry, home) if r.item == msg["item"]), None)
+    if found is None or found.correction is None or found.correction != msg["correction"]:
+        connection.send_result(msg["id"], {"problems": ["The suggestion has changed meanwhile"]})
+        return
+    item = home.item(found.item)
+    sensors = {key: value for key, value in item.sensors.items() if key != OFFSET}
+    if found.correction:
+        sensors[OFFSET] = found.correction
+    save(hass, entry, editing.put(home, replace(item, sensors=sensors)))
+    connection.send_result(msg["id"], {"saved": True})

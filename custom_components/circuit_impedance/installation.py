@@ -21,9 +21,11 @@ from typing import Any
 
 # The version of the format, apart from that of the integration. When to raise it
 # is in docs/schema.md, under "Format versions".
-FORMAT = 1
+FORMAT = 2
 # From each older format to the next one. Each changes the data it is given
-UPGRADES: dict[int, Callable[[dict[str, Any]], None]] = {}
+UPGRADES: dict[int, Callable[[dict[str, Any]], None]] = {
+    1: lambda data: None,  # 2 only added voltage_trusted
+}
 MAX_DEPTH = 20
 MAX_ITEMS = 1000
 
@@ -262,7 +264,7 @@ _FIELDS = (
 _FLOWS = ("power", "current")
 _SENSOR_LISTS = (*_FLOWS, "voltage")
 _SENSOR_NUMBERS = ("voltage_offset", "update_interval", "min_step")
-_SENSORS = (*_SENSOR_LISTS, *_SENSOR_NUMBERS, "invert", "grid_status")
+_SENSORS = (*_SENSOR_LISTS, *_SENSOR_NUMBERS, "invert", "grid_status", "voltage_trusted")
 
 
 def load_yaml(text: str) -> Any:
@@ -647,8 +649,8 @@ class _Reader:
         parts = self._parts(value, label, _SENSORS)
         read: dict[str, Any] = {}
         for key, part in parts.items():
-            if key == "invert":
-                read[key] = self._flag(part, f"{label}.invert")
+            if key in ("invert", "voltage_trusted"):
+                read[key] = self._flag(part, f"{label}.{key}")
             elif key == "voltage_offset":
                 if isinstance(part, bool) or not isinstance(part, (int, float)) or not isfinite(part):
                     self.problems.append(f"{label}.voltage_offset must be a number of volts")
@@ -664,8 +666,9 @@ class _Reader:
                 if not entities or not all(isinstance(e, str) and _ENTITY.fullmatch(e) for e in entities):
                     self.problems.append(f"{label}.{key} must be an entity, such as sensor.kitchen_{key}")
                 read[key] = part
-        if "voltage_offset" in read and "voltage" not in read:
-            self.problems.append(f"{label}.voltage_offset needs a voltage sensor")
+        for key in ("voltage_offset", "voltage_trusted"):
+            if read.get(key) is not None and "voltage" not in read:
+                self.problems.append(f"{label}.{key} needs a voltage sensor")
         if "invert" in read and not any(key in read for key in _FLOWS):
             self.problems.append(f"{label}.invert needs a power or current sensor")
         return read

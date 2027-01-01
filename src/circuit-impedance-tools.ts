@@ -7,11 +7,14 @@ import {
   sensorsFor,
   tree,
   type Answer,
+  type CalibrationSetting,
   type Editable,
   type ImportAnswer,
   type Overview,
   type Reference,
   type Review,
+  type Setting,
+  type VoltageResult,
 } from "./edit";
 import { formStyles } from "./form-styles";
 import type { Hass } from "./installation";
@@ -33,6 +36,19 @@ interface Import {
   isSaved?: boolean;
 }
 
+const CALIBRATION: Record<CalibrationSetting, { label: string; help: string }> = {
+  idle_amps: {
+    label: "No load (A)",
+    help: "Sensors are compared while the cables between them carry no more than this. 0.2 A is about 46 W.",
+  },
+  idle_periods: {
+    label: "Idle periods needed",
+    help: "5 minutes each, and at most one an hour. They have to be spread over at least 1 day for every 8, so 24 need 3 days.",
+  },
+  correction_min: { label: "Smallest correction (V)", help: "Smaller differences count as agreeing." },
+  correction_max: { label: "Largest correction (V)", help: "Nothing is suggested beyond this." },
+};
+
 const NEW: Import = { text: "", to: "", uses: [] };
 
 /**
@@ -48,6 +64,8 @@ export class CircuitImpedanceTools extends LitElement {
     _export: { state: true },
     _steps: { state: true },
     _baselines: { state: true },
+    _noise: { state: true },
+    _voltages: { state: true },
     _restarting: { state: true },
     _isBusy: { state: true },
     _error: { state: true },
@@ -61,6 +79,9 @@ export class CircuitImpedanceTools extends LitElement {
   declare _steps: (string | null)[];
   /** Their baselines. Empty with an older integration. */
   declare _baselines: (Drift & { item: string | null; change: number | null })[];
+  /** How noisy the voltage sensors of each estimate are, in words */
+  declare _noise: { item: string | null; text: string }[];
+  declare _voltages: VoltageResult[];
   /** The estimate that is about to lose them */
   declare _restarting?: string | null;
   declare _isBusy: boolean;
@@ -73,6 +94,8 @@ export class CircuitImpedanceTools extends LitElement {
     this._export = { sensors: false };
     this._steps = [];
     this._baselines = [];
+    this._noise = [];
+    this._voltages = [];
     this._isBusy = false;
   }
 
@@ -84,6 +107,7 @@ export class CircuitImpedanceTools extends LitElement {
     this._export = { sensors: this._export.sensors, item: this._export.item };
     this._restarting = undefined;
     void this._loadSteps();
+    void this._loadVoltages();
   }
 
   private _call<T>(command: string, fields: Record<string, unknown> = {}): Promise<T> {
@@ -108,12 +132,14 @@ export class CircuitImpedanceTools extends LitElement {
 
   private async _loadSteps(): Promise<void> {
     try {
-      const { items, baselines = [] } = await this._call<{
+      const { items, baselines = [], noise = [] } = await this._call<{
         items: (string | null)[];
         baselines?: CircuitImpedanceTools["_baselines"];
+        noise?: CircuitImpedanceTools["_noise"];
       }>("steps");
       this._steps = items;
       this._baselines = baselines;
+      this._noise = noise;
     } catch {
       this._steps = [];
       this._baselines = [];
@@ -138,15 +164,40 @@ export class CircuitImpedanceTools extends LitElement {
     await this._loadSteps();
   }
 
-  private async _setNumber(name: "steps_needed" | "learning_days", event: Event): Promise<void> {
+  // Voltage sensors
+
+  private async _loadVoltages(): Promise<void> {
+    // An older integration does not compare them
+    if (!this.data?.calibration) return;
+    try {
+      this._voltages = (await this._call<{ items: VoltageResult[] }>("voltages")).items;
+    } catch {
+      this._voltages = [];
+    }
+  }
+
+  private async _correct({ item, correction }: VoltageResult): Promise<void> {
+    this._error = undefined;
+    const fail = (reason: string) => (this._error = reason);
+    const answer = await this._run<Answer>("correct", { version: this.data!.version, item, correction }, fail);
+    if (answer?.stale) fail("The installation was changed meanwhile, so nothing was corrected. Try again.");
+    if (answer?.problems) fail(answer.problems.join(". "));
+    await this._loadVoltages();
+  }
+
+  private _setting(name: "steps_needed" | "learning_days" | CalibrationSetting): Setting {
+    return name === "steps_needed" || name === "learning_days" ? this.data![name]! : this.data!.calibration![name];
+  }
+
+  private async _setNumber(name: "steps_needed" | "learning_days" | CalibrationSetting, event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
     this._error = undefined;
     if (input.reportValidity() && input.value) {
       await this._run<Answer>("settings", { [name]: input.valueAsNumber }, (reason) => (this._error = reason));
     }
     // What is saved, if this was not
-    input.value = String(this.data![name]!.value);
-    await this._loadSteps();
+    input.value = String(this._setting(name).value);
+    await Promise.all([this._loadSteps(), this._loadVoltages()]);
   }
 
   // Import
@@ -243,7 +294,7 @@ export class CircuitImpedanceTools extends LitElement {
         <summary>Overview</summary>
         ${this._renderOverview(overview)}
       </details>
-      ${this._renderEstimates(overview)} ${this._renderImport(false)} ${this._renderExport()}
+      ${this._renderEstimates(overview)} ${this._renderVoltages()} ${this._renderImport(false)} ${this._renderExport()}
     `;
   }
 
@@ -301,10 +352,64 @@ export class CircuitImpedanceTools extends LitElement {
                 <button type="button" @click=${() => (this._restarting = undefined)}>Keep them</button>
               </div>`
             : this._renderBaseline(id, name)}
+          ${this._noise.filter(({ item }) => item === id).map(({ text: noise }) => html`<div class="baseline">${noise}.</div>`)}
         </li>`)}
       </ul>
       <div class="fields">${this._renderStepsNeeded()} ${this._renderLearningDays()}</div>
       ${this._renderTrialNote()}
+      ${this._error ? html`<p class="ask problem" role="alert">${this._error}</p>` : nothing}
+    </details>`;
+  }
+
+  private _renderVoltages() {
+    const settings = this.data?.calibration;
+    if (!settings) return nothing;
+    const signed = (volts: number) => `${volts < 0 ? "−" : "+"}${Math.abs(volts).toFixed(1)} V`;
+    const field = (name: CalibrationSetting) => {
+      const { value, default: usual, limits } = settings[name];
+      return html`<label>${CALIBRATION[name].label}
+        <input type="number" required step=${name === "idle_periods" ? "1" : "any"} min=${limits[0]} max=${limits[1]}
+          .value=${String(value)} ?disabled=${this._isBusy} @change=${(e: Event) => this._setNumber(name, e)} />
+        <small>From ${limits[0]} to ${limits[1]}, normally ${usual}. ${CALIBRATION[name].help}</small>
+      </label>`;
+    };
+    const { idle_amps: amps, idle_periods: periods } = settings;
+    return html`<details @toggle=${(e: Event) => (e.target as HTMLDetailsElement).open && this._loadVoltages()}>
+      <summary>Voltage sensors</summary>
+      <p class="help">
+        Without current in a cable, its two ends have the same voltage, so any difference comes from the sensors. This
+        cannot tell which one is wrong: on the diagram, tick <b>I trust this voltage sensor</b> for one that is known to
+        be right. Nothing is corrected until you choose it. A load that no meter shows would be taken for a sensor error,
+        so switch off what you can while this is collected. Resistance estimates do not use corrections.
+      </p>
+      ${
+        this._voltages.length > 0
+          ? html`<ul class="tree">
+              ${this._voltages.map((found) => html`<li>
+                <b>${found.name}</b> · ${found.text}.
+                ${found.correction !== null
+                  ? html`<button type="button" ?disabled=${this._isBusy} @click=${() => this._correct(found)}
+                      aria-label="Set the correction of ${found.name} to ${signed(found.correction)}"
+                    >${found.correction === 0 ? "Remove the correction" : `Set correction to ${signed(found.correction)}`}</button>`
+                  : nothing}
+              </li>`)}
+            </ul>`
+          : html`<p>No item has a voltage sensor.</p>`
+      }
+      <div class="fields">${(Object.keys(CALIBRATION) as CalibrationSetting[]).map(field)}</div>
+      ${
+        amps.value > amps.default
+          ? html`<p class="ask">
+              More than ${amps.default} A causes a real voltage drop, which is then taken for a sensor error. A correction
+              could hide a poor connection.
+            </p>`
+          : nothing
+      }
+      ${
+        periods.value < periods.default
+          ? html`<p class="ask">Fewer than ${periods.default} idle periods is for trying it out. A correction can then rest on one unusual day.</p>`
+          : nothing
+      }
       ${this._error ? html`<p class="ask problem" role="alert">${this._error}</p>` : nothing}
     </details>`;
   }

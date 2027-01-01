@@ -64,7 +64,9 @@ def match(
                 else:
                     sensors[field] = here
             if _entities(sensors.get("voltage")) != _entities(item.sensors.get("voltage")):
-                sensors.pop("voltage_offset", None)  # It corrects one particular sensor
+                # They belong to one particular sensor
+                sensors.pop("voltage_offset", None)
+                sensors.pop("voltage_trusted", None)
             flows = [_entities(sensors.get(field)) for field in ("power", "current")]
             if not any(flows):
                 sensors.pop("invert", None)

@@ -43,6 +43,7 @@ class House:
     def __init__(self, hass, freezer):
         self.hass, self.freezer = hass, freezer
         self.sent = 0
+        self.off = {}  # How far each voltage sensor is off
         self.amps = {"heater": 0.0, "kettle": 0.0, "garage": 0.0, "oven": 0.0}
         self.send()
 
@@ -54,6 +55,7 @@ class House:
         volts = {name: main - ohms * amps[name] for name, ohms in OHMS.items()}
         volts["kettle"] -= OHMS["kettle"] / 2 * amps["oven"]  # Half way along
         for name, value in {"main": main, **volts}.items():
+            value += self.off.get(name, 0)
             self.hass.states.async_set(f"sensor.{name}_volts", f"{value:.1f}", {"unit_of_measurement": "V"})
         for name, value in {
             "water": volts["heater"] * amps["heater"],

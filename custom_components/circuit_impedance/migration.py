@@ -82,7 +82,8 @@ def move_sensors(
     own = sensors.get(CONF_VOLTAGE)
     if single(own or root.sensors[CONF_VOLTAGE]) != voltage:
         differs(CONF_VOLTAGE, voltage)
-        sensors.pop("voltage_offset", None)  # It belongs to the other sensor
+        sensors.pop("voltage_offset", None)  # They belong to the other sensor
+        sensors.pop("voltage_trusted", None)
         sensors[CONF_VOLTAGE] = voltage
     home = put(home, replace(grid, sensors=sensors))
     return write(home, sensors=True), replaced
