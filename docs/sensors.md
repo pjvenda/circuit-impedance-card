@@ -970,7 +970,7 @@ Noise, measured from 100 moments without a load change in 40 runs, with readings
 
 ## Specification: loss of power and unusual voltage
 
-Status: **requested by the owner, 2027-01-01, for 0.0.6. Proposed here, not built.** To be confirmed by the owner, with the [open points](#to-be-confirmed-by-the-owner) below.
+Status: **confirmed by the owner, 2027-01-01, for 0.0.6. Not built.**
 
 **Goal:** two kinds of on/off entity, kept up to date by the integration, that later warnings can use:
 
@@ -1034,11 +1034,11 @@ One for each item with a voltage sensor, including the grid and the consumer uni
 3. In the simulator, switching off a circuit turns on only that circuit's entity.
 4. On the owner's system, switching off one breaker does the same, and a week of normal use turns on neither kind.
 
-### To be confirmed by the owner
+### Decided by the owner, 2027-01-01
 
-1. **Two devices are needed** if they only become unavailable. With one plug on a circuit, a trip cannot be told from an unplugged plug, so the state is unknown. The alternative is to turn on anyway, with false alarms whenever that plug is unplugged or offline.
-2. **The name "No power"** instead of "Breaker tripped", because the readings cannot show which it was.
-3. **The times:** 1 minute and 10 seconds. These are our own choices.
+1. **Two devices are needed** if they only become unavailable. With a single one the state is unknown, because a trip cannot be told from no information. A circuit without any sensor beyond its breaker has no such entity, for the same reason.
+2. **The name is "No power",** not "Breaker tripped", because the readings cannot show which it was.
+3. **The times are accepted:** 1 minute and 10 seconds. They are our own choices.
 
 ## What the integration changes
 
