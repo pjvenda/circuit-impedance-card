@@ -154,7 +154,7 @@ async def test_status_of_the_check_meter(hass, house, entry):
 async def test_entities_and_devices(hass, entry):
     found = {e.unique_id.removeprefix(entry.entry_id + "_"): e for e in er.async_get(hass).entities.values()
              if e.platform == DOMAIN}
-    assert len(found) == 15  # None for the supply, which has no sensors
+    assert len(found) == 18  # None for the supply, which has no sensors
     assert found["kettle_accepted_steps"].disabled_by and found["kettle_last_accepted_step"].disabled_by
     assert not found["kettle_loop_resistance"].disabled_by
     devices = dr.async_get(hass)

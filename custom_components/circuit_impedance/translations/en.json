@@ -15,6 +15,15 @@
     }
   },
   "entity": {
+    "binary_sensor": {
+      "resistance_high": {
+        "name": "Resistance high",
+        "state": {
+          "off": "No lasting rise",
+          "on": "Higher than the baseline"
+        }
+      }
+    },
     "sensor": {
       "loop_resistance": {
         "name": "Line-neutral resistance"

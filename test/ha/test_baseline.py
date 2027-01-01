@@ -7,6 +7,7 @@ from test_wiring import HOME, House, with_ids
 
 from custom_components.circuit_impedance.const import DOMAIN
 from custom_components.circuit_impedance.estimates import running
+from custom_components.circuit_impedance.estimator import Step
 from custom_components.circuit_impedance.installation import load_yaml, read
 from custom_components.circuit_impedance.saving import version_of
 
@@ -100,3 +101,51 @@ async def test_is_cleared_with_the_steps(hass, entry, page):
     await hass.config_entries.async_reload(entry.entry_id)
     assert entry.runtime_data["kettle"].baseline is None
     assert hass.states.get(CHANGE).state == "unknown"
+
+
+HIGH = "binary_sensor.home_kettle_resistance_high"
+
+
+async def later(house, collector, hours, ohms):
+    """More load steps, as if they had just been measured."""
+    for _ in range(hours * 6):
+        house.freezer.tick(600)
+        now = dt_util.utcnow().timestamp()
+        collector.estimator._keep(Step(now, 0.0, 10.0, 10.0 * ohms))
+        collector.estimator._accepted += 1
+        house.send()
+        collector._read_all()
+        collector._update()
+    await house.hass.async_block_till_done()
+
+
+async def test_warns_of_a_lasting_rise(hass, freezer, entry, page):
+    house = House(hass, freezer)
+    assert hass.states.get(HIGH).state == "unknown"  # Not off, which would mean that it was checked
+    await page.call("baseline", item="kettle", action="confirm")
+    assert hass.states.get(HIGH).state == "off"
+    # A tenth of 2 days is 4.8 hours, after the median has moved
+    await later(house, entry.runtime_data["kettle"], 6, 0.40)
+    assert hass.states.get(HIGH).state == "off"
+    assert entry.runtime_data["kettle"].watch.above is not None
+    await hass.config_entries.async_reload(entry.entry_id)  # Goes on counting
+    await later(house, entry.runtime_data["kettle"], 5, 0.40)
+    state = hass.states.get(HIGH)
+    assert state.state == "on" and state.attributes["device_class"] == "problem"
+    found = hass.states.get(CHANGE).attributes
+    assert found["high"] is True and found["high_since"] == state.attributes["since"]
+    await hass.config_entries.async_reload(entry.entry_id)
+    await later(house, entry.runtime_data["kettle"], 1, 0.40)
+    assert hass.states.get(HIGH).state == "on"
+
+    await later(house, entry.runtime_data["kettle"], 12, 0.30)
+    assert hass.states.get(HIGH).state == "off"
+
+
+async def test_warning_is_unknown_without_a_result(hass, entry, page):
+    await page.call("baseline", item="kettle", action="confirm")
+    hass.states.async_set("sensor.kettle_volts", "unavailable")
+    await hass.async_block_till_done()
+    entry.runtime_data["kettle"].tick(dt_util.utcnow())
+    await hass.async_block_till_done()
+    assert hass.states.get(HIGH).state == "unknown"

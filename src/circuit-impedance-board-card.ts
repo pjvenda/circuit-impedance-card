@@ -336,7 +336,8 @@ export class CircuitImpedanceBoardCard extends InstallationCard {
         const to = via ? x - SWITCH : x;
         const text = this._supplyText(node);
         const breaker = this._breakerOf(link);
-        const label = [node.name, breaker, text].filter(Boolean).join(", ");
+        const rise = this._riseOf(node);
+        const label = [node.name, breaker, text, rise].filter(Boolean).join(", ");
         return svg`
           ${wire(link, left + 8, to, y(at), node.config ? -1 : 1)}
           <g
@@ -347,7 +348,7 @@ export class CircuitImpedanceBoardCard extends InstallationCard {
           >
             <title>${label}</title>
             <rect class="area" x=${left} y=${y(at) - 26} width=${to - left - 10} height="52"></rect>
-            <text class="title start" x=${left + 8} y=${y(at) - 12}>${truncate(node.name, 17)}</text>
+            <text class="title start" x=${left + 8} y=${y(at) - 12}>${rise ? "! " : ""}${truncate(node.name, 17)}</text>
             <text class="start" x=${left + 8} y=${y(at) + 20}>${text}</text>
             ${this._renderBreaker(breaker, to - BREAKER.start - BREAKER.width, y(at))}
           </g>`;
@@ -362,7 +363,7 @@ export class CircuitImpedanceBoardCard extends InstallationCard {
         const breaker = this._breakerOf(this._linkOf(node, bar));
         const place = via ? `through ${via.name}` : bar.column > 0 ? `at ${bar.node.name}` : "";
         return html`<button type="button" @click=${() => this._choose(node.id)}>
-          ${node.name}${breaker ? html` <b class="tag">${breaker}</b>` : nothing}
+          ${this._riseOf(node) ? "! " : ""}${node.name}${breaker ? html` <b class="tag">${breaker}</b>` : nothing}
           <small>${[this._supplyText(node), place].filter(Boolean).join(" ")}</small>
         </button>`;
       }),
@@ -380,6 +381,7 @@ export class CircuitImpedanceBoardCard extends InstallationCard {
       worst === "warn" || worst === "over"
         ? beyond.find((item) => this._statusOf(item) === worst)
         : undefined;
+    const rising = [node, ...beyond].find((item) => this._riseOf(item));
     const breaker = isNarrow ? this._breakerOf(node) : undefined;
     const isFaded = this._cells!.load.get(node.id)?.faded;
     return html`<div
@@ -394,6 +396,10 @@ export class CircuitImpedanceBoardCard extends InstallationCard {
         ${alert
           ? html`<button type="button" class="alert ${worst}" title=${`Further along: ${alert.name}`}
               @click=${() => this._choose(alert.id)}>${STATUS_MARK[worst]} ${alert.name}</button>`
+          : nothing}
+        ${rising
+          ? html`<button type="button" class="alert warn" title=${this._riseOf(rising)!}
+              @click=${() => this._choose(rising.id)}>! ${rising === node ? "" : `${rising.name}: `}resistance higher</button>`
           : nothing}
       </div>
       <div class="cells">${this._cellsOf(node).map((cell) => this._renderCell(node, cell, isNarrow))}</div>

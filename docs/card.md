@@ -61,6 +61,7 @@ With the [integration](integration.md), select the grid, an appliance, a smart p
 - It names both ends of the wiring measured, and shows the status, the load steps used and when the last one was. Select the value for its history.
 - **±** covers scatter only, not the accuracy of the sensors or temperature.
 - **Baseline** and **Change** compare it with an earlier result, once you [set a baseline](integration.md#baseline-and-change). "No clear change" means that the difference is no more than scatter.
+- An amber **!** at the lower left of a circle, in every view, means that the resistance [stays higher](integration.md#warning-of-a-lasting-rise) than its baseline. The Board card says "resistance higher" beside the circuit's name.
 - There is no value until there are 20 load steps, unless you [chose fewer](integration.md#your-installation) for a trial, or while the status says it cannot be relied on. If an appliance or board has no estimate, the reason is shown.
 
 ### Load view

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { configuredEntities, type States } from "../src/live";
-import { baselineText, changeText, learningText, resistanceEntities, resistanceText, type Drift } from "../src/resistance";
+import { baselineText, changeText, learningText, resistanceEntities, resistanceText, riseText, type Drift } from "../src/resistance";
 import type { CardConfig } from "../src/types";
 
 const NOW = Date.parse("2026-05-10T12:00:00Z");
@@ -119,5 +119,31 @@ describe("baseline", () => {
   it("does without it while an older integration runs", () => {
     expect(rows({} as Drift)).toEqual([]);
     expect(show("ok").rows).toHaveLength(3);
+  });
+});
+
+describe("warning", () => {
+  const info = { ...INFO, change: "sensor.c" };
+  const drift = (more = {}) => ({
+    baseline: 0.27, baseline_days: 28, margin: 3, learning: null, high: true, high_since: "2026-05-07T12:00:00Z", ...more,
+  });
+  const with_ = (attributes: object, change = "24") => ({ ...states("ok"), "sensor.c": { state: change, attributes: { ...attributes } } });
+
+  it("says what rose, for how long, and what could explain it", () => {
+    const text = riseText(info, with_(drift()), NOW)!;
+    expect(text).toContain(
+      "The line-neutral resistance from Consumer unit to Garage has been higher than its baseline for 3 days: 0.334 Ω, 24% above 0.270 Ω.",
+    );
+    expect(text).toContain("Possible reasons include");
+    expect(text).toContain("says nothing about the earth");
+    expect(riseText({ ...info, from: undefined, to: undefined }, with_(drift()), NOW)).toContain("of the supply, up to the voltage sensor,");
+    expect(changeText(drift() as unknown as Drift, 24, NOW)).toBe("+24.0%, higher for 3 days");
+  });
+
+  it("is silent when there is none, or it is not known", () => {
+    for (const high of [false, null, undefined]) expect(riseText(info, with_(drift({ high })), NOW)).toBeUndefined();
+    expect(riseText(info, { ...with_(drift()), "sensor.r": { state: "unknown", attributes: {} } }, NOW)).toBeUndefined();
+    expect(riseText(INFO, with_(drift()), NOW)).toBeUndefined();
+    expect(riseText(undefined, {}, NOW)).toBeUndefined();
   });
 });

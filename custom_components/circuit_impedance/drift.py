@@ -30,6 +30,14 @@ MARGIN = 3
 RECENT_STEPS = 20
 RECENT_DAYS = 28
 
+# A rise beyond this share, plus the margin, is more than temperature explains.
+# 0.4% per °C, the IET's figure for copper, and a cable 30 °C warmer than while
+# learning. The 30 °C is a choice of ours, not a published limit
+ALLOWANCE = 0.12
+# A rise must last this share of the learning period, and for this many steps
+SUSTAINED = 0.1
+SUSTAINED_STEPS = 20
+
 
 class LearningState(StrEnum):
     LEARNING = "learning"
@@ -118,3 +126,36 @@ def change(
         (estimate.resistance - baseline.resistance) / baseline.resistance,
         MARGIN * sqrt(estimate.error**2 + baseline.error**2) / baseline.resistance,
     )
+
+
+@dataclass(frozen=True)
+class Watch:
+    """Whether a resistance has risen and stayed higher. Kept over restarts."""
+
+    is_high: bool = False
+    above: float | None = None
+    """When it was first above the limit, without falling below it since."""
+    below: float | None = None
+    """When it came back below the allowance, while it still counts as high."""
+
+
+def watch(
+    before: Watch, found: Change | None, latest: Sequence[Step], now: float, days: int
+) -> Watch:
+    """Follows the change. `days` is the learning period of the baseline.
+
+    While the change is not known, nothing is decided, and the time goes on.
+    """
+    if found is None:
+        return before
+    lasting = SUSTAINED * days * DAY
+    if before.is_high:
+        if found.share >= ALLOWANCE:
+            return Watch(True, before.above)
+        below = now if before.below is None else before.below
+        return Watch() if now - below >= lasting else Watch(True, before.above, below)
+    if found.share <= ALLOWANCE + found.margin:
+        return Watch()
+    above = now if before.above is None else before.above
+    newer = sum(step.time > above for step in latest)
+    return Watch(now - above >= lasting and newer >= SUSTAINED_STEPS, above)

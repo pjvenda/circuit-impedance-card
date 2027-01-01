@@ -1,6 +1,6 @@
 # The integration
 
-The integration lets you describe your installation on a page of its own, for the card to show. It also estimates the line-neutral resistance of your supply, and of the wiring to appliances and boards that have their own sensors, from how far the voltage moves when loads switch. A rising value over time can mean a deteriorating connection. You can set a baseline to compare later results with. It has no alerts yet. Select an item on the card to see its estimate: see [Resistance on the card](card.md#resistance-on-the-card).
+The integration lets you describe your installation on a page of its own, for the card to show. It also estimates the line-neutral resistance of your supply, and of the wiring to appliances and boards that have their own sensors, from how far the voltage moves when loads switch. A rising value over time can mean a deteriorating connection. You can set a baseline to compare later results with, and be warned when a result stays higher. Select an item on the card to see its estimate: see [Resistance on the card](card.md#resistance-on-the-card).
 
 > The resistance is an estimate. It is not Zs or Ze, says nothing about the earth path, and does not replace inspection and testing.
 
@@ -17,6 +17,7 @@ The resistance entities of the supply appear once these sensors are set. Until t
 | Line-neutral resistance | The estimate in Ω, from the latest 50 load steps. Unknown until there are 20, which can take several days |
 | Resistance status | Whether to trust it. Attributes give the standard error, and how many load changes were rejected and why |
 | Resistance change | How far the resistance is from its [baseline](#baseline-and-change), in %. Unknown without a baseline, a result or enough recent load steps |
+| Resistance high | On while the resistance [stays higher](#warning-of-a-lasting-rise) than its baseline. Unknown, not off, without a baseline, a result or enough recent load steps |
 | Accepted steps | Load steps used since the start |
 | Last accepted step | When the latest one happened |
 
@@ -90,6 +91,15 @@ A baseline is the resistance that later results are compared with. It says what 
 "No clear change" means that the difference is no more than the scatter of the load steps. A clear change can have several causes: a connection that has changed, a warmer or colder cable, or a change in the sensors or in how loads are used. Copper gains about 0.4% per °C ([source](reference.md)), so seasons alone can show as several percent.
 
 **Learning period for a baseline** can be 1 to 90 days. A short one is for testing, and is pointed out wherever the baseline is shown.
+
+### Warning of a lasting rise
+
+**Resistance high** turns on when the resistance is more than 12% above its baseline, beyond the scatter, and stays there for a tenth of the learning period (about 3 days for 28) with at least 20 new load steps. It turns off after it has been back below 12% for as long. The cards mark the item with an amber **!**, and its details say what rose and what could explain it.
+
+- **The 12%** allows for a cable 30 °C warmer than while learning, at 0.4% per °C ([source](reference.md)). It is a choice made for this integration, not a published limit.
+- **It is not a safety device.** It cannot see a fault that develops within hours, a loose earth, or anything while no load switches. It misses small rises, and can take one to two weeks to notice a clear one.
+- **It cannot tell why** a resistance rose. Besides a connection that has changed, a warmer cable, another sensor or different loads can explain it.
+- **No message is sent.** For one, make an automation in Home Assistant that starts when **Resistance high** turns on. To hear of missing readings too, add a trigger for when it has been unknown for some days.
 
 ### When load steps are lost
 

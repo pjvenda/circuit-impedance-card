@@ -277,7 +277,10 @@ export class CircuitImpedanceTools extends LitElement {
         this._baselines.length > 0
           ? html`<p class="help">
               A baseline is what later results are compared with. It says what was normal when it was set, not that the
-              wiring was sound. It never changes by itself.
+              wiring was sound. It never changes by itself. A warning starts when the resistance stays more than 12% above
+              it, beyond the scatter, for a tenth of the learning period. The 12% allows for a cable 30 °C warmer and is a
+              choice made here, not a published limit. It is not a safety device: it cannot see a fault that develops
+              within hours, a loose earth, or anything while no load switches.
             </p>`
           : nothing
       }

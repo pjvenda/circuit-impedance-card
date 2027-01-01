@@ -678,7 +678,7 @@ Owner, 2026-12-28:
 
 ## Specification: baseline and drift
 
-Status: **confirmed by the owner, 2027-01-01. Part A is built, part B is not.** Part A has been checked in tests and on a simulator with made-up load steps, not yet on real meters. It comes before general circuits (owner, 2026-12-31). Last part of step 6 in the [strategy](strategy.md#order-of-work).
+Status: **confirmed by the owner and built, 2027-01-01.** Checked in tests and in a separate Home Assistant with made-up load steps, not yet on real meters. Item 7 under [Done when](#done-when) is still open. It comes before general circuits (owner, 2026-12-31). Last part of step 6 in the [strategy](strategy.md#order-of-work).
 
 **Goal:** notice when the line-neutral resistance of a stretch of wiring rises and stays higher, because that can mean a deteriorating connection. It works for every estimate there is: the supply, boards, appliances and chosen plugs.
 
@@ -724,21 +724,21 @@ What is stored: the median and standard error of the steps in the period, the nu
 
 ### Warning
 
-It turns on when the recent result is higher than the baseline by **more than 12% plus the margin,** and stays so for a tenth of the learning period (just under 3 days for 28, about 5 hours for 2), with at least 20 new steps in that time. It turns off after the result has been back below 12% for as long.
+It turns on when the recent result is higher than the baseline by **more than 12% plus the margin,** and stays so for a tenth of the learning period (just under 3 days for 28, about 5 hours for 2), with at least 20 new steps in that time. It turns off after the result has been back below 12% for as long. The learning period is the one the baseline was set with. Both times continue over a restart, and while the change is not known.
 
 **Why 12%:** copper gains 0.4% per °C, the [figure the IET gives](reference.md) for BS 7671, so 12% is a cable 30 °C warmer than during the learning period. The cable's temperature is not known. The allowance is a choice of ours, not a published limit, and the page and docs say so.
 
-**What a simulation gave.** 80 runs per case, 8 steps a day, a 28-day learning period. The cable varies by ±10 °C over the year, with 3 °C of daily scatter and up to 10 °C of its own warming. Voltage noise is 0.5 V at the supply and 0.2 V on a circuit, with readings perfectly paired. Rises start on day 60.
+**What a simulation gave,** with the code as built, checked after every step (2027-01-01). 80 runs per case, 8 steps a day, a 28-day learning period. The cable varies by ±10 °C over the year, with 3 °C of daily scatter and up to 10 °C of its own warming. Voltage noise is 0.5 V at the supply and 0.2 V on a circuit, with readings perfectly paired. Rises start on day 60.
 
 | Case | Voltage resolution | False warnings in a year: no allowance | 6% | 12% | Rise found within 30 days, at 12% |
 | --- | --- | --- | --- | --- | --- |
-| Supply 0.10 Ω, 10–40 A steps | 0.1 V | 25% | 1% | 0% | 0.02 Ω: 50%. 0.05 Ω: 100%, after about 5 days |
-| Supply 0.10 Ω, 4–15 A steps | 1 V | 20% | 2% | 0% | 0.02 Ω: 5%. 0.05 Ω: 84%, after about 8 days |
-| Circuit 0.37 Ω, 2–13 A steps | 0.1 V | 64% | 4% | 0% | 0.05 Ω: 35%. 0.10 Ω: 100%, after about 6 days |
-| Circuit 0.37 Ω, 2–13 A steps | 1 V | 34% | 0% | 0% | 0.05 Ω: 11%. 0.10 Ω: 95%, after about 7 days |
+| Supply 0.10 Ω, 10–40 A steps | 0.1 V | 18% | 0% | 0% | 0.02 Ω: 41%. 0.05 Ω: 100%, after about 7 days |
+| Supply 0.10 Ω, 4–15 A steps | 1 V | 10% | 1% | 0% | 0.02 Ω: 1%. 0.05 Ω: 80%, after about 12 days |
+| Circuit 0.37 Ω, 2–13 A steps | 0.1 V | 60% | 4% | 0% | 0.05 Ω: 32%. 0.10 Ω: 100%, after about 7 days |
+| Circuit 0.37 Ω, 2–13 A steps | 1 V | 28% | 0% | 0% | 0.05 Ω: 5%. 0.10 Ω: 85%, after about 8 days |
 
 - "0%" means none in 80 runs, not that it cannot happen. Real meters will do worse, mainly because readings are not perfectly paired.
-- It finds clear rises within about a week. **It misses small ones,** such as 0.05 Ω on a 0.37 Ω circuit, which is about 14%.
+- It finds most clear rises within one to two weeks. **It misses small ones,** such as 0.05 Ω on a 0.37 Ω circuit, which is about 14%.
 - It is **not a safety device.** It cannot see a fault that develops within hours, a loose earth, or anything while no load switches. Say so wherever the warning is described.
 
 **Wording.** The software cannot tell why a resistance rose, so it lists what could explain it and recommends nothing:
@@ -756,7 +756,7 @@ Each estimate gets two more, on the same device:
 | Entity | Shows |
 | --- | --- |
 | `sensor.<name>_resistance_change` | Change from the baseline in %, with 1 decimal. Unknown without one. Attributes: baseline, margin, and when it was set |
-| `binary_sensor.<name>_resistance_high` | Device class `problem`. **Unknown,** not off, when there is no baseline or no recent result, so that "off" always means it was checked |
+| `binary_sensor.<name>_resistance_high` | Device class `problem`. **Unknown,** not off, when there is no baseline or no recent result, so that "off" always means it was checked. Attribute: since when |
 
 - The integration sends no notifications. Automations use the binary sensor (as planned in the [strategy](strategy.md#resistance-monitoring-and-alerts)).
 - The trend is the history of the resistance sensor, which already has long-term statistics.
@@ -764,13 +764,13 @@ Each estimate gets two more, on the same device:
 ### On the page and the cards
 
 - **Page, under Resistance estimates:** each estimate shows "Learning: day 5 of 28, 34 of 50 steps", "Ready to set" with a button, or its baseline and change with **Set a new baseline**. The learning period is set beside **Load steps needed for a result**.
-- **Cards:** the details panel adds the baseline and the change, such as "+4.0%, no clear change" or "+24.0%, higher than the baseline". With part B, an estimate with a warning is marked in the views as well as in its details, using **!** and the amber already used for "close to the limit", with its own text. Red stays for a limit that is exceeded, and this is not one.
+- **Cards:** the details panel adds the baseline and the change, such as "+4.0%, no clear change" or "+24.0%, higher than the baseline", or "+24.0%, higher for 3 days" with a warning. An estimate with a warning is marked in the views as well as in its details, using **!** and the amber already used for "close to the limit", with its own text. Red stays for a limit that is exceeded, and this is not one.
 - **A short learning period is pointed out** in both places: "From 2 days, for testing. 28 are normal." The setting stays after an update.
 - As elsewhere, everything is labelled line-neutral (L-N) and an estimate.
 
 ### Code
 
-- `drift.py`: the baseline, change and warning. No Home Assistant imports, so it can be tested alone. With part B, `dev/trial.py` should run it on exported history.
+- `drift.py`: the baseline, change and warning. No Home Assistant imports, so it can be tested alone. Running it on exported history with `dev/trial.py` is not built.
 - `collector.py` keeps the baseline with the steps and calls it. Files from 0.0.1 are read without converting them, and keep the same version, so that going back to 0.0.1 only loses the baseline.
 - 1000 steps are kept for each estimate. At more than about 35 a day, the first ones would be gone before 28 days have passed. While a baseline is being learned, steps are then dropped from the day that has the most, so that every day stays represented. The 50 behind the estimate are never dropped.
 - Commands: `circuit_impedance/baseline` with `confirm` or `renew` for one item, and `learning_days` in `circuit_impedance/settings`. For administrators only.

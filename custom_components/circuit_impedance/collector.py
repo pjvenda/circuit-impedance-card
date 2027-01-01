@@ -44,8 +44,10 @@ from .drift import (
     Change,
     Learning,
     LearningState,
+    Watch,
     change,
     learn,
+    watch,
 )
 from .estimates import TURNED_OFF, Source, Wiring, estimates, grid_connected
 from .estimator import (
@@ -221,6 +223,7 @@ class Collector:
         self._inputs = _inputs(source)
         self._learning_days = learning_days
         self.baseline: Baseline | None = None
+        self.watch = Watch()
         # When learning started again. Otherwise it starts at the first step
         self._learning_since: float | None = None
         self.estimator = self._new_estimator()
@@ -280,7 +283,13 @@ class Collector:
     @property
     def drift(self) -> dict[str, Any]:
         """The baseline and what is being learned, for the card and the page."""
-        found: dict[str, Any] = {"baseline": None, "margin": None, "learning": None}
+        found: dict[str, Any] = {
+            "baseline": None,
+            "margin": None,
+            "high": self.is_high,
+            "high_since": _iso(self.watch.above) if self.is_high else None,
+            "learning": None,
+        }
         if (base := self.baseline) is not None:
             found |= {
                 "baseline": round(base.resistance, 4),
@@ -314,6 +323,11 @@ class Collector:
     def change_percent(self) -> float | None:
         return round(100 * self.change.share, 1) if self.change else None
 
+    @property
+    def is_high(self) -> bool | None:
+        """Whether the resistance stays higher than the baseline. None if that is not known."""
+        return self.watch.is_high if self.change else None
+
     async def async_confirm_baseline(self) -> bool:
         """Sets what was learned as the baseline. False if it is not ready."""
         self._update()
@@ -330,6 +344,7 @@ class Collector:
             update_interval=self.source.update_interval,
             min_step=self.source.min_step,
         )
+        self.watch = Watch()
         await self._async_learn(None)
         return True
 
@@ -350,6 +365,8 @@ class Collector:
             # Files from 0.0.1 have no baseline
             if baseline := stored.get("baseline"):
                 self.baseline = Baseline(**baseline)
+            if watched := stored.get("watch"):
+                self.watch = Watch(**watched)
             self._learning_since = stored.get("learning_since")
             self.estimator = self._new_estimator()
             self.estimator.restore(stored["estimator"])
@@ -361,6 +378,7 @@ class Collector:
     async def async_clear(self) -> None:
         """Forgets the steps and baseline, and starts again."""
         self.baseline = self._learning_since = None
+        self.watch = Watch()
         self.estimator = self._new_estimator()
         self._read_all()
         self._update()
@@ -372,6 +390,7 @@ class Collector:
             "estimator": self.estimator.dump(),
             "baseline": asdict(self.baseline) if self.baseline else None,
             "learning_since": self._learning_since,
+            "watch": asdict(self.watch),
         }
 
     @callback
@@ -447,6 +466,11 @@ class Collector:
         self.estimate = self.estimator.estimate()
         now = dt_util.utcnow().timestamp()
         self.change = change(self.baseline, self.estimate, self.estimator.latest, now)
+        watched = self.watch
+        if self.baseline:
+            self.watch = watch(
+                watched, self.change, self.estimator.latest, now, self.baseline.days
+            )
         self.learning = (
             learn(
                 self.estimator.steps,
@@ -458,7 +482,7 @@ class Collector:
             if self._is_learning
             else None
         )
-        if self.estimate.steps != self._saved:
+        if self.estimate.steps != self._saved or self.watch != watched:
             self._saved = self.estimate.steps
             self._store.async_delay_save(self._to_store, SAVE_DELAY)
         for listener in self._listeners:

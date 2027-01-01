@@ -98,7 +98,7 @@ class EstimateSensor(SensorEntity):
     _attr_should_poll = False
     _unrecorded_attributes = frozenset({
         "rejected_steps", "standard_error", "collected_steps", "used_steps", "steps_needed", "last_step",
-        "margin", "learning", "baseline_error", "baseline_set", "baseline_steps", "baseline_days",
+        "margin", "learning", "high", "high_since", "baseline_error", "baseline_set", "baseline_steps", "baseline_days",
         "baseline_other_settings",
     })
     entity_description: Description

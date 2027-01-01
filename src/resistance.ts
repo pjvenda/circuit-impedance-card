@@ -34,12 +34,13 @@ const STATUS_TEXT: Record<string, string> = {
 const USUAL_STEPS = 20;
 const HAS_VALUE = ["ok", "inconsistent", "grid_disconnected"];
 
-function ago(milliseconds: number): string {
+function duration(milliseconds: number): string {
   const minutes = Math.max(0, Math.round(milliseconds / 60_000));
-  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 60) return `${minutes} min`;
   const hours = Math.round(minutes / 60);
-  return hours < 48 ? `${hours} h ago` : `${Math.round(hours / 24)} days ago`;
+  return hours < 48 ? `${hours} h` : `${Math.round(hours / 24)} days`;
 }
+const ago = (milliseconds: number) => `${duration(milliseconds)} ago`;
 
 /** The integration's default. Its users can choose fewer while testing. */
 const USUAL_DAYS = 28;
@@ -56,6 +57,9 @@ export interface Drift {
   baseline_other_settings?: boolean;
   /** Changes up to this are no more than noise, % */
   margin: number | null;
+  /** It has risen and stays higher. Null if that is not known, and left out by 0.0.2. */
+  high?: boolean | null;
+  high_since?: string | null;
   learning: {
     state: string;
     day: number;
@@ -101,24 +105,25 @@ export function baselineText(drift: Drift): string | undefined {
 }
 
 /** How far the resistance is from its baseline. Never 0% when that is not known. */
-export function changeText(drift: Drift, change: number | null): string | undefined {
+export function changeText(drift: Drift, change: number | null, now = Date.now()): string | undefined {
   if (drift.baseline === null) return undefined;
   if (change === null || !Number.isFinite(change) || drift.margin === null) {
     return "Not known. It needs a result, and at least 20 load steps in the last 28 days";
   }
   const size = `${change > 0 ? "+" : ""}${change.toFixed(1)}%`;
+  if (drift.high) return `${size}, higher for ${duration(now - Date.parse(drift.high_since ?? ""))}`;
   if (Math.abs(change) <= drift.margin) return `${size}, no clear change`;
   return `${size}, ${change > 0 ? "higher" : "lower"} than the baseline`;
 }
 
 /** The same from the attributes of the integration's entity */
-function driftRows(entity: string | undefined, states: States): [string, string][] {
+function driftRows(entity: string | undefined, states: States, now: number): [string, string][] {
   const state = states[entity ?? ""];
   if (state?.attributes?.["baseline"] === undefined) return [];
   const drift = state.attributes as unknown as Drift;
   const isReady = drift.learning?.state === "ready";
   const learning = `${learningText(drift) ?? ""}${isReady ? ". Set it on the integration's page" : ""}` || undefined;
-  const change = changeText(drift, state.state.trim() ? Number(state.state) : null);
+  const change = changeText(drift, state.state.trim() ? Number(state.state) : null, now);
   const rows: [string, string | undefined][] = [
     ["Baseline", baselineText(drift) ?? learning],
     ["Change", change],
@@ -147,11 +152,30 @@ export function resistanceText(info: ResistanceInfo, states: States, now: number
   }
   const time = Date.parse(String(last ?? ""));
   if (Number.isFinite(time)) rows.push(["Last step", ago(now - time)]);
-  rows.push(...driftRows(info.change, states));
+  rows.push(...driftRows(info.change, states, now));
 
   const raw = states[info.entity ?? ""]?.state;
   const ohms = raw?.trim() ? Number(raw) : NaN;
   if (!Number.isFinite(ohms) || !HAS_VALUE.includes(status?.state ?? "")) return { ends, rows };
   const spread = typeof error === "number" ? ` ± ${Math.max(error, 0.001).toFixed(3)}` : "";
   return { ends, value: `${ohms.toFixed(3)} Ω${spread}`, entity: info.entity, rows };
+}
+
+/**
+ * The warning while a resistance stays higher than its baseline. It lists what
+ * could explain that, because nothing here can tell which it is.
+ */
+export function riseText(info: ResistanceInfo | undefined, states: States, now: number): string | undefined {
+  const change = states[info?.change ?? ""];
+  const drift = change?.attributes as unknown as Drift | undefined;
+  const ohms = Number(states[info?.entity ?? ""]?.state);
+  if (!info || info.disabled || !drift?.high || !drift.baseline || !Number.isFinite(ohms)) return undefined;
+  const where = info.from && info.to ? `from ${info.from} to ${info.to}` : "of the supply, up to the voltage sensor,";
+  const since = duration(now - Date.parse(drift.high_since ?? ""));
+  return (
+    `The line-neutral resistance ${where} has been higher than its baseline for ${since}: ` +
+    `${ohms.toFixed(3)} Ω, ${Math.round(Number(change!.state))}% above ${drift.baseline.toFixed(3)} Ω. ` +
+    "Possible reasons include a connection that has changed, a warmer cable, or a change in the sensors or in how " +
+    "loads are used. This is an estimate and says nothing about the earth."
+  );
 }

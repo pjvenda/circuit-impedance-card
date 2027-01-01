@@ -17,7 +17,7 @@ import {
   partialCable,
   type IslandResult,
 } from "./model";
-import { resistanceEntities, resistanceText } from "./resistance";
+import { resistanceEntities, resistanceText, riseText } from "./resistance";
 import { readVoltages, type Voltages } from "./voltage";
 import { subscribe, type Hass, type Update } from "./installation";
 import { VIEWS } from "./types";
@@ -803,13 +803,20 @@ export abstract class InstallationCard extends LitElement {
     return node.config ?? this._config!.supply;
   }
 
+  /** The warning if the resistance of its wiring stays higher than the baseline */
+  protected _riseOf(node: TreeNode): string | undefined {
+    return riseText(this._words(node).resistance, this.hass?.states ?? {}, Date.now());
+  }
+
   /** The live estimate from load steps. It says nothing about the earth path. */
   protected _renderResistance(node: TreeNode) {
     const info = this._words(node).resistance;
     if (!info) return nothing;
     const { ends, value, entity, rows } = resistanceText(info, this.hass?.states ?? {}, Date.now());
+    const rise = this._riseOf(node);
     return html`<div class="details">
       <h4>Line and neutral (L-N) resistance, live estimate</h4>
+      ${rise ? html`<p class="rise" role="status">${rise}</p>` : nothing}
       ${
         value
           ? html`<dl><div>
@@ -1268,6 +1275,13 @@ export abstract class InstallationCard extends LitElement {
       margin: 8px 16px 0;
       padding: 8px 12px;
       font-size: 14px;
+      border-left: 4px solid var(--warning-color, #ffa600);
+    }
+    .details .rise {
+      margin: 8px 0;
+      padding: 4px 12px;
+      font-size: 14px;
+      color: var(--primary-text-color, #212121);
       border-left: 4px solid var(--warning-color, #ffa600);
     }
     .details {

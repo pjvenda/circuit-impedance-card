@@ -1,5 +1,6 @@
 import re
 import unittest
+from math import pi, sin
 from pathlib import Path
 
 from alone import load
@@ -86,6 +87,66 @@ class Change(unittest.TestCase):
         self.assertIsNone(drift.change(None, estimate(found), found[-50:], 28 * DAY))
         self.assertIsNone(drift.change(baseline(found), none, found[-50:], 28 * DAY))
         self.assertIsNone(self.compare(0.37, now=100))
+
+
+class Warning(unittest.TestCase):
+    """Made-up seasons, daily scatter and warming by the load, checked after every step."""
+
+    def follow(self, seed, rise=0.0, until=365, days=28):
+        """Yields the day after the baseline, and the watch, for each step."""
+        random = rng(seed)
+        phase = random.uniform(0, 365)
+        found, base, seen = [], None, drift.Watch()
+        for n in range((days + until) * 8):
+            day = n / 8
+            warmer = 10 * sin(2 * pi * (day + phase) / 365) + random.gauss(0, 3) + random.uniform(0, 10)
+            ohms = (0.37 + (rise if day >= days + 30 else 0)) * (1 + 0.004 * warmer)
+            amps = random.uniform(2, 13)
+            found.append(estimator.Step(day * DAY, 0.0, amps, amps * ohms + random.gauss(0, 0.2)))
+            if day >= days:
+                base = base or baseline(found, days)
+                change = drift.change(base, estimate(found), found[-50:], day * DAY)
+                seen = drift.watch(seen, change, found[-50:], day * DAY, days)
+                yield day - days, seen
+
+    def test_a_year_of_seasons_gives_none(self):
+        for seed in range(6):
+            self.assertFalse(any(seen.is_high for _, seen in self.follow(seed)), seed)
+
+    def test_finds_a_clear_rise_within_two_weeks(self):
+        for seed in range(6):
+            day = next(day for day, seen in self.follow(seed, rise=0.10, until=90) if seen.is_high)
+            self.assertTrue(30 < day < 44, (seed, day))
+
+    def watch(self, shares, before=None, days=10, steps=True):
+        """One change for each half day. A learning period of 10 days makes it last 1 day."""
+        seen, result = before or drift.Watch(), []
+        for n, share in enumerate(shares):
+            now = n * DAY / 2
+            latest = [estimator.Step(now - i * 600, 0, 5, 1) for i in range(50)] if steps else []
+            seen = drift.watch(seen, None if share is None else drift.Change(share, 0.03), latest, now, days)
+            result.append(seen.is_high)
+        return result
+
+    def test_has_to_last_and_does_not_flicker(self):
+        # Above 12% and the margin, for a day
+        self.assertEqual(self.watch([0.14] * 9), [False] * 9)
+        self.assertEqual(self.watch([0.16, 0.16, 0.16]), [False, False, True])
+        self.assertEqual(self.watch([0.16, 0.16, 0.14, 0.16, 0.16]), [False] * 5)
+        high = drift.Watch(True, 0.0)
+        self.assertEqual(self.watch([0.14, 0.13, 0.11, 0.13, 0.11, 0.11], high), [True] * 6)
+        self.assertEqual(self.watch([0.11, 0.11, 0.11], high), [True, True, False])
+        self.assertEqual(self.watch([-0.3] * 9), [False] * 9)
+
+    def test_needs_new_steps(self):
+        self.assertEqual(self.watch([0.3] * 9, steps=False), [False] * 9)
+
+    def test_keeps_what_it_knew_while_the_change_is_unknown(self):
+        self.assertEqual(self.watch([None] * 9, drift.Watch(True, 0.0)), [True] * 9)
+        self.assertEqual(self.watch([0.16, None, 0.16]), [False, False, True])
+
+    def test_allows_for_30_degrees(self):
+        self.assertAlmostEqual(drift.ALLOWANCE, 30 * 0.004)
 
 
 class Keeping(unittest.TestCase):
