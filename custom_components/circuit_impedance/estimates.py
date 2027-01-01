@@ -84,6 +84,9 @@ class Wiring:
     """A meter on the circuit. A step counts only if this shows it too."""
     update_interval: float = DEFAULT_UPDATE_INTERVAL
     min_step: float = DEFAULT_ITEM_MIN_STEP
+    at_least: bool = False
+    """The meter is that of a whole circuit, and loads can be anywhere on it.
+    The result is then the least that the resistance can be."""
 
     @property
     def measured(self) -> dict[str, Any]:
@@ -96,6 +99,8 @@ class Wiring:
             "upstream": self.upstream,
             "upstream_item": self.upstream_id,
             "between": list(self.between),
+            # Left out otherwise, so that steps stored by earlier versions still fit
+            **({"at_least": True} if self.at_least else {}),
         }
 
 
@@ -229,26 +234,33 @@ def wiring(home: Installation, item: Item) -> Wiring | str:
                 "Add a voltage sensor to the board it shares with this"
             )
 
-    meter, check = _meter(item), None
-    if meter:
-        meters = (_meter(i) for i in between if i.kind in ("circuit", "spur"))
-        check = next((m for m in meters if m and m.entity != meter.entity), None)
-    elif _has_flow(item):
-        return "it has several power or current sensors, and only one can be used"
-    elif item.kind != "appliance":
-        return "it has no power or current sensor"
-    else:
-        circuit = next((i for i in between if i.kind == "circuit"), None)
-        if circuit is None or not circuit.single_load:
-            return (
-                "it has no power or current sensor. The one on its circuit can be used if the "
-                "circuit feeds nothing else, and is marked so"
-            )
-        if sum(i.kind in ("appliance", "plug") for i in home.below(circuit.id)) > 1:
-            return f"{circuit.name} is marked as feeding one appliance, but has more connected to it"
-        meter = _meter(circuit)
-        if meter is None:
-            return f"neither it nor {circuit.name} has a single power or current sensor"
+    meter, at_least = _meter(item), False
+    meters = [m for i in between if i.kind in ("circuit", "spur") and (m := _meter(i))]
+    others = meters
+    if meter is None:
+        others = []  # Its circuit's meter cannot check itself
+        if _has_flow(item):
+            return "it has several power or current sensors, and only one can be used"
+        if item.kind == "plug":
+            if not meters:
+                return "neither it nor its circuit has a single power or current sensor"
+            meter, *others = meters
+            at_least = True
+        elif item.kind != "appliance":
+            return "it has no power or current sensor"
+        else:
+            circuit = next((i for i in between if i.kind == "circuit"), None)
+            if circuit is None or not circuit.single_load:
+                return (
+                    "it has no power or current sensor. The one on its circuit can be used if the "
+                    "circuit feeds nothing else, and is marked so"
+                )
+            if sum(i.kind in ("appliance", "plug") for i in home.below(circuit.id)) > 1:
+                return f"{circuit.name} is marked as feeding one appliance, but has more connected to it"
+            meter = _meter(circuit)
+            if meter is None:
+                return f"neither it nor {circuit.name} has a single power or current sensor"
+    check = next((m for m in others if m.entity != meter.entity), None)
     return Wiring(
         name=item.name,
         upstream_name=end.name,
@@ -262,6 +274,7 @@ def wiring(home: Installation, item: Item) -> Wiring | str:
         check=check,
         update_interval=item.sensors.get(CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL),
         min_step=item.sensors.get(CONF_MIN_STEP, DEFAULT_ITEM_MIN_STEP),
+        at_least=at_least,
     )
 
 

@@ -42,6 +42,8 @@ export interface ResistanceInfo {
   entity?: string;
   /** Entity that says whether to trust it */
   status?: string;
+  /** The result is only the least that the resistance can be */
+  at_least?: boolean;
   /** Entity with the change from the baseline. Older integrations have none. */
   change?: string;
   /** The entities are turned off in Home Assistant */

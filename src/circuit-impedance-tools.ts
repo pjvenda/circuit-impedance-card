@@ -339,7 +339,7 @@ export class CircuitImpedanceTools extends LitElement {
     return html`<label>Load steps needed for a result
       <input type="number" required step="1" min=${limits[0]} max=${limits[1]} .value=${String(value)}
         ?disabled=${this._isBusy} @change=${(e: Event) => this._setNumber("steps_needed", e)} />
-      <small>From ${limits[0]} to ${limits[1]}, normally ${usual}. Steps already collected are kept.</small>
+      <small>From ${limits[0]} to ${limits[1]}, normally ${usual}. Steps already collected are kept. A plug that measures only voltage needs 2.5 times as many.</small>
     </label>`;
   }
 

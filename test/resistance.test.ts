@@ -32,6 +32,18 @@ describe("estimated resistance", () => {
     expect(show("ok", "0.3342", { standard_error: 0.0001 }).value).toBe("0.334 Ω ± 0.001");
   });
 
+  it("shows the least it can be, without a range", () => {
+    const more = { used_steps: 140, agreeing_steps: 34, steps_needed: 50 };
+    const at = (status: string, collected = 212) =>
+      resistanceText({ ...INFO, at_least: true }, states(status, "0.2214", { ...more, collected_steps: collected }), NOW);
+    expect(at("ok").value).toBe("≥ 0.221 Ω");
+    expect(at("ok").rows).toContainEqual(["Load steps", "34 agree, of 140 compared, 212 collected"]);
+    expect(at("ok").rows.slice(-1)[0]![1]).toContain("can be far too low");
+    expect(at("ok", 40).rows[1]![1]).toContain("Trial only: 50 are");
+    expect(at("scattered").value).toBeUndefined();
+    expect(at("scattered").rows[0]![1]).toContain("too few");
+  });
+
   it("points out a result from fewer steps than usual", () => {
     const rows = (count: number) => show("ok", "0.3342", { collected_steps: count, used_steps: count, steps_needed: 5 }).rows;
     expect(rows(6)[1]).toEqual(["Load steps", "6 used, 6 collected. Trial only: 20 are normally needed"]);

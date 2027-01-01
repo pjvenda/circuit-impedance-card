@@ -67,7 +67,10 @@ def _resistances(
         info: dict[str, Any] = dict(ids)
         # Somebody may have turned off only this one
         change = registry.async_get_entity_id("sensor", DOMAIN, f"{device_id(entry, id)}_resistance_change")
-        if change and not registry.async_get(change).disabled_by:
+        at_least = isinstance(source, Wiring) and source.at_least
+        if at_least:
+            info["at_least"] = True
+        elif change and not registry.async_get(change).disabled_by:
             info["change"] = change
         if any(registry.async_get(entity).disabled_by for entity in ids.values()):
             info["disabled"] = True

@@ -28,6 +28,9 @@
       "loop_resistance": {
         "name": "Line-neutral resistance"
       },
+      "loop_resistance_at_least": {
+        "name": "Line-neutral resistance, at least"
+      },
       "resistance_change": {
         "name": "Resistance change"
       },
@@ -40,6 +43,7 @@
           "wrong_direction": "Wrong direction",
           "too_coarse": "Voltage changes too small",
           "inconsistent": "Inconsistent",
+          "scattered": "Too few steps agree",
           "ok": "OK"
         }
       },

@@ -17,13 +17,24 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from enum import StrEnum
 from itertools import pairwise
-from math import isfinite, sqrt
+from math import exp, isfinite, sqrt
 from statistics import median
 from typing import Any
 
 NOMINAL_VOLTS = 230.0
 # Below this a voltage reading means "no supply". Same limit as src/live.ts.
 DEAD_VOLTS = 50.0
+
+# For `at_least`. Our own choices, from the trial on made-up data in
+# docs/sensors.md.
+NOISE_VOLTS = 0.15
+"""Taken as the error of one voltage reading, besides its resolution."""
+MAX_STEP_ERROR = 0.09
+"""Steps with a larger error are not compared, ohms."""
+GROUP_STEPS = 10
+"""This many have to agree."""
+LOWEST_PEAK = 0.15
+"""A lower peak than this share of the highest is noise."""
 
 CURRENT = "current"
 VOLTAGE = "voltage"
@@ -83,6 +94,10 @@ class Settings:
     quiet_when_idle: bool = False
     """The current sensor may say nothing for hours while its load is off. It
     is then taken as unchanged. The voltage sensors still have to report."""
+    at_least: bool = False
+    """The current is that of a whole circuit, and a load can be anywhere on it.
+    Loads before the voltage sensor give too little, so the result comes from
+    the highest group of steps that agree, and is the least it can be."""
 
     def __post_init__(self) -> None:
         if self.report_within is not None and self.report_within > self.window:
@@ -133,6 +148,10 @@ class Estimate:
     """All accepted steps, including those no longer kept."""
     last_step: float | None
     rejected: dict[Reject, int]
+    compared: int = 0
+    """Steps the result was looked for in."""
+    agreeing: int | None = None
+    """Only for `at_least`: how many of those gave the result."""
 
 
 @dataclass
@@ -234,6 +253,8 @@ class Estimator:
         since this time are then thinned out, instead of losing the first days."""
         self._accepted = 0
         self._rejected: Counter[Reject] = Counter()
+        self._found: tuple[tuple[Any, ...], Group | None] | None = None
+        """The last group that was found, and what it was found from."""
 
     @property
     def steps(self) -> tuple[Step, ...]:
@@ -297,6 +318,8 @@ class Estimator:
         too_coarse = backwards = False
         if len(steps) >= self.settings.min_steps and self._present(self._voltages):
             middle, spread = summary(steps)
+            if self.settings.at_least and middle >= -3 * spread:
+                return self._at_least(steps)
             typical = abs(middle) * median(abs(s.after - s.before) for s in steps)
             too_coarse = typical < self._resolution()
             backwards = not too_coarse and middle < -3 * spread
@@ -315,7 +338,42 @@ class Estimator:
             steps=self._accepted,
             last_step=steps[-1].time if steps else None,
             rejected=dict(self._rejected),
+            compared=len(steps),
         )
+
+    def _at_least(self, steps: list[Step]) -> Estimate:
+        errors = self._drop_error()
+        usable = [s for s in self._steps if errors <= MAX_STEP_ERROR * abs(s.after - s.before)]
+        usable = usable[-self.settings.use_steps :]
+        # Looked for again only when something changed, because it takes a while
+        key = (self._accepted, errors, len(usable))
+        if self._found is None or self._found[0] != key:
+            self._found = key, highest_group(usable, errors)
+        group = self._found[1]
+        too_coarse = group is not None and group.drop < self._resolution()
+        known = group if not too_coarse else None
+        return Estimate(
+            resistance=known.resistance if known else None,
+            error=known.error if known else None,
+            proportional=None,  # Small and large loads can be in different places
+            too_coarse=too_coarse,
+            reversed=False,
+            missing=not self._present([n for n in self._signals if n not in self._sources]),
+            steps=self._accepted,
+            last_step=steps[-1].time,
+            rejected=dict(self._rejected),
+            compared=len(usable),
+            agreeing=group.steps if group else 0,
+        )
+
+    def _drop_error(self) -> float:
+        """Standard error of the voltage change across the segment, V.
+
+        Each sensor is read before and after a step, and adds its noise and
+        rounding both times.
+        """
+        rounding = sum((self._signals[n].resolution or 0.0) ** 2 / 6 for n in self._voltages)
+        return sqrt(rounding + len(self._voltages) * NOISE_VOLTS**2)
 
     @property
     def latest(self) -> list[Step]:
@@ -474,6 +532,55 @@ def summary(steps: list[Step]) -> tuple[float, float]:
     middle = median(values)
     scatter = 1.4826 * median(abs(value - middle) for value in values)
     return middle, 1.253 * scatter / sqrt(len(values))
+
+
+@dataclass(frozen=True)
+class Group:
+    """Steps that agree with each other."""
+
+    resistance: float
+    error: float
+    steps: int
+    drop: float
+    """Their typical voltage change, V."""
+
+
+def highest_group(steps: list[Step], drop_error: float) -> Group | None:
+    """The highest resistance that enough steps agree on.
+
+    Each step is spread over a range as wide as its own error, and these are
+    added up. Every place where a load is often used then gives a peak. Taking
+    the highest steps instead would pick out their noise.
+    """
+    points = sorted(
+        (s.resistance, drop_error / abs(s.after - s.before), abs(s.drop)) for s in steps
+    )
+    if len(points) < GROUP_STEPS:
+        return None
+    width = min(error for _, error, _ in points) / 4
+    places = [width * n for n in range(int(points[-1][0] / width) + 3)]
+    widest = 4 * max(error for _, error, _ in points)
+    density, first = [], 0
+    for place in places:
+        while first < len(points) and points[first][0] < place - widest:
+            first += 1
+        total = 0.0
+        for ohms, error, _ in points[first:]:
+            if ohms > place + widest:
+                break
+            total += exp(-0.5 * ((place - ohms) / error) ** 2) / error
+        density.append(total)
+    lowest = LOWEST_PEAK * max(density, default=0.0)
+    for n in range(len(places) - 2, 0, -1):
+        if density[n] < lowest or not density[n - 1] < density[n] >= density[n + 1]:
+            continue
+        near = [p for p in points if abs(p[0] - places[n]) <= 1.5 * p[1]]
+        if len(near) < GROUP_STEPS:
+            continue
+        weights = [1 / error**2 for _, error, _ in near]
+        middle = sum(w * p[0] for w, p in zip(weights, near)) / sum(weights)
+        return Group(middle, 1 / sqrt(sum(weights)), len(near), median(p[2] for p in near))
+    return None
 
 
 def _proportional(steps: list[Step]) -> bool | None:

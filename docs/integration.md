@@ -56,7 +56,7 @@ If the page cannot open, the button says why and what to do. What you entered is
 
 On the diagram:
 
-- Select a circle or cable to change its name, cable, breaker, sensors, tests or notes. Leave anything you do not know empty. The cable sizes are the usual pairs of flat twin and earth, such as 2.5 mm² with 1.5 mm² earth. Choose **Other sizes** for any other cable, or older cable with a different earth.
+- Select a circle or cable to change its name, cable, breaker, sensors, tests or notes. Leave anything you do not know empty. T&E is flat twin and earth cable. Its earth size follows from the size you choose: 1.5 mm² for T&E 2.5 mm². Choose **Other sizes** for any other cable, or older cable with a different earth.
 - **+** connects something new to an item. **Add, then another** is the quickest way to enter a whole consumer unit.
 - **Move up** and **Move down** change the order, which the cards follow. To move something to another board or circuit, change **Connected to**.
 - **Remove** asks what to do with anything connected to it.
@@ -75,8 +75,11 @@ Each change is saved as you make it, for every card that shows the installation.
 | **Hard-wired appliance**, such as a car charger or immersion heater | Voltage at the appliance, and its power or current. If only the circuit has a meter, mark the circuit as **Feeds only one appliance** | On |
 | **Board** fed from another board | Voltage at that board, and the power or current through its cable | On |
 | **Smart plug** | Voltage, and power or current | Off. Turn on **Estimate the resistance of the wiring to here** if it stays in its socket |
+| **Smart plug or socket sensor that measures only voltage** | Voltage there, and a power or current sensor on its circuit | Off. Turn it on in the same way |
 
 - Only loads that switch by about 460 W or more count, and 20 are needed unless you chose another number.
+- **With only voltage at the plug,** the circuit's meter shows that a load switched, but not where. Loads nearer the board give too little, so the result is shown as "≥", the least that the resistance can be. It needs 50 load steps, and about 1600 W or more for each if the voltage is in whole volts. Use a large load, such as a kettle, in that socket or beyond it now and then. It can be far too low otherwise, so a small value does not show that the wiring is good. It has no baseline or warning, and gives no cable length.
+- **Voltage sensors do not have to agree.** Only how much each one changes when a load switches is used, never one reading against another.
 - **If you move a smart plug to another socket,** choose **Start again** under **Resistance estimates**. The integration cannot tell, and the result would shift as if the wiring had changed. A different appliance in the same plug and socket does not matter.
 - A meter on the circuit, if there is one, is used to leave out moments when something else on the circuit switched too.
 

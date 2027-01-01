@@ -100,6 +100,11 @@ def _estimate(found: Source | str) -> str:
         text += f", compared with {found.upstream} at {found.upstream_name}"
         if found.check:
             text += f". Checked against {found.check.entity}"
+        if found.at_least:
+            text += (
+                ". The meter shows when a load switches, but not where, so the result is the least that the "
+                "resistance can be. It can be far too low if few loads are at or beyond this plug"
+            )
     return f"{text}."
 
 

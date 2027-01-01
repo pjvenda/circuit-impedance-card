@@ -8,7 +8,7 @@ ROOT = Path(__file__).parents[2]
 # Loaded on its own, so that it cannot come to depend on Home Assistant
 sys.path[:0] = [str(ROOT / "custom_components/circuit_impedance"), str(Path(__file__).parent)]
 
-from estimator import Estimator, Reject, Settings  # noqa: E402
+from estimator import Estimator, Reject, Settings, Step, highest_group  # noqa: E402
 from house import Trace, feed, rng, sample, switching, wander  # noqa: E402
 
 SUPPLY, CIRCUIT = 0.10, 0.37
@@ -36,6 +36,61 @@ def circuit(seed=1, count=60, r=lambda t: CIRCUIT, offset=0.0, other=None, load=
         signals["breaker"] = sample(random, lambda t: load(t) + other(t), end, resolution=0.01)
     estimator = Estimator(settings, upstream=True, **options)
     return estimator, feed(estimator, **signals)
+
+
+class WholeCircuit(unittest.TestCase):
+    """The circuit's meter shows that a load switched, but not where."""
+
+    SETTINGS = Settings(at_least=True, min_steps=50, use_steps=200)
+
+    def probe(self, places, offset=0.0, sign=1, noise=0.15, coarse=0.1, count=150):
+        """A radial. The probe is at 0.6 of it, and loads switch at these places."""
+        random, estimator = rng(3), Estimator(self.SETTINGS, upstream=True)
+        rounded = lambda volts: round(volts / coarse) * coarse
+        steps = []
+        for n in range(count):
+            amps, supply = random.uniform(3, 13) * (-1) ** n, 240 + random.uniform(-3, 3)
+            drop = amps * CIRCUIT * min(random.choice(places), 0.6)
+            read = lambda volts: rounded(volts + random.gauss(0, noise))
+            there = read(supply + offset) - read(supply + offset - drop)
+            steps.append([float(n * 100), max(-amps, 0), max(amps, 0), sign * (there - read(supply) + read(supply))])
+        estimator.restore({"steps": steps, "accepted": count, "rejected": {},
+                           "resolution": {"voltage": coarse, "upstream": coarse}})
+        for name in ("current", "voltage", "upstream"):
+            estimator.add(name, 1e6, 230.0)
+        return estimator.estimate()
+
+    def test_loads_before_the_probe_do_not_pull_it_down(self):
+        for coarse in (0.1, 1.0):
+            found = self.probe((0.2, 0.4, 0.6, 0.8, 1.0), coarse=coarse)
+            self.assertAlmostEqual(found.resistance, 0.6 * CIRCUIT, delta=0.1 * 0.6 * CIRCUIT)
+            self.assertIsNone(found.proportional)
+            self.assertLess(found.agreeing, found.compared)
+
+    def test_it_is_too_low_and_never_high_without_loads_beyond(self):
+        found = self.probe((0.2, 0.4))
+        self.assertLess(found.resistance, 0.45 * CIRCUIT)
+        self.assertGreater(found.resistance, 0.3 * CIRCUIT)
+
+    def test_only_changes_of_a_probe_count(self):
+        """A probe that reads low or high gives the same result."""
+        true = self.probe((0.2, 0.6)).resistance
+        for offset in (-7.0, 4.0):
+            self.assertAlmostEqual(self.probe((0.2, 0.6), offset=offset).resistance, true, places=3)
+
+    def test_a_few_high_steps_are_noise(self):
+        steps = [Step(n, 0, 10, 2.0 + 0.1 * (n % 3)) for n in range(40)]
+        high = [Step(n, 0, 10, 6.0) for n in range(9)]
+        self.assertAlmostEqual(highest_group(steps + high, 0.3).resistance, 0.21, delta=0.01)
+        self.assertAlmostEqual(highest_group(steps + high + high[:1], 0.3).resistance, 0.6, delta=0.01)
+        self.assertIsNone(highest_group(high, 0.3))
+
+    def test_no_result_to_rely_on(self):
+        self.assertIsNone(self.probe((0.6,), count=49).resistance)
+        found = self.probe((0.6,), sign=-1)
+        self.assertEqual((found.resistance, found.reversed), (None, True))
+        # Too small for readings in whole volts
+        self.assertIsNone(self.probe((0.1,), coarse=1.0).resistance)
 
 
 class Circuit(unittest.TestCase):

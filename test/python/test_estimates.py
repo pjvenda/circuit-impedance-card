@@ -151,12 +151,28 @@ class Wiring(unittest.TestCase):
             ("Add one to Main", wired({"appliance": "A", "sensors": METERS}, root=None)["a"]),
             # The far end has a sensor, so the one missing is on what feeds it
             ("Add one to Main", wired({"board": "A", "sensors": METERS}, root=None)["a"]),
-            ("no power or current", wired({"plug": "A", "estimate": True, "sensors": volts})["a"]),
+            ("neither it nor its circuit", wired({"plug": "A", "estimate": True, "sensors": volts})["a"]),
+            ("no power or current", wired({"board": "A", "sensors": volts})["a"]),
             ("where along it", wired({"circuit": "A", "sensors": METERS})["a"]),
         ):
             with self.subTest(reason):
                 self.assertIn(reason, found)
         self.assertNotIn("c", wired({"circuit": "C", "sensors": flow}))
+
+    def test_a_plug_with_only_voltage_uses_the_meter_of_its_circuit(self):
+        def probe(own, circuit, spur=None):
+            return wired({"circuit": "C", "sensors": circuit, "connected": [{"spur": "S", "sensors": spur,
+                "connected": [{"plug": "A", "estimate": True, "sensors": own}]}]})["a"]
+        volts, flow = {"voltage": "sensor.far"}, {"power": "sensor.c", "invert": True}
+        found = probe(volts, flow)
+        self.assertEqual((found.flow, found.is_power, found.invert, found.check), ("sensor.c", True, True, None))
+        self.assertTrue(found.at_least and found.measured["at_least"])
+        found = probe(volts, flow, {"current": "sensor.s"})
+        self.assertEqual((found.flow, found.check), ("sensor.s", supply.Meter("sensor.c", True, True)))
+        found = probe({**volts, "power": "sensor.p"}, flow)
+        self.assertFalse(found.at_least)
+        self.assertNotIn("at_least", found.measured)  # Steps from earlier versions still count
+        self.assertIn("neither", probe(volts, {"power": ["sensor.a", "sensor.b"]}))
 
     def test_a_battery_on_the_way_could_feed_the_load(self):
         def shed(kind, sensors=None):

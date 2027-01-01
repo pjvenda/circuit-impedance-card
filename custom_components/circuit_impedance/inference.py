@@ -262,7 +262,8 @@ class _Inference:
             if item.id not in live:
                 continue
             ohms, error = live[item.id]
-            if not isinstance(source := wiring(self.home, item), Wiring):
+            source = wiring(self.home, item)
+            if not isinstance(source, Wiring) or source.at_least:
                 continue
             way = [item, *(self.home.item(each) for each in source.between)]
             cables = [each for each in way if KINDS[each.kind].has_cable]

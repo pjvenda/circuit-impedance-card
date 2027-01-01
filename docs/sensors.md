@@ -462,7 +462,7 @@ Stage 1 mostly uses what the estimator already does. [Stage 2](#stage-2-general-
 | `appliance` (new) | On by default | Hard-wired, so it stays where it is, and it measures voltage at its own end of the cable |
 | `board`, other than the first item | On by default | Everything it measures flows through the whole cable feeding it |
 | `plug` | Off by default | It can be moved. Turn it on for one that stays in its socket |
-| `circuit`, `spur` | Stage 2 | A load part way along uses only part of the cable |
+| `circuit`, `spur` | Not by itself. A plug on it that measures voltage can use its meter: [stage 2](#stage-2-general-circuits) | A load part way along uses only part of the cable |
 | `junction`, `islanding_switch`, `solar`, `battery`, `generator` | Not yet | Possible with the same method, but left out to keep this small |
 
 **Additions to the [installation format](schema.md)**
@@ -475,7 +475,7 @@ Stage 1 mostly uses what the estimator already does. [Stage 2](#stage-2-general-
 
 **Voltage** comes from the item's own sensor.
 
-**Current** comes from the item's own `power` or `current` sensor. An appliance without one can use the meter on its circuit, but only if that circuit has `single_load: yes`. The software cannot check this, so the form explains that anything else on the circuit makes the result wrong. There is no estimate if the installation shows a second appliance or plug on that circuit.
+**Current** comes from the item's own `power` or `current` sensor. For a plug without one, see [stage 2](#stage-2-general-circuits). An appliance without one can use the meter on its circuit, but only if that circuit has `single_load: yes`. The software cannot check this, so the form explains that anything else on the circuit makes the result wrong. There is no estimate if the installation shows a second appliance or plug on that circuit.
 
 As for the supply, power is preferred, lists are not used and `voltage_offset` is ignored.
 
@@ -585,36 +585,43 @@ A circuit with a power meter at the board and one or more voltage probes along i
 - **Each probe gets its own result,** shown as "≥". It comes from the highest group of steps that agree, not the median of all, so that loads nearer the board do not pull it down. A single high step is noise, so a group needs enough steps to count. The [trial](#trial-on-made-up-data) shows how to find that group.
 - **Several probes help on a radial.** If a probe further along drops clearly more than a nearer one, the load is beyond the nearer one, so that step gives the full resistance to the nearer one. This compares changes only, so probe offsets do not matter.
 - **Drift is weaker evidence here.** Using an appliance in a different socket can look like a change in the wiring. Compare only similar steps, and never treat the result like one from stage 1.
-- The grouping has been tried on made-up data. Try it on real readings before showing results to users.
+- The grouping has been tried on made-up data only. The card says how far to trust a result. Review it with real readings before a release for general use.
 
 #### Trial on made-up data
 
-2027-01-01. A radial with 0.37 Ω of line and neutral, a meter at the board and a probe 60% of the way along. Loads of 2 to 13 A switch at five places, with 0.15 V of noise on each voltage reading and a cable that warms by up to 10 °C. Each run had 200 steps.
+2027-01-01, with the code that is used. A radial with 0.37 Ω of line and neutral, a meter at the board and a probe 60% of the way along. Loads of 2 to 13 A switch at five places, with 0.15 V of noise on each voltage reading and a cable that warms by up to 10 °C.
 
-**Simply taking the highest steps that agree within 8% fails.** With 5 steps needed, it read 9% to 33% too high whenever 10% or more of the loads were beyond the probe, because it picks out the noise.
+**Simply taking the highest steps that agree within 8% fails.** With 5 steps needed, it read up to 33% too high when many loads were beyond the probe, because it picks out the noise.
 
 **The highest peak works.** Each step counts as a spread as wide as its own error, which is smaller for larger loads. The result is the highest peak that has at least 10 steps and is at least 15% as high as the highest density:
 
-| Steps at or beyond the probe | Result ÷ true value, readings in 0.1 V | Readings in 1 V | Runs more than 10% too high |
-| --- | --- | --- | --- |
-| None or 2% | 0.65 | 0.55 | 0% |
-| 10% | 0.65 | 0.56 | 0% |
-| 30% | 0.98 | 0.58 | 0% |
-| 60% | 1.01 | 0.97 | 0% |
-| All | 1.02 | 1.02 | 0% and 3% |
+| Steps at or beyond the probe | Result ÷ true value, readings in 0.1 V | Readings in 1 V |
+| --- | --- | --- |
+| None | 0.64 | 0.54 |
+| 30% | 0.97 | 0.63 |
+| 60% | 1.01 | 0.93 |
+| All | 1.02 | 1.01 |
 
-- These are typical results of 60 runs for each case. With twice the noise, up to 8% of runs were more than 10% too high.
-- It rarely reads too high, so "≥" is right. It can be far too low if few loads are beyond the probe, and nothing in the readings shows that. So it must never be used to say that a cable is short or a connection good.
-- On a ring, it typically gave half of the most that the probe can show, which is itself at most a quarter of the loop.
-- With 50 steps and readings in 1 V, there was often no result. So this needs more steps than the 20 of stage 1.
+- These are typical results of 80 runs with 200 steps each. None was more than 10% too high. With 50 steps, up to 2% were.
+- **It can be far too low** if few loads are beyond the probe, and nothing in the readings shows that. So it must never be used to say that a cable is short or a connection good.
+- **Noise makes it read too high.** With twice the noise, up to 5% of runs were more than 10% too high, or 12% with 50 steps. With four times the noise, it was up to half of them. Check the noise of real sensors first.
+- On a ring, an earlier version of the same rule typically gave half of the most that the probe can show, which is itself at most a quarter of the loop.
 
-#### Proposal, to be confirmed by the owner
+#### Specification
 
-1. **Format:** no new kind. A probe is a `plug` with a voltage sensor and `estimate: yes`, on a circuit with its own power or current sensor. Today that gives no estimate unless the circuit is `single_load`.
-2. **Order along the circuit:** not entered at first. Each probe gets its own result. Comparing probes can come later, if real readings show that it helps.
-3. **Steps needed:** 50 for a result, and the latest 200 are kept.
-4. **No baseline or warning** for these results at first, because using an appliance in another socket looks like a change.
-5. **No guess of a length** from them, because the result can be far too low.
+Confirmed by the owner and built, 2027-01-01. Not tried on real readings yet.
+
+1. **Format:** no new kind. A probe is a `plug` with a voltage sensor, `estimate: yes` and no power or current sensor of its own. It uses the meter of its circuit, or of its spur if that has one. A further meter on the way is the check, as in stage 1.
+2. **Voltage probes are never compared with each other** (owner). Only how much each one changes at a step is used, so a probe that reads low or high makes no difference.
+3. **Order along the circuit** is not entered. Each probe gets its own result. Comparing the changes of several probes can come later, if real readings show that it helps.
+4. **Steps needed:** 50, which is 2.5 times the number set on the page. The latest 200 that are large enough are compared. A step is large enough if its error is at most 0.09 Ω: about 2.4 A with voltage readings in 0.1 V, and about 7 A in whole volts.
+5. **Shown as "≥",** without "±", with the number of steps that agree and a note that it can be far too low. The entity is called "Line-neutral resistance, at least".
+6. **Status `scattered`** means that too few of the larger steps agree. `inconsistent` is not used, because small and large loads can be in different places.
+7. **No baseline, change or warning,** because using a load in another socket looks like a change.
+8. **No guess of a length or size** from it.
+9. **Adding a power or current sensor to the plug** makes it a normal estimate, and clears the steps after asking.
+
+The 0.15 V, 0.09 Ω, 10 steps, 15% and 200 steps are our own choices from this trial, to be reviewed with real readings.
 
 ### Later
 

@@ -27,11 +27,16 @@ const STATUS_TEXT: Record<string, string> = {
   wrong_direction:
     "Not known, because the voltage rises with the load. Check the direction of the power or current sensor",
   too_coarse: "Not known, because the voltage changes are too small for the sensor to show",
+  scattered: "Not known, because too few of the larger load steps agree. More steps may help",
   inconsistent: "Small and large loads disagree, so do not rely on this",
   ok: "OK",
 };
-/** The integration's default. Its users can choose fewer for a trial. */
+/** The integration's defaults. Its users can choose fewer for a trial. */
 const USUAL_STEPS = 20;
+const USUAL_STEPS_AT_LEAST = 50;
+const AT_LEAST_TEXT =
+  "The least that the resistance can be. The circuit's meter cannot tell where a load is, and a load nearer the board " +
+  "gives too little. It can be far too low, so a small value does not show that the wiring is good";
 const HAS_VALUE = ["ok", "inconsistent", "grid_disconnected"];
 
 function duration(milliseconds: number): string {
@@ -138,16 +143,18 @@ export function resistanceText(info: ResistanceInfo, states: States, now: number
   if (info.disabled) return { ends, rows: [["Status", "Turned off in Home Assistant"]] };
 
   const status = states[info.status ?? ""];
-  const { collected_steps: collected, used_steps: used, steps_needed: needed, last_step: last,
+  const { collected_steps: collected, used_steps: used, agreeing_steps: agreeing, steps_needed: needed, last_step: last,
     standard_error: error } = status?.attributes ?? {};
+  const usual = info.at_least ? USUAL_STEPS_AT_LEAST : USUAL_STEPS;
   const rows: [string, string][] = [];
   if (status?.state === "collecting") {
-    rows.push(["Status", `Collecting: ${collected ?? 0} of ${needed ?? USUAL_STEPS} load steps`]);
+    rows.push(["Status", `Collecting: ${collected ?? 0} of ${needed ?? usual} load steps`]);
   } else {
     rows.push(["Status", STATUS_TEXT[status?.state ?? ""] ?? "No result at the moment"]);
     if (typeof collected === "number" && collected > 0) {
-      const few = collected < USUAL_STEPS ? `. Trial only: ${USUAL_STEPS} are normally needed` : "";
-      rows.push(["Load steps", `${used} used, ${collected} collected${few}`]);
+      const few = collected < usual ? `. Trial only: ${usual} are normally needed` : "";
+      const counts = typeof agreeing === "number" ? `${agreeing} agree, of ${used} compared` : `${used} used`;
+      rows.push(["Load steps", `${counts}, ${collected} collected${few}`]);
     }
   }
   const time = Date.parse(String(last ?? ""));
@@ -157,6 +164,10 @@ export function resistanceText(info: ResistanceInfo, states: States, now: number
   const raw = states[info.entity ?? ""]?.state;
   const ohms = raw?.trim() ? Number(raw) : NaN;
   if (!Number.isFinite(ohms) || !HAS_VALUE.includes(status?.state ?? "")) return { ends, rows };
+  if (info.at_least) {
+    rows.push(["Meaning", AT_LEAST_TEXT]);
+    return { ends, value: `≥ ${ohms.toFixed(3)} Ω`, entity: info.entity, rows };
+  }
   const spread = typeof error === "number" ? ` ± ${Math.max(error, 0.001).toFixed(3)}` : "";
   return { ends, value: `${ohms.toFixed(3)} Ω${spread}`, entity: info.entity, rows };
 }

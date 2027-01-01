@@ -119,7 +119,7 @@ Monitoring resistance over time and alerting when it drifts is a core purpose, b
 
 ## Status
 
-The latest pre-release is 0.0.3, an incomplete test build (2027-01-01). There is no release for general use yet. The Impedance, Load and Voltage views and the Board card are built, with sources and live sensors. The integration describes the installation, which the card shows. It also estimates the resistance of the supply and of the wiring to appliances, sub-boards and chosen plugs, which the card shows in its details panel. A baseline can be set for each, the change from it is shown, and a binary sensor warns of a lasting rise. Missing cable lengths and sizes are guessed from tests or, since 0.0.3, from the live resistance (not released). Circuits can be edited on a diagram. Releases contain the card inside the integration.
+The latest pre-release is 0.0.3, an incomplete test build (2027-01-01). There is no release for general use yet. The Impedance, Load and Voltage views and the Board card are built, with sources and live sensors. The integration describes the installation, which the card shows. It also estimates the resistance of the supply and of the wiring to appliances, sub-boards and chosen plugs, also plugs that measure only voltage (shown as "≥", 0.0.4, not released), which the card shows in its details panel. A baseline can be set for each, the change from it is shown, and a binary sensor warns of a lasting rise. Missing cable lengths and sizes are guessed from tests or, since 0.0.3, from the live resistance (not released). Circuits can be edited on a diagram. Releases contain the card inside the integration.
 
 ## Next
 

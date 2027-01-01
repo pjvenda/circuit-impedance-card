@@ -495,12 +495,12 @@ export class CircuitImpedanceDiagram extends LitElement {
   private _renderCableSize() {
     const cable = (this._draft!.values["cable"] as Values | undefined) ?? {};
     const current = cableSize(cable);
-    return html`<label>Cable size, flat twin and earth
+    return html`<label>Cable size
       <select data-field="cable.size" @change=${(e: Event) => this._set("", "cable", withCableSize(cable, (e.target as HTMLSelectElement).value))}>
         ${CABLE_SIZES.map(([v, text]) => html`<option value=${v} .selected=${v === current}>${text}</option>`)}
       </select>
       <small>
-        Earth sizes from the <a href="https://datasheet.prysmian.com/pdf/datasheet/en-GB/312416/GB00_6242Y" target="_blank" rel="noreferrer">Prysmian 6242Y datasheet</a>.
+        T&amp;E is flat twin and earth. Its earth size follows from the <a href="https://datasheet.prysmian.com/pdf/datasheet/en-GB/312416/GB00_6242Y" target="_blank" rel="noreferrer">Prysmian 6242Y datasheet</a>.
         Older cable may differ. For that, and for any other type of cable, choose Other sizes.
       </small>
     </label>`;

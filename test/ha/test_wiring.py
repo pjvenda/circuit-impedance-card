@@ -355,3 +355,34 @@ async def test_the_card_hears_of_an_estimate_that_is_turned_on(hass, entry, page
         if "resistance" in (kettle := next(n for n in nodes if n["id"] == "kettle")):
             break
     assert kettle["resistance"]["entity"] == "sensor.home_kettle_line_neutral_resistance"
+
+
+async def test_a_plug_with_only_voltage(hass, house, entry, page):
+    """The circuit's meter is used. The oven is half way, and does not pull the result down."""
+    await page.edit("kettle", sensors={"power": None}, answers={"clear": True})
+    await page.call("settings", steps_needed=5)
+    collector = entry.runtime_data["kettle"]
+    assert collector.source.at_least and collector.source.flow == "sensor.kitchen_power"
+    await house.wait(60)  # Saving started it again
+    for _ in range(12):
+        await house.switch(1, "kettle")
+        await house.switch(1, "oven")
+    entity = er.async_get(hass).async_get_entity_id("sensor", DOMAIN, f"{entry.entry_id}_kettle_loop_resistance")
+    state = hass.states.get(entity)
+    assert float(state.state) == pytest.approx(0.30, rel=0.1)
+    assert state.attributes["at_least"] is True
+    assert collector.estimate.steps == 24
+    assert collector.estimate.agreeing == 12
+
+    # It has no baseline and no warning, and gives no length
+    page._client = None  # The clock has moved, which ended the connection
+    assert collector.learning is None and collector.settled is None
+    assert "kettle" not in [b["item"] for b in (await page.call("steps"))["baselines"]]
+    for action in ("confirm", "renew"):
+        assert "no baseline" in (await page.call("baseline", item="kettle", action=action))["problems"][0]
+    client = await page.client()
+    await client.send_json_auto_id({"type": f"{DOMAIN}/subscribe"})
+    assert (await client.receive_json())["success"]
+    nodes = (await client.receive_json())["event"]["config"]["nodes"]
+    info = next(n for n in nodes if n["id"] == "kettle")["resistance"]
+    assert info["at_least"] is True and "change" not in info

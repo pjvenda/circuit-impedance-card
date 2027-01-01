@@ -74,6 +74,12 @@ CLOCK_SET_BACK = 60
 # share, so that it does not change with every load step
 KEEP_WITHIN = 0.05
 
+# For a plug measured with its circuit's meter, where only some of the steps
+# give the resistance: this many times the usual number of steps (so normally
+# 50), and how many of the latest are compared
+MORE_STEPS = 2.5
+COMPARED_STEPS = 200
+
 UNITS = {
     CONF_VOLTAGE: (ElectricPotentialConverter, UnitOfElectricPotential.VOLT),
     CONF_CURRENT: (ElectricCurrentConverter, UnitOfElectricCurrent.AMPERE),
@@ -90,6 +96,7 @@ class Status(StrEnum):
     WRONG_DIRECTION = "wrong_direction"
     TOO_COARSE = "too_coarse"
     INCONSISTENT = "inconsistent"
+    SCATTERED = "scattered"
     OK = "ok"
 
 
@@ -181,10 +188,20 @@ async def async_clear(hass: HomeAssistant, entry: ConfigEntry, item: str | None)
         await store(hass, entry.entry_id, item).async_remove()
 
 
+def is_at_least(source: Source) -> bool:
+    """Whether the result is the least it can be. It then has no baseline."""
+    return isinstance(source, Wiring) and source.at_least
+
+
 def settings_for(source: Source, steps_needed: int = DEFAULT_STEPS_NEEDED) -> Settings:
     """Timing from the time the slowest sensor takes to show a change."""
+    more = (
+        {"at_least": True, "min_steps": round(steps_needed * MORE_STEPS), "use_steps": COMPARED_STEPS}
+        if is_at_least(source)
+        else {"min_steps": steps_needed}
+    )
     return Settings(
-        min_steps=steps_needed,
+        **more,
         min_step=source.min_step,
         guard=source.update_interval,
         window=max(30.0, source.update_interval + 10),
@@ -268,6 +285,8 @@ class Collector:
 
     @property
     def _is_learning(self) -> bool:
+        if is_at_least(self.source):
+            return False  # Using a load in another place looks like a change
         return self.baseline is None or self._learning_since is not None
 
     @property
@@ -285,15 +304,19 @@ class Collector:
             return Status.TOO_COARSE
         if estimate.proportional is False:
             return Status.INCONSISTENT
+        if estimate.resistance is None:
+            return Status.SCATTERED
         return Status.OK
 
     @property
     def progress(self) -> dict[str, Any]:
         """How many steps there are, for the card."""
         steps, last = self.estimate.steps, self.estimate.last_step
+        agreeing = self.estimate.agreeing
         return {
             "collected_steps": steps,
-            "used_steps": min(steps, self._settings.use_steps),
+            "used_steps": self.estimate.compared,
+            **({} if agreeing is None else {"agreeing_steps": agreeing}),
             "steps_needed": self._settings.min_steps,
             "last_step": last and dt_util.utc_from_timestamp(last).isoformat(),
         }
@@ -368,6 +391,8 @@ class Collector:
 
     async def async_renew_baseline(self) -> None:
         """Learns again from now. An earlier baseline stays until the next is set."""
+        if is_at_least(self.source):
+            return
         await self._async_learn(dt_util.utcnow().timestamp())
 
     async def _async_learn(self, since: float | None) -> None:
@@ -514,8 +539,10 @@ class Collector:
         """The resistance to guess a cable from.
 
         The baseline if there is one, so that a rise does not look like a
-        longer cable.
+        longer cable. None for the least it can be, which can be far too low.
         """
+        if is_at_least(self.source):
+            return None
         if self.baseline:
             return self.baseline.resistance, self.baseline.error
         if self.status is Status.SENSOR_UNAVAILABLE:

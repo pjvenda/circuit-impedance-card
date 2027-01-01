@@ -825,7 +825,7 @@ export abstract class InstallationCard extends LitElement {
               <dd><button
                 type="button"
                 class="history"
-                title="Show its history. ± covers scatter only, not the accuracy of the sensors or temperature."
+                title="Show its history. ${info.at_least ? "≥ means at least this much." : "± covers scatter only, not the accuracy of the sensors or temperature."}"
                 aria-label="${value}. Show its history"
                 @click=${() => this._showHistory(entity!)}
               >${value}</button></dd>

@@ -143,7 +143,7 @@ export const FIELDS: Record<string, Record<string, Field>> = {
     },
     estimate: {
       label: "Estimate the resistance of the wiring to here", type: "yes",
-      help: "Line and neutral only, from voltage changes when a load of about 460 W or more switches. It needs a voltage sensor here and on a board it is fed from. For a smart plug, turn this on only if it stays in its socket. After moving it, start its estimate again.",
+      help: "Line and neutral only, from voltage changes when a load of about 460 W or more switches. It needs a voltage sensor here and on a board it is fed from. For a smart plug, turn this on only if it stays in its socket. A plug that measures only voltage uses the meter of its circuit, and then shows the least that the resistance can be. After moving it, start its estimate again.",
     },
     notes: { label: "Notes", type: "long" },
   },
@@ -215,7 +215,7 @@ export const CABLE_SIZES: Option[] = [
   ["", ""],
   ...Object.entries(TWIN_AND_EARTH)
     .sort(([a], [b]) => Number(a) - Number(b))
-    .map(([live, cpc]): Option => [`${live}/${cpc}`, `${live} mm² with ${cpc} mm² earth`]),
+    .map(([live, cpc]): Option => [`${live}/${cpc}`, `T&E ${live} mm²`]),
   [OTHER, "Other sizes"],
 ];
 

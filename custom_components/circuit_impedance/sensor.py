@@ -20,7 +20,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
 from . import CircuitImpedanceEntry
-from .collector import Collector, Status, device_id
+from .collector import Collector, Status, device_id, is_at_least
 from .const import DOMAIN
 from .estimates import Wiring
 
@@ -88,6 +88,7 @@ async def async_setup_entry(
         EstimateSensor(entry, item, collector, description)
         for item, collector in entry.runtime_data.items()
         for description in SENSORS
+        if description.key != "resistance_change" or not is_at_least(collector.source)
     )
 
 
@@ -119,6 +120,8 @@ class EstimateSensor(SensorEntity):
             self._attr_entity_registry_enabled_default = description.for_items
             if description.key == "resistance_status":
                 self._attr_options = [s for s in Status if s is not Status.GRID_DISCONNECTED]
+            if description.key == "loop_resistance" and collector.source.at_least:
+                self._attr_translation_key = "loop_resistance_at_least"
 
     @property
     def native_value(self) -> str | float | datetime | None:
@@ -128,7 +131,11 @@ class EstimateSensor(SensorEntity):
     def extra_state_attributes(self) -> dict[str, Any] | None:
         source = self._collector.source
         if self.entity_description.key == "loop_resistance" and isinstance(source, Wiring):
-            return {"from": source.upstream_name, "to": source.name}
+            return {
+                "from": source.upstream_name,
+                "to": source.name,
+                **({"at_least": True} if source.at_least else {}),
+            }
         if self.entity_description.key == "resistance_change":
             return self._collector.drift
         if self.entity_description.key != "resistance_status":

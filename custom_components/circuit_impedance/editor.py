@@ -22,6 +22,7 @@ from .collector import (
     async_with_steps,
     async_would_clear,
     async_would_resume,
+    is_at_least,
     live_resistances,
 )
 from .const import (
@@ -267,6 +268,7 @@ async def steps(
         baselines = [
             {"item": id, "change": each.change_percent, **each.drift}
             for id, each in _collectors(entry).items()
+            if not is_at_least(each.source)
         ]
         connection.send_result(msg["id"], {"items": list(found), "baselines": baselines})
 
@@ -314,7 +316,10 @@ async def baseline(
     if (entry := find_entry(hass, connection, msg)) is None:
         return
     collector = _collectors(entry).get(msg["item"])
-    if collector is None:
+    if collector is not None and is_at_least(collector.source):
+        problem = "It has no baseline, because the result is only the least the resistance can be"
+        connection.send_result(msg["id"], {"problems": [problem]})
+    elif collector is None:
         connection.send_result(msg["id"], {"problems": ["It is not being estimated"]})
     elif msg["action"] == "renew":
         await collector.async_renew_baseline()

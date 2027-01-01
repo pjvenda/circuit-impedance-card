@@ -10,7 +10,7 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import CircuitImpedanceEntry
-from .collector import Collector, device_id
+from .collector import Collector, device_id, is_at_least
 from .const import DOMAIN
 
 
@@ -20,7 +20,9 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     async_add_entities(
-        ResistanceHigh(entry, item, collector) for item, collector in entry.runtime_data.items()
+        ResistanceHigh(entry, item, collector)
+        for item, collector in entry.runtime_data.items()
+        if not is_at_least(collector.source)
     )
 
 
