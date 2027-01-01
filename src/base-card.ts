@@ -14,6 +14,7 @@ import {
   buildTree,
   islandResults,
   missingCable,
+  partialCable,
   type IslandResult,
 } from "./model";
 import { resistanceEntities, resistanceText } from "./resistance";
@@ -163,7 +164,7 @@ export function cableText(config?: NodeConfig): string | undefined {
   if (!cable || (config.r1_r2 !== undefined && !config.inferred)) {
     const resistance =
       config?.r1_r2 !== undefined && (config.guess ? "R1+R2 ≈" : "R1+R2 entered");
-    return [config?.known && `${config.known}, no ${missingCable(config.known)}`, resistance].filter(Boolean).join(" · ") || undefined;
+    return [config?.known && partialCable(config.known), resistance].filter(Boolean).join(" · ") || undefined;
   }
   const { live, length } = guessMarks(config!);
   return `${live}${cable.live} mm² · ${length}${metres(cable.length)}${cable.ring ? " ring" : ""}`;

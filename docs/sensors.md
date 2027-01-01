@@ -805,7 +805,7 @@ These are reflected in the [strategy](strategy.md) and `CLAUDE.md`:
 - **Design decisions, "must have a visual editor":** met by the diagram.
 - **Design decisions, "estimating from live sensors is out of scope":** still true for the card, in scope for the project.
 - **Drift monitoring:** the source of the values is settled (the integration). Thresholds and minimum load stay open.
-- **Inferred cable data, "never infer from live sensors":** unchanged.
+- **Inferred cable data, "never infer from live sensors":** unchanged so far, but [under review](strategy.md#inferred-cable-data).
 - **Publishing:** the HACS type becomes Integration instead of Dashboard. Nothing has been released, so this is the cheapest time to change.
 
 Consequences to handle:

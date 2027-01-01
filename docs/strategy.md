@@ -217,7 +217,7 @@ Length and CSA are both optional, and are worked out where there is enough infor
 - **Length known, CSA missing:** choose the nearest standard line/CPC pair, only when the match is close and clearly better than the next. Otherwise leave it unknown. For example, 2.5/1.5 and 4/1.5 differ by only about 15% per metre.
 - **Both missing:** do not guess. A known R1+R2 is still enough for Zs, but not for voltage drop.
 - Never infer CSA from the breaker rating. An undersized cable is exactly the fault that would hide.
-- Never infer from live sensors.
+- Never infer from live sensors. **Under review:** the owner wants to use the live line-neutral resistance to guess a length when the size is known (2027-01-01). Not built, and to be confirmed first. Length = resistance × 1000 ÷ (line + neutral resistance per metre), which only works if the estimate covers that one cable: an estimate runs from a board to an appliance, plug or other board, so it includes every cable, joint and plug contact between them, and for a plug on a ring or part way along a circuit it is not the full length. Meter errors and the cable's temperature add to it. It would be marked "≈" with its basis, would give a length for Zs only as a guess, and could not be used to judge the same resistance.
 - Mark inferred values "≈" and do not write them to the config. A value inferred from a measured Zs cannot be used to check that same reading, so do not show a measured vs calculated comparison there.
 
 ### Resistance monitoring and alerts
@@ -248,7 +248,7 @@ As of 2027-01-01. Update this when it changes.
 - **Guess marks** (owner, 2026-12-28): built. The "?" on a circle belongs to impedance, so only the Impedance view shows it. In the Load and Voltage views, the details panel names the items whose guessed cable a cable loss, voltage or drop rests on.
 - **Next** (owner, 2026-12-31): the warning, part B of [baseline and drift](sensors.md#specification-baseline-and-drift), which the owner confirmed on 2027-01-01. Part A is built and published for testing in 0.0.2. Then [general circuits](sensors.md#stage-2-general-circuits). The first release for general use comes after testing. The icon is accepted for now (owner, 2026-12-29).
 - **Cable sizes** (owner, 2026-12-31): the editor offers the usual pairs of flat twin and earth, such as 2.5 mm² with 1.5 mm² earth, and separate sizes for anything else.
-- **Incomplete cables** (owner, 2027-01-01): the card says what is missing, such as "no cable length", instead of "cable part known". A Zs that leaves out such a cable says "minimum".
+- **Incomplete cables** (owner, 2027-01-01): the card says what is missing, such as "no cable size", instead of "cable part known". A length that is not known gets no label on the diagrams, and only the details say so (not released). A Zs that leaves out such a cable says "minimum".
 - **Zooming** (owner, 2027-01-01): pinching zooms the tree inside the card, or use the buttons below it. The size is not kept after a reload. Not released: it waits for the owner's word. 0.0.2 wrongly prevents zooming instead.
 - **Needs time, not work:** the alert limits for releases depend on at least 4 weeks of readings from real meters. The feature can be built and tried before that, with a shorter [learning period](#resistance-monitoring-and-alerts). 0.0.1 has been running on the owner's own system, installed through the Marketplace, since 2026-12-31.
 - An older version of the integration may be unable to read an installation once a newer one has saved it. Export it before updating.

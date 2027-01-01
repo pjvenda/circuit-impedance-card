@@ -450,3 +450,12 @@ export function missingCable(known: string | undefined): string {
   if (!/mm²|\d\/\d/.test(known)) return / m$/.test(known) ? "cable size" : "cable data";
   return / m$/.test(known) ? "earth size" : "cable length";
 }
+
+/**
+ * The entered part of an incomplete cable, with what is missing. A length is
+ * often not known, which is no mistake, so it is not pointed out.
+ */
+export function partialCable(known: string): string {
+  const missing = missingCable(known);
+  return missing === "cable length" ? known : `${known}, no ${missing}`;
+}

@@ -233,6 +233,7 @@ class CircuitImpedanceCard extends InstallationCard {
     // A ring final has two legs. Nodes are drawn on top and hide the ends.
     const offsets = offset ? [-offset, offset] : [0];
     const flow = (view.flow ?? 0) * link.direction;
+    const missing = missingCable(placed.node.config?.known);
     return svg`
       <g class=${view.faded ? "faded" : ""}>
         ${offsets.map((o) => {
@@ -254,8 +255,8 @@ class CircuitImpedanceCard extends InstallationCard {
         ${view.top ? svg`<text class="label strong" x=${labelX} y=${y - 11}>${view.top}</text>` : nothing}
         ${view.under ? svg`<text class="label strong" x=${labelX} y=${y + 19}>${view.under}</text>` : nothing}
         ${
-          !isOff && !view.unprobed && !hasLinkData(placed.node) && !(isOnRoute && view.bottom)
-            ? svg`<text class="label" x=${labelX} y=${y + 19}>no ${missingCable(placed.node.config?.known)}</text>`
+          !isOff && !view.unprobed && !hasLinkData(placed.node) && missing !== "cable length" && !(isOnRoute && view.bottom)
+            ? svg`<text class="label" x=${labelX} y=${y + 19}>no ${missing}</text>`
             : nothing
         }
         ${isOnRoute && view.bottom ? svg`<text class="label" x=${labelX} y=${y + (view.under ? 33 : 19)}>${view.bottom}</text>` : nothing}
@@ -280,7 +281,7 @@ class CircuitImpedanceCard extends InstallationCard {
       this._view === "load"
         ? (top ?? "no reading")
         : this._view === "voltage"
-          ? (top ?? (node.linkLoop === 0 ? "no cable data" : "voltage drop unknown"))
+          ? (top ?? (node.linkLoop === 0 ? `no ${missingCable(node.config?.known)}` : "voltage drop unknown"))
         : unprobed
           ? "no voltage reading at the far end, so Zs (L-E) is not shown"
           : hasLinkData(node)

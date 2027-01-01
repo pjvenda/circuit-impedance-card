@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildTree, cableResistance, maxZs, missingCable } from "../src/model";
+import { buildTree, cableResistance, maxZs, missingCable, partialCable } from "../src/model";
 import type { CardConfig, NodeConfig } from "../src/types";
 
 const config = (nodes: NodeConfig[]): CardConfig => ({
@@ -97,4 +97,9 @@ describe("an incomplete cable", () => {
     ["25 mm²", "cable length"],
     ["25 mm², 3 m", "earth size"],
   ])("with %s is missing its %s", (known, missing) => expect(missingCable(known)).toBe(missing));
+
+  it("does not point out a length that is not known", () => {
+    expect(partialCable("radial 2.5/1.5")).toBe("radial 2.5/1.5");
+    expect(partialCable("12 m")).toBe("12 m, no cable size");
+  });
 });
